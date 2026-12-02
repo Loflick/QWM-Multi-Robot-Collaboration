@@ -1,0 +1,35 @@
+{
+  "args": {
+    "obs": "belief",
+    "envs": 256,
+    "steps": 24000,
+    "utd": 4,
+    "lag": 1,
+    "offline": "results/run0/final_mjlab_s0/data/offline.pt",
+    "no_offline": false,
+    "collect_depth": -1,
+    "n_step": 5,
+    "eval_every": 500,
+    "eval_envs": 128,
+    "seed": 2,
+    "out": "belief",
+    "smoke": false
+  },
+  "last": {
+    "step": 24000,
+    "transitions": 6144000,
+    "train_success": 0.7208918249380677,
+    "eval_success": 0.30859375,
+    "eval_length": 68.58632862644416,
+    "wall_min": 202.8577887535095,
+    "critic_loss": 0.005858239717781544,
+    "actor_loss": -0.4934919476509094,
+    "alpha": 0.00015992361295502633,
+    "wm_loss": 0.005928914062678814,
+    "dec_loss": 0.005998457316309214,
+    "q_mean": 0.49069422483444214,
+    "entropy": -2.721115827560425,
+    "bc_loss": 0.055874891579151154,
+    "dec_b_loss": 0.0003755369980353862
+  }
+}

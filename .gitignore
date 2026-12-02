@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.python-version
+uv.lock.bak
+
+# New runs; finished runs move to results/runN/
+runs/
+
+# Large outputs in archived runs
+checkpoints/
+data/
+*.pt
+*.pth
+*.npz
+*.h5
+wandb/
+outputs/
+**/results/logs/
+**/results/episodes.json
+**/*.pid
+**/*.log
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+*.tmp

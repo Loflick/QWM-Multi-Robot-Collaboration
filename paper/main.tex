@@ -1,0 +1,153 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\begin{document}
+
+\title{Q-Learning With World Model Search for Decentralized Multi-Robot Transport}
+
+\author{\IEEEauthorblockN{Logan Flickinger}
+\IEEEauthorblockA{\textit{Center for Research in Computer Vision} \\
+\textit{University of Central Florida}\\
+Orlando, FL, USA \\
+lo279354@ucf.edu}}
+
+\maketitle
+
+\begin{abstract}
+A team of robots must transport a payload across a coordinate plane, where each robot can only see part of the scene and receives teammate information on a delay. The primary goal is to determine whether test time world model search is effective for decentralized, heterogeneous robot teams. Six robots work together, each with a specialized task in transporting the payload. They share a learned policy, critic scoring, and a world model. At each step, each robot samples possible actions, using the world model to predict its teammates' future states, and acts based on the highest rated critic score. Three training runs were tested in a MuJoCo physics simulation. Searching raises the shared policy's success rate from 73\% to 88\%, compared with 84\% for a scripted controller with complete information. Additionally, increasing search depth initially improves success by about 5 points when teammate information is fresher, but this gain disappears as information becomes staler, most noticeably when messages are four steps old. A leader robot was found to worsen team success by 22 to 29 points when compared with individual robots searching independently.
+\end{abstract}
+
+\section{Introduction}
+A multi-robot system makes it possible to complete complex tasks with a team of simpler robot agents and can be utilized for many different scenarios. However, coordinating a team of robots can be difficult, especially when the robots are simplistic and have limited information about their teammates. Specifically, each robot has limited sensing range and receives teammate messages on a delay. All of the robots are forced to make decisions, through ranking actions, based on delayed information and precedent.
+\par Reinforcement learning is capable of adjusting to this scenario, given enough trial and error. However, the learned policy here dictates that a robot must take an action based on its current observations without first determining the consequences. This is necessary to demonstrate how effective test time world model search is, especially when the information is stale. Q-learning is a reinforcement learning method that is capable of ranking actions and determining the optimal choice without having complete information about the simulated environment. In this system, Q-learning with world models (QWM)~\cite{qwm} allows each robot to predict the outcome of several scenarios and rank them accordingly before making a decision. In QWM, the learning policy and the critic are trained only on actions that occurred in the simulated environment, instead of being predicted by a model. A critic refers to the scoring algorithm used to help determine the feasibility of possible actions. Originally, QWM was designed for a single robot, meaning that the goal of this experiment is to take that architecture a step further and have several robots rely on each other's actions.
+\par The proposed system consists of a multi-robot team tasked with transporting a payload to a goal under sparse reward metrics and partial observability. A learned world model is used to provide a basis for robot actions by predicting outcomes during a tree search. Whenever a robot needs to act, it ranks several actions, uses the world model to predict a few steps in the future, and uses the critic to score the feasibility of each outcome. During this process, each robot must predict what its teammates will do, which means that each robot must run a short tree search over the world model at decision time to make a decision. The teammate information available to each robot is also already delayed, adding to the complexity of ranking actions and searching.
+
+
+\section{Problem and Objective}
+The goal is to determine whether a team of heterogeneous robots can learn to transport a payload to a goal, with each robot making independent decisions based on limited information. These decisions are guided by a learned policy, a critic that scores potential actions, and a world model that assists in predicting future actions to assist in test time search. This experiment was performed using the MuJoCo physics engine~\cite{mujoco} as well as a 2D simulation for initial testing. The simulation itself involves the robots moving a box object to a goal position, randomly generated on a coordinate grid, with robot positions being randomized as well. Additionally, these robots must work in unison and all robots must assist in bringing the box to the goal.
+\par There are six robots present in the team and three different types of robots. There are three pushers, which are robots who can only push the side of the box they are positioned at. There are two grippers, who are able to attach to a side of the box to pull it in a given direction, to help adjust the direction the team is heading in. There is one scout robot, who can see the box's position from anywhere in the coordinate plane, while the other robots can only sense the box within 3 meters of it. The scout robot is also unable to apply any force to the box and can only act as a guide. The pusher and gripper robots must work together to balance and adjust the box, given that the box has simulated weight and friction, where each robot's actions adjust these forces to move the box.
+\par Each robot receives a vector observation of its surroundings, which includes its position, velocity, the payload, and the goal. This information is used to select an action within $(v_x, v_y, u)\in[-1,1]$, where $v$ represents the robot's velocity in the coordinate plane and $u$ represents a push or pull action. Robots in the team that are within 6 meters of each other are able to exchange messages that are received $L$ steps late, where $L$ is the message age. Each message contains the sender's latent state, last action, its confidence, and its robot type. This information is essential for having the robot team work in unison, because it helps them determine their next course of action.
+\par The team shares a sparse reward, $r_t = 1$ when the box is mostly in the goal and $r_t = 0$ otherwise, and every robot runs the same policy $\pi$ to maximize the expected discounted return:
+\begin{equation}
+J(\pi) = \mathbb{E}_{\pi}\Big[\sum_{t=0}^{T} \gamma^t r_t\Big], \qquad T = 150,
+\label{eq:objective}
+\end{equation}
+where $\gamma$ is the discount factor and $T$ is the maximum episode length in steps. Therefore, this experiment is trying to learn this policy, to measure how test time search changes the success rate as message age increases, which can then be evaluated by testing the hypotheses.
+\section{Methodology}
+\subsection{Data and Feature Encoding}
+\par The data are recorded and generated during the simulation, so a scripted centralized controller is used on each seed initially. The controller is able to see the entire simulation environment and can control all six robots. It has Gaussian noise applied at a standard deviation of $0.2$, and it produces 204,800 transitions, where $65\%$ of the demonstrations succeed. The robots then act with the policy to produce their own data in 256 parallel simulations. This is necessary for reinforcement learning using prior data (RLPD)~\cite{rlpd}, because each robot learns from training data split equally between controller demonstrations and its own experiences.
+\par Each robot type has its own encoder architecture, which converts the values from the vector observations, which consist of 16 values, into a 64 dimensional feature vector $z$, which is the latent state. An attention layer combines a robot's latent state with those of its teammates, using each robot's type and message age. The attention layer then produces a belief state $b$, which combines the robot's own observations with teammate messages to represent its understanding of the team's current state.
+
+\subsection{Critic and Learned Policy}
+Following the RLPD architecture~\cite{rlpd}, ten critics represented by $Q_\phi$ are used to estimate the value of an action $a$ given a robot's current belief $b$. Each of these critics is trained by minimizing:
+\begin{equation}
+\begin{aligned}
+\mathcal{L}(\phi) &= \mathbb{E}_{\mathcal{D}}[(y_t-Q_\phi(b_t,a_t))^2],\\[2pt]
+y_t &= \sum_{k=0}^{n-1}\gamma^k r_{t+k}+\gamma^n Q_{\phi'}(b_{t+n},a_{t+n}),
+\end{aligned}
+\label{eq:critic}
+\end{equation}
+where $\mathcal{D}$ is the training data, $n=5$, and $\phi'$ is a target network, a copy of the critics whose weights slowly adjust following $\phi$ so that the target $y_t$ does not change with every update. There are several alterations to the traditional RLPD architecture. First, $a_{t+n}$ is an action recorded in the data, instead of being pulled from the policy, so that the critics are only evaluated on actions that are in the data, which keeps them from overestimating new actions. Secondly, $Q_{\phi'}$ is the mean of two randomly selected critics rather than their minimum. Third, the target range is restricted to $[0,1]$ because the reward for a success is either 0 or 1.
+\par The policy $\pi_\theta$ is trained using the soft actor-critic (SAC) objective~\cite{sac} plus a behavior cloning term which penalizes deviations from the scripted controller's actions, represented by $\mathcal{D}_{\mathrm{off}}$~\cite{td3bc}. The policy generates possible actions based on the robot's current belief $b$, where $\mu_\theta(b)$ represents the mean action, while sampled actions introduce variation in the robot's decisions.
+\begin{equation}
+\begin{aligned}
+\mathcal{L}(\theta) ={}& -\mathbb{E}_{a\sim\pi_\theta}[Q_\phi(b,a)-\alpha\log\pi_\theta(a\mid b)]\\[2pt]
+&+\mathbb{E}_{\mathcal{D}_{\mathrm{off}}}\|\mu_\theta(b)-a\|^2.
+\end{aligned}
+\label{eq:actor}
+\end{equation}
+The weight term $\alpha$ controls how much the policy explores, while the behavior cloning term helps guide the policy during early training. Initially, the robots struggle to reach the goal, leaving the critics with limited information to learn from. The behavior cloning term counteracts this by encouraging the policy to follow the scripted controller's actions, providing useful training guidance until the robots can learn on their own.
+
+\subsection{World Model and Searching}
+As in QWM~\cite{qwm}, the world model is a residual network trained with a mean squared error on recorded steps:
+\begin{equation}
+\begin{aligned}
+M_\psi(z,a) &= z+\Delta_\psi(z,a),\\[2pt]
+\mathcal{L}(\psi) &= \mathbb{E}_{\mathcal{D}}\|M_\psi(z_t,a_t)-z_{t+1}\|^2.
+\end{aligned}
+\label{eq:wm}
+\end{equation}
+The model architecture here differs from traditional QWM in two main ways. The first is that the action input is the combined action of the team, because the payload moves based on the force applied by each robot. Additionally, each teammate's latent state, $z$, is received from a message that is $L$ steps old, meaning that it is updated by applying $M_\psi$ $L$ times. The first step uses the action recorded in the message, and later steps use actions predicted by the policy.
+\par At each step, a robot samples $N=8$ actions from $\pi_\theta$ and adds the mean action as a ninth candidate. It predicts each teammate's action with the same policy and applies $M_\psi$ to predict how the team moves $D$ steps ahead. At each predicted step $d$, the predicted latent states of the robot and its teammates are combined by the attention layer into a predicted belief $b^{(d)}$. Then, each candidate action $a$ is scored following QWM~\cite{qwm}:
+\begin{equation}
+\Sigma(a)=Q_\phi(b,a)+\sum_{d=1}^{D}\lambda^d Q_\phi\big(b^{(d)},\mu_\theta(b^{(d)})\big),
+\label{eq:search}
+\end{equation}
+where $b$ is the current belief and $a$ is the candidate action. Each predicted step is scored at the policy's mean action. $D$ is the current search depth, and $\lambda$ is the tree search discount. At each depth, only the $J=4$ best paths are chosen and explored further, and the robot then takes the initial action for the best ranked path. At $D=0$, the critics rank the potential actions without the world model. $Q_\phi$ is scored as the critics' mean minus two standard deviations to avoid overestimated actions~\cite{edac}.
+
+\subsection{Experimental Setup}
+\par For an individual run of the system, there are 24,000 steps with four updates per step, running in 256 parallel simulations, with a total of 6.1 million transitions. Transitions are timed steps in the simulation, so it is 24,000 steps per simulation. The default message age is $L=1$. There are two hidden layers per network with 256 neurons each, an Adam optimizer, and a learning rate of $3\times10^{-4}$. Three different runs were trained with three different random seeds, as a starting point before the simulation is run.
+\par The models are then frozen and tested on new starting positions of the robots, payload, and goal that were not used in training. Then, each method is run on the same starting positions, which allows for comparison between attempts. There are several key baselines the methods are tested against. Specifically, they are the policy's mean action, a sampled action, search depth 0, and the scripted controller. The main metric is the success rate, which is the percentage of test episodes where the robots made it to the goal with the payload. For H1, there are six batches, each with 256 parallel simulations, so 1,536 test episodes are evaluated. For other hypothesis experiments, there are three batches each, so there are 768 episodes instead. Additionally, the message ages tested are $L\in\{0,1,2,4\}$, the depths are $D\in\{0,1,2,4,6\}$, and the discount rates are $\lambda\in[0,1]$ when tested.
+\par There are four main hypotheses being tested on this system:
+\begin{itemize}
+\item \textbf{H1:} Test time world model search improves success rate compared to directly following the learning policy.
+\item \textbf{H2:} The potential gain of searching more steps ahead decreases as teammate information becomes staler.
+\item \textbf{H3:} The best weight to predict future steps decreases as teammate information becomes staler.
+\item \textbf{H4:} A leader robot that searches over the actions of the whole team performs better than every robot searching independently.
+\end{itemize}
+\par H1's results can be shown by the success rate metrics for each seed test. To test H2, depth gain must be considered, which is the success rate at depth 2 minus depth 0, at a given $L$. For H3, the $\lambda$ gain is the mean success rate with a high weight minus a low weight on a given run to determine how weight affects future step predictions. H4 is tested by the leader's success rate minus the independent search rate at $L=1$ and $L=4$.
+
+\section{Results}
+\par There are several plots used to summarize the results of this experiment. Table~\ref{tab:tests} summarizes the policies, depth gains, and weight gains relative to how they affected success rate and results for each hypothesis test. Fig.~\ref{fig:h1} refers to the success rates, mean action, and sampled action results. Fig.~\ref{fig:h2h3} refers to the effects of message staleness given various message ages and success rate given various weights and message ages.
+
+\begin{table}[H]
+\caption{Hypothesis Tests: Success Rate Gain/Loss ($95\%$ CI)}
+\label{tab:tests}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Hypothesis Test & Difference & Supported \\
+\midrule
+H1: Search vs.\ Sampled action & +15.0 [13.5, 16.5] & Yes \\
+H2: Depth gain, $L=1$ vs.\ $L=4$ & +5.8 [3.1, 8.5] & Yes \\
+H3: $\lambda$ gain, $L=1$ vs.\ $L=4$ & +2.4 [0.7, 4.2] & Yes \\
+H4: Leader vs.\ Independent search, $L=1$ & $-$22.0 [$-$24.2, $-$19.7] & No \\
+H4: Leader vs.\ Independent search, $L=4$ & $-$28.7 [$-$31.2, $-$26.2] & No \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{fig_h1.pdf}
+\caption{Success rate at $L=1$ for each training run, 1,536 test episodes each.}
+\label{fig:h1}
+\end{figure}
+
+
+
+\par For H1, test time world model search does improve success rate compared to directly following the policy. For each seed tested, the sampled action success rate was 71\%, 73\%, and 74\%, compared to 87\%, 78\%, and 87\% at depth 0. There was a further increase in success rate past depth 0, which can be seen as a moderate increase at depth 2. At search depth 2, it can be seen that $87.7\%$ of test episodes succeeded compared to $84\%$ at depth 0. Additionally, these are significantly higher than the average of the sampled action test episodes, which was $72.7\%$ with a mean action of $32.5\%$. As shown in Table~\ref{tab:tests}, this is roughly an increase of 15.0 points in searching over the sampled action. It also surpasses the scripted controller, which succeeds in $83.6\%$ of test episodes, by several points. This increase is mostly due to the critics ranking the candidate actions to make a decision.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{fig_h2_h3.pdf}
+\caption{(a) Success rate against search depth for a given message age $L$. (b) Success rate differences between high and low $\lambda$ on predicted steps, given a $95\%$ confidence interval.}
+\label{fig:h2h3}
+\end{figure}
+\par For H2, the success rate gain of searching more steps ahead decreases as teammate information becomes staler. Fig.~\ref{fig:h2h3}(a) shows that success rate increases initially when messages are 0 to 2 steps old, with the most noticeable increase between depth 0 and depth 2, with a similar rate at depth 1. After these initial few steps, the gain begins to normalize and stops gradually increasing. The depth gain is 5.8 points less at $L=4$ than at $L=1$, so the benefit of looking ahead decreases as teammate information becomes staler.
+\par For H3, the optimal weight also decreases, following a similar trend. Fig.~\ref{fig:h2h3}(b) shows that high and low $\lambda$ perform similarly at $L=0$ and $L=1$, but a lower $\lambda$ performs significantly better at $L=2$ and $L=4$, by 1.8 and 3.4 points. The benefit of a higher $\lambda$ is 2.4 points smaller at $L=4$ than at $L=1$, meaning that a lower weight is preferable as messages get older.
+\par For H4, a leader robot searching over teammate actions and making decisions for the team was shown to decrease success rate. When each robot independently searches, the team was shown to succeed in $86.9\%$ of test episodes at $L=1$ and $82.8\%$ at $L=4$. However, when a leader robot was introduced, who searches for the whole team instead of allowing individual searching, problems arose. With a leader, the robots only reached the goal $64.9\%$ of the time at $L=1$ and $54.1\%$ at $L=4$. That is a large decrease in success rate, with 22 points for $L=1$ and 28.7 points at $L=4$.
+
+\section{Analysis and Conclusions}
+\par Test time world model search does improve online reinforcement learning for a decentralized, heterogeneous multi-robot team. Success rate increases given a test time search, with varying degrees of effectiveness, depending on message age. There are several reasons why searching helps for a multi-robot system, given test time world model searching. When a robot does not search, it chooses an action randomly from the policy, which makes it more difficult to work with the other robots to reach the goal. During training, this randomness helps, but it can also produce poor action choices. By searching, each robot is able to evaluate nine potential candidates and have the critics choose the optimal actions, which avoids poor choices. This allows the robots to make better decisions, instead of relying on actions sampled from the learned policy. By looking ahead with the world model, there is a consistent improvement in success rate for $L\leq2$. However, the success rate gain begins to decrease as $L$ increases and teammate information becomes staler.
+\par To predict future actions, each robot has to first estimate its teammates' actions since the last message received, and then predict what its next action will be. For each predicted step, error compounds from the world model and estimated teammate actions. As messages get older, estimated teammate actions have a higher error as well. The newer the messages are, the more accurate the first predicted steps are and the better the estimates they provide. At $L=4$, the predicted steps add more error rather than useful information, so deeper search stops helping and a higher $\lambda$ becomes detrimental.
+\par A leader robot searching for its teammates fails for a few reasons. A leader robot is selected based on confidence values that are already out of date, so the robots struggle to choose a leader each time. For the seeds tested, the robots disagree $47\%$ of the time at $L=1$ and $53\%$ at $L=4$. When there was leader disagreement, a robot would choose its mean action instead. During runs where the leader robot was properly followed, the leader struggled to command its teammates because it relied on its outdated view of its teammates. In contrast, allowing each robot to search for each other and use its own observations increases success rate.
+\par There are several important limitations to mention and potential for future work. In terms of limitations, this project is limited by a few factors, mainly that it covers only one transport task, has a limited team size of six, has no obstacles obstructing the objective, and limits message age to four steps. This experiment mainly aimed to demonstrate how test time world model search can improve upon reinforcement learning, but was limited to a set objective. For future work, there are several ways to further test this methodology, mainly by increasing the number of robots, adding in obstacles, implementing more complex tasks, and attempting changes to the general learning approach. In conclusion, test time world model search raises the success rate of a decentralized, heterogeneous multi-robot team from $73\%$ to $88\%$, compared to the $84\%$ of the scripted controller. Searching has the most benefit at shallower depths, with the value of deeper searches decreasing as teammate information becomes staler, and robots searching individually provide the most benefit to successful task completion.
+
+\newpage
+\begin{thebibliography}{00}
+\bibitem{qwm} P. Dong, Y. Jia, C. Finn, and D. Sadigh, ``Q-learning with world models,'' 2026, \textit{arXiv:2608.17163}.
+\bibitem{mujoco} E. Todorov, T. Erez, and Y. Tassa, ``MuJoCo: A physics engine for model-based control,'' in \textit{Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst. (IROS)}, 2012, pp. 5026--5033.
+\bibitem{rlpd} P.~J. Ball, L. Smith, I. Kostrikov, and S. Levine, ``Efficient online reinforcement learning with offline data,'' in \textit{Proc. 40th Int. Conf. Mach. Learn. (ICML)}, 2023, pp. 1577--1594.
+\bibitem{sac} T. Haarnoja, A. Zhou, P. Abbeel, and S. Levine, ``Soft actor-critic: Off-policy maximum entropy deep reinforcement learning with a stochastic actor,'' in \textit{Proc. 35th Int. Conf. Mach. Learn. (ICML)}, 2018, pp. 1861--1870.
+\bibitem{td3bc} S. Fujimoto and S.~S. Gu, ``A minimalist approach to offline reinforcement learning,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2021, pp. 20132--20145.
+\bibitem{edac} G. An, S. Moon, J.-H. Kim, and H.~O. Song, ``Uncertainty-based offline reinforcement learning with diversified Q-ensemble,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2021, pp. 7436--7447.
+\end{thebibliography}
+\end{document}

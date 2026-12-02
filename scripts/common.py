@@ -1,0 +1,107 @@
+"""Shared argument handling for the scripts."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import os
+import random
+import re
+
+import numpy as np
+import torch
+
+from qwm.compute import clamp_envs, limit_memory, pick_device
+from qwm.env import DEFAULT_TEAM, TYPE_GRIPPER, TYPE_PUSHER, TYPE_SCOUT, EnvConfig, TransportEnv
+
+
+def team(pushers: int, grippers: int, scouts: int = 1) -> tuple[int, ...]:
+    return (TYPE_PUSHER,) * pushers + (TYPE_GRIPPER,) * grippers + (TYPE_SCOUT,) * scouts
+
+
+TEAMS = {
+    "default": tuple(DEFAULT_TEAM),
+    "p2g1s1": team(2, 1),
+    "p4g4s1": team(4, 4),
+    "p6g5s1": team(6, 5),
+    "p8g7s1": team(8, 7),
+}
+
+
+def parse_team(name: str | None = None) -> tuple[int, ...]:
+    """Return a team from a name or a p<N>g<N>s<N> spec.
+
+    None reads QWM_TEAM, then "default". "p10g6s2" is 10 pushers, 6 grippers, 2 scouts.
+    """
+    name = name or os.environ.get("QWM_TEAM", "default")
+    if name in TEAMS:
+        return TEAMS[name]
+    m = re.fullmatch(r"p(\d+)g(\d+)s(\d+)", name)
+    if not m or sum(map(int, m.groups())) < 1:
+        raise ValueError(f"team must be one of {list(TEAMS)} or p<N>g<N>s<N>, got {name!r}")
+    return team(*map(int, m.groups()))
+
+
+def setup(seed: int) -> str:
+    limit_memory()
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    return pick_device(SIM)
+
+
+SIM = os.environ.get("QWM_SIM", "2d")
+
+
+def env_config() -> EnvConfig:
+    """The task constants for the selected simulator.
+
+    On mjlab the robots are velocity servos that accelerate, so a higher top speed gives the same
+    reach per episode as the 2D task's instantaneous motion. Every other constant is shared.
+    """
+    if SIM == "mjlab":
+        cfg = EnvConfig(v_max=2.5)
+    elif SIM == "2d_momentum":
+        cfg = EnvConfig(dynamics="momentum")
+    else:
+        cfg = EnvConfig()
+    # QWM_ENV_OPTS="num_walls=3,num_rough=1" overrides EnvConfig fields.
+    return dataclasses.replace(cfg, **parse_opts(cfg, os.environ.get("QWM_ENV_OPTS", "")))
+
+
+def parse_opts(obj, text: str) -> dict:
+    """Parse "key=value,..." into typed fields of a dataclass."""
+    out = {}
+    for item in filter(None, text.split(",")):
+        key, value = item.split("=", 1)
+        current = getattr(obj, key)
+        if isinstance(current, bool):
+            out[key] = value.lower() == "true"
+        elif isinstance(current, tuple):
+            out[key] = tuple(float(v) for v in value.split(":"))  # wall_half=1.0:0.2
+        else:
+            out[key] = type(current)(value)
+    return out
+
+
+def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, device: str = "cuda"):
+    """Build the task on the simulator named by the QWM_SIM environment variable (2d or mjlab)."""
+    n = clamp_envs(num_envs, training)
+    if SIM == "mjlab":
+        from qwm.env_mjlab import MjlabConfig, MjlabTransportEnv
+
+        # QWM_MJ_OPTS="pusher_shape=box,robot_collision=true" overrides MjlabConfig fields.
+        mj = MjlabConfig()
+        for key, value in parse_opts(mj, os.environ.get("QWM_MJ_OPTS", "")).items():
+            setattr(mj, key, value)
+        return MjlabTransportEnv(n, team=parse_team(team), device=device, cfg=env_config(), seed=seed, mj=mj)
+    if SIM not in ("2d", "2d_momentum"):
+        raise ValueError(f"QWM_SIM must be 2d, 2d_momentum, or mjlab, got {SIM}")
+    return TransportEnv(n, team=parse_team(team), device=device, cfg=env_config(), seed=seed)
+
+
+def write_json(path: str, data: dict) -> None:
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+    print(f"wrote {path}")
