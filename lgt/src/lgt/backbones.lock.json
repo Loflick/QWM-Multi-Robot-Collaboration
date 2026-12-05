@@ -1,0 +1,34 @@
+{
+  "resnet18.a1_in1k": {
+    "repo": "timm/resnet18.a1_in1k",
+    "revision": "491b427b45c94c7fb0e78b5474cc919aff584bbf",
+    "file": "model.safetensors",
+    "sha256": "80c49dee3da4822c009c5a7fe591e9223c5a2cfcf95a4067ca4dfb5a7b89c612",
+    "bytes": 46807446,
+    "license": "apache-2.0"
+  },
+  "vit_base_patch16_siglip_224.webli": {
+    "repo": "timm/vit_base_patch16_siglip_224.webli",
+    "revision": "8db107e594ed7552e44e108f16650d81ac6de9a6",
+    "file": "model.safetensors",
+    "sha256": "b07f8a4bad267232a87888b2527d054d130b1fba18f75e6e26c17766dc26bdc2",
+    "bytes": 371551936,
+    "license": "apache-2.0"
+  },
+  "vit_small_patch14_dinov2.lvd142m": {
+    "repo": "timm/vit_small_patch14_dinov2.lvd142m",
+    "revision": "4610ca143709d58a633b6397a74412c2c3842454",
+    "file": "model.safetensors",
+    "sha256": "04d27f3400d059fc0cfd7d17dd1909a75bf3ea8fb3eeb48b97cb99e57ee20081",
+    "bytes": 88240510,
+    "license": "apache-2.0"
+  },
+  "vit_small_patch16_224.augreg_in21k_ft_in1k": {
+    "repo": "timm/vit_small_patch16_224.augreg_in21k_ft_in1k",
+    "revision": "7e2c55630205e1266030f18370f4c6ed1a514b52",
+    "file": "model.safetensors",
+    "sha256": "79c03c635cdfd798a364a9d8c4e5c0b7255b975ea2c9616046d4f77ab01435aa",
+    "bytes": 88216496,
+    "license": "apache-2.0"
+  }
+}
