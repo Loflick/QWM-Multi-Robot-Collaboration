@@ -113,7 +113,9 @@ third form, different cameras, a 3D simulator.
 
 ## 4. What is already checked, and how
 
-All checks ran on CPU on 2026-12-05. No check ran on a GPU. No network of this plan has trained.
+All checks of this section ran on CPU on 2026-12-05, before any code of sections 5 to 9
+existed. Since 2026-12-07 the gate runs on a GPU; `runs/gate/status` and `runs/report.md` hold
+its state, and section 15 holds the decisions made since then.
 
 | Check | Result | File |
 |---|---|---|
@@ -250,7 +252,7 @@ One learner for each robot. All updates use real transitions only.
   data). It bootstraps on the mean of two random target heads at the next recorded action. Clamp
   the target to [0, 1]. Discount 0.99.
 - **Target copies.** Polyak copies of `E_w` and `E_b` with rate 0.005 make the bootstrap latents
-  and the bootstrap goal latent. The online `E_w` makes `g` for the current step, and the
+  and the bootstrap goal latent. They serve the critic bootstrap only. The online `E_w` makes `g` for the current step, and the
   critic gradient reaches `E_w` through `g` in every arm. The cloning gradient does the same in
   arms `on` and `off`.
 - **Actor.** Soft actor-critic term on detached latents, with a learned temperature that starts
@@ -262,9 +264,12 @@ One learner for each robot. All updates use real transitions only.
 - **No decoder loss reaches an encoder.** A decoder to the true state would pull both robots to
   the same coordinates and would make H1 trivial. Probes train on detached latents after the
   run.
-- **World model.** `L_b = MSE(f_b(z_b, a), sg(target E_b(p')))` and
-  `L_w = MSE(f_w(z_w, z_b, f_b(z_b, a)), sg(target E_w(F')))`. `z_b` is always detached in both
+- **World model.** `L_b = MSE(f_b(z_b, a), sg(E_b(p')))` and
+  `L_w = MSE(f_w(z_w, z_b, f_b(z_b, a)), sg(E_w(F')))`. `z_b` is always detached in both
   terms, so no world model term shapes `E_b` in any arm.
+  - The target is the live encoder on the next observation, with a stop-gradient. The first
+    version of this plan used the Polyak copies here. Section 15, decision 4 gives the reason
+    for the change.
   - **Arm `off`:** `z_w` is detached in `L_w`. `E_w` learns from the critic loss and the cloning
     loss only.
   - **Arm `on`:** `z_w` is not detached in `L_w`. The loss also shapes `E_w`. The target side is
@@ -313,6 +318,7 @@ Use 6,000 scenes: 4,000 to fit, 1,000 to select, 1,000 to report.
 | `rotation_k` | rank-k form | **the primary method** |
 | `rotation` | full rank (k = 31; the LayerNorm removes one dimension) | reported |
 | `ridge` | ridge regression from `z_w` of A to `z_w` of B | a more flexible map |
+| `whitened` | a rotation between whitened latents: each robot's `z_w` is whitened with its own covariance, the rotation comes from the same SVD, and each kept direction gets its canonical correlation as the gain | reported only; in no rule of section 10 (section 15, decision 5) |
 | `identity` | no map | must fail; a pass means the spaces were already equal |
 | `random` | a random rotation inside the zero-mean subspace, same means | control |
 | `shuffled` | `rotation_k` fit on pairs in random order | control |
@@ -536,7 +542,7 @@ done
 - The saved checkpoint is the best one on those seeds. No reported number uses those seeds.
 
 **Pass for a run:** it finishes, and its participation ratio at the saved checkpoint is at
-least 4.
+least 2. The first version of this plan said 4; section 15, decision 3 gives the reason.
 
 ### Step 3. Own task
 
@@ -773,7 +779,7 @@ The report states which case applies and gives the numbers that support it.
 | Case | Signs | Likely cause | Next experiment |
 |---|---|---|---|
 | A. Features | Step 0 fails; position error above 0.10 m for every option | Frozen features are too coarse for this scene | Train a small convolutional encoder from scratch for each robot. H1 then has no shared prior from pretraining. |
-| B. Collapse | Participation ratio below 4, mostly in arm `on` | The prediction loss shrinks the latent | Add a variance term to the latent, or use a cosine loss. Run the arm again. |
+| B. Collapse | Participation ratio below 2, mostly in arm `on` | The prediction loss shrinks the latent | Add a variance term to the latent, or use a cosine loss. Run the arm again. |
 | C. Own task | Search success below 70 percent | Learning from frozen features is too weak, or the scripted data is too narrow | More training steps; goals relabelled in hindsight; finer features. |
 | D. Map fails offline | Position read of `rotation_k` far above `native`; `ridge` also fails | The two latents do not share a linear structure | Test a learned nonlinear map as a ceiling. If it works, the claim becomes "a small translator", not "a rotation". |
 | E. Rotation fails, ridge works | `ridge` passes, `rotation_k` does not | The spaces are linearly related but not by a rotation | Report ridge. Test whitening before the rotation. |
@@ -928,13 +934,35 @@ position; a third form and a chain of two maps; different cameras; a 3D simulato
 
 ## 15. Decisions made
 
-Both were decided on 2026-12-05.
+Decisions 1 and 2 were made on 2026-12-05. Decisions 3 to 6 were made on 2026-12-07, after the
+first runs and before any swap ran. `runs/deviations.md` lists every deviation for the report.
 
 1. **Measure the body leak first.** No loss removes the body from `z_w` in the gate. Step 4
    measures the leak. The loss of case G in section 11.4 is added only if the leak blocks the
    transfer.
 2. **The third arm runs in the first batch.** Arm `on_nc` trains with arms `on` and `off`, on
    Logan's GPU.
+3. **The P2 threshold is 2, not 4.** The first full gripper run reached 100 percent
+   evaluation success with a participation ratio of 2.26. The gripper task needs only the box
+   position, which is two numbers, so this is not a collapse. Munish decided the change.
+4. **The world model target is the live encoder with a stop-gradient, not the Polyak copy.**
+   With the Polyak copy, the one-step error of the gripper world model at the saved checkpoint
+   was 0.0064, against 0.00045 for "nothing moves" (the pusher: 0.0040 against 0.0064). The
+   copy lags the live encoder by more than one step of scene motion. A side test with the
+   live target (gripper, arm `on`, 3,000 steps) gave errors below "nothing moves" at 1, 2,
+   and 4 steps (0.0010 against 0.0013, 0.0014 against 0.0023, 0.0024 against 0.0052), 100
+   percent evaluation success, and a participation ratio of 2.8. Munish decided the change.
+   All 18 runs started again. The two finished runs of the first version are in
+   `runs/ema_*`.
+5. **A whitened rotation is reported next to the registered maps.** On the selection scenes
+   of an early pair file, the two robots shared two directions with correlation 0.99, a ridge
+   map read the box position at 0.15 m, and the registered rotation read it at 0.50 to
+   0.58 m. This is case E of section 11.4. The registered rule did not change: `rotation_k`
+   stays the primary map of section 10. The `whitened` map gives the data for the next
+   experiment of case E in the same run.
+6. **The gate runs on the GPU of Munish.** Logan did not run it. A cron entry starts
+   `scripts/gpu_watch.sh` once a minute; it starts `scripts/run_gate.sh` when the GPU is idle.
+
 
 ## 16. Sources
 
