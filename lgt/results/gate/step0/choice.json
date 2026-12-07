@@ -1,0 +1,18 @@
+{
+ "pusher": {
+  "backbone": "dinov2",
+  "timm_name": "vit_small_patch14_dinov2.lvd142m",
+  "g": 4,
+  "pca_sha256": "58fa657d3a42198ab0a3be79e681cfb8164c260c21bee9e7ecf875e37ee2cd26",
+  "box_mlp_median_m": 0.0468,
+  "fallback": false
+ },
+ "gripper": {
+  "backbone": "siglip",
+  "timm_name": "vit_base_patch16_siglip_224.webli",
+  "g": 4,
+  "pca_sha256": "197c955b58d0ca33dc72e2cf735b04db4676e9f57ae4d03ae21a438db0d5d084",
+  "box_mlp_median_m": 0.059,
+  "fallback": false
+ }
+}
