@@ -1,0 +1,1302 @@
+{
+ "verdict": {
+  "gate": "NO CLAIM",
+  "h1_on": "weak",
+  "h1_off": "weak",
+  "h1_on_nc": "no verdict",
+  "third_arm": "no row of section 10.5 applies",
+  "h2": "not supported"
+ },
+ "preconditions": {
+  "P0": {
+   "pass": true,
+   "value": "pusher dinov2 G=4: box 0.0468 m; gripper siglip G=4: box 0.059 m"
+  },
+  "P1": {
+   "pass": true,
+   "value": "smallest success 0.965"
+  },
+  "P2 on": {
+   "pass": true,
+   "value": "6 of 6 runs pass"
+  },
+  "P3 on": {
+   "pass": true,
+   "value": "6 of 6 runs pass"
+  },
+  "P2 off": {
+   "pass": true,
+   "value": "6 of 6 runs pass"
+  },
+  "P3 off": {
+   "pass": true,
+   "value": "6 of 6 runs pass"
+  },
+  "P2 on_nc": {
+   "pass": false,
+   "value": "1 of 6 runs fail: gripper_siglip_on_nc_s2 participation ratio 1.58"
+  },
+  "P3 on_nc": {
+   "pass": true,
+   "value": "6 of 6 runs pass"
+  }
+ },
+ "match": {
+  "pusher": {
+   "pass": true,
+   "value": "search success on 0.959, off 0.947; participation ratio on 6.86, off 4.91"
+  },
+  "gripper": {
+   "pass": true,
+   "value": "search success on 0.958, off 0.998; participation ratio on 2.57, off 2.61"
+  }
+ },
+ "qualifiers": {
+  "on": {
+   "Q1": {
+    "true": false,
+    "value": "identity under the H1 rule: fail"
+   },
+   "Q2": {
+    "true": true,
+    "value": "median over pairs: raw features 0.423 m, z_w rotation 0.411 m"
+   },
+   "Q3": {
+    "true": false,
+    "value": "median retention: same-form 0.829, cross-form 0.527"
+   },
+   "Q4": {
+    "true": false,
+    "value": "median search success: oracle 0.975, rotation_k 0.513"
+   }
+  },
+  "off": {
+   "Q1": {
+    "true": false,
+    "value": "identity under the H1 rule: fail"
+   },
+   "Q2": {
+    "true": true,
+    "value": "median over pairs: raw features 0.423 m, z_w rotation 0.513 m"
+   },
+   "Q3": {
+    "true": false,
+    "value": "median retention: same-form 0.758, cross-form 0.463"
+   },
+   "Q4": {
+    "true": false,
+    "value": "median search success: oracle 0.981, rotation_k 0.497"
+   }
+  },
+  "on_nc": {
+   "Q1": {
+    "true": false,
+    "value": "identity under the H1 rule: fail"
+   },
+   "Q2": {
+    "true": true,
+    "value": "median over pairs: raw features 0.423 m, z_w rotation 0.518 m"
+   },
+   "Q3": {
+    "true": false,
+    "value": "median retention: same-form 0.839, cross-form 0.508"
+   },
+   "Q4": {
+    "true": false,
+    "value": "median search success: oracle 0.990, rotation_k 0.544"
+   }
+  }
+ },
+ "criteria": [
+  {
+   "id": "P0",
+   "value": "pusher dinov2 G=4: box 0.0468 m; gripper siglip G=4: box 0.059 m",
+   "threshold": "step 0 passes (MLP box median <= 0.10 m) for two different backbones",
+   "result": true,
+   "files": "step0/choice.json, step0/<form>_<bb>.json"
+  },
+  {
+   "id": "P1",
+   "value": "smallest success 0.965",
+   "threshold": "every form, seed, and noise value succeeds in at least 0.90",
+   "result": true,
+   "files": "step1/result.json"
+  },
+  {
+   "id": "P2 on",
+   "value": "6 of 6 runs pass",
+   "threshold": "all 6 runs finish, participation ratio >= 2",
+   "result": true,
+   "files": "runs/<form>_<bb>_on_s<seed>/metrics.json"
+  },
+  {
+   "id": "P3 on",
+   "value": "6 of 6 runs pass",
+   "threshold": "rule G1: search success >= 0.70 in all 6 runs",
+   "result": true,
+   "files": "runs/<form>_<bb>_on_s<seed>/own_task.json"
+  },
+  {
+   "id": "P2 off",
+   "value": "6 of 6 runs pass",
+   "threshold": "all 6 runs finish, participation ratio >= 2",
+   "result": true,
+   "files": "runs/<form>_<bb>_off_s<seed>/metrics.json"
+  },
+  {
+   "id": "P3 off",
+   "value": "6 of 6 runs pass",
+   "threshold": "rule G1: search success >= 0.70 in all 6 runs",
+   "result": true,
+   "files": "runs/<form>_<bb>_off_s<seed>/own_task.json"
+  },
+  {
+   "id": "P2 on_nc",
+   "value": "1 of 6 runs fail: gripper_siglip_on_nc_s2 participation ratio 1.58",
+   "threshold": "all 6 runs finish, participation ratio >= 2",
+   "result": false,
+   "files": "runs/<form>_<bb>_on_nc_s<seed>/metrics.json"
+  },
+  {
+   "id": "P3 on_nc",
+   "value": "6 of 6 runs pass",
+   "threshold": "rule G1: search success >= 0.70 in all 6 runs",
+   "result": true,
+   "files": "runs/<form>_<bb>_on_nc_s<seed>/own_task.json"
+  },
+  {
+   "id": "match pusher",
+   "value": "search success on 0.959, off 0.947; participation ratio on 6.86, off 4.91",
+   "threshold": "search success of on and off within 0.05, participation ratio within a factor of 2",
+   "result": true,
+   "files": "runs/<form>_<bb>_{on,off}_s<seed>/own_task.json, metrics.json"
+  },
+  {
+   "id": "match gripper",
+   "value": "search success on 0.958, off 0.998; participation ratio on 2.57, off 2.61",
+   "threshold": "search success of on and off within 0.05, participation ratio within a factor of 2",
+   "result": true,
+   "files": "runs/<form>_<bb>_{on,off}_s<seed>/own_task.json, metrics.json"
+  },
+  {
+   "id": "H1 on d",
+   "value": 6,
+   "threshold": "interval of d above zero in 6 of 6 pairs (pass rule)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on d, fail rule",
+   "value": 6,
+   "threshold": "interval of d above zero in at least 4 of 6 pairs (else fail)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on retention",
+   "value": 0.5266759395599365,
+   "threshold": "median retention over the 6 pairs >= 0.5 (pass rule)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on retention",
+   "value": 0.5266759395599365,
+   "threshold": "median retention over the 6 pairs >= 0.7 (strong pass rule)",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on retention",
+   "value": 0.5266759395599365,
+   "threshold": "median retention over the 6 pairs >= 0.25 (else fail)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on position read",
+   "value": 7.371160573921063,
+   "threshold": "position read of rotation_k <= 2 x native in all 6 pairs (pass rule)",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q1 on",
+   "value": "identity under the H1 rule: fail",
+   "threshold": "identity meets the H1 pass rule",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q2 on",
+   "value": "median over pairs: raw features 0.423 m, z_w rotation 0.411 m",
+   "threshold": "raw-feature rotation within 20 percent of the z_w rotation",
+   "result": "true",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q3 on",
+   "value": "median retention: same-form 0.829, cross-form 0.527",
+   "threshold": "within 0.05",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q4 on",
+   "value": "median search success: oracle 0.975, rotation_k 0.513",
+   "threshold": "within 0.03",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 off d",
+   "value": 6,
+   "threshold": "interval of d above zero in 6 of 6 pairs (pass rule)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 off d, fail rule",
+   "value": 6,
+   "threshold": "interval of d above zero in at least 4 of 6 pairs (else fail)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 off retention",
+   "value": 0.46285203099250793,
+   "threshold": "median retention over the 6 pairs >= 0.5 (pass rule)",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 off retention",
+   "value": 0.46285203099250793,
+   "threshold": "median retention over the 6 pairs >= 0.7 (strong pass rule)",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 off retention",
+   "value": 0.46285203099250793,
+   "threshold": "median retention over the 6 pairs >= 0.25 (else fail)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 off position read",
+   "value": 6.512202906507343,
+   "threshold": "position read of rotation_k <= 2 x native in all 6 pairs (pass rule)",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q1 off",
+   "value": "identity under the H1 rule: fail",
+   "threshold": "identity meets the H1 pass rule",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q2 off",
+   "value": "median over pairs: raw features 0.423 m, z_w rotation 0.513 m",
+   "threshold": "raw-feature rotation within 20 percent of the z_w rotation",
+   "result": "true",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q3 off",
+   "value": "median retention: same-form 0.758, cross-form 0.463",
+   "threshold": "within 0.05",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q4 off",
+   "value": "median search success: oracle 0.981, rotation_k 0.497",
+   "threshold": "within 0.03",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on_nc d",
+   "value": 6,
+   "threshold": "interval of d above zero in 6 of 6 pairs (pass rule)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on_nc d, fail rule",
+   "value": 6,
+   "threshold": "interval of d above zero in at least 4 of 6 pairs (else fail)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on_nc retention",
+   "value": 0.5084526538848877,
+   "threshold": "median retention over the 6 pairs >= 0.5 (pass rule)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on_nc retention",
+   "value": 0.5084526538848877,
+   "threshold": "median retention over the 6 pairs >= 0.7 (strong pass rule)",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on_nc retention",
+   "value": 0.5084526538848877,
+   "threshold": "median retention over the 6 pairs >= 0.25 (else fail)",
+   "result": true,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H1 on_nc position read",
+   "value": 26.84392746398385,
+   "threshold": "position read of rotation_k <= 2 x native in all 6 pairs (pass rule)",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q1 on_nc",
+   "value": "identity under the H1 rule: fail",
+   "threshold": "identity meets the H1 pass rule",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q2 on_nc",
+   "value": "median over pairs: raw features 0.423 m, z_w rotation 0.518 m",
+   "threshold": "raw-feature rotation within 20 percent of the z_w rotation",
+   "result": "true",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q3 on_nc",
+   "value": "median retention: same-form 0.839, cross-form 0.508",
+   "threshold": "within 0.05",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "Q4 on_nc",
+   "value": "median search success: oracle 0.990, rotation_k 0.544",
+   "threshold": "within 0.03",
+   "result": "false",
+   "files": "swap/<donor>__to__<recipient>.pt, align/<A>__<B>.json"
+  },
+  {
+   "id": "H2 r search",
+   "value": "0.058, -0.052, 0.093, -0.039, 0.128, 0.035",
+   "threshold": "r above zero in all 6 pairs with the search",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt of arms on and off"
+  },
+  {
+   "id": "H2 r mean",
+   "value": "0.056, -0.053, 0.072, 0.123, 0.147, -0.230",
+   "threshold": "r above zero in all 6 pairs with the mean action",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt of arms on and off"
+  },
+  {
+   "id": "H2 r k4",
+   "value": "0.067, -0.023, 0.130, -0.020, 0.146, 0.053",
+   "threshold": "r above zero in all 6 pairs at k = 4",
+   "result": false,
+   "files": "swap/<donor>__to__<recipient>.pt of arms on and off"
+  },
+  {
+   "id": "H2 interval",
+   "value": [
+    0.03717383493979772,
+    0.02401781640946865,
+    0.05082782730460167
+   ],
+   "threshold": "interval of the mean of r over the 6 pairs above zero",
+   "result": true,
+   "files": "swap/*.pt of arms on and off"
+  }
+ ],
+ "h2_r": {
+  "search": [
+   0.0583563894033432,
+   -0.052110135555267334,
+   0.09257447719573975,
+   -0.03897970914840698,
+   0.12845265865325928,
+   0.03474932909011841
+  ],
+  "mean": [
+   0.0564713180065155,
+   -0.0527309775352478,
+   0.07205647230148315,
+   0.12332206964492798,
+   0.14729049801826477,
+   -0.23020261526107788
+  ],
+  "k4": [
+   0.06737111508846283,
+   -0.022557377815246582,
+   0.12979623675346375,
+   -0.019807934761047363,
+   0.14635726809501648,
+   0.05272096395492554
+  ]
+ },
+ "h2_mean_r": [
+  0.03717383493979772,
+  0.02401781640946865,
+  0.05082782730460167
+ ],
+ "pairs": {
+  "on": [
+   {
+    "donor": "pusher_dinov2_on_s0",
+    "recipient": "gripper_siglip_on_s0",
+    "d": [
+     0.2493489682674408,
+     0.2252604067325592,
+     0.2740885317325592
+    ],
+    "retention_search": [
+     0.2999294400215149,
+     0.2753520905971527,
+     0.32531869411468506
+    ],
+    "retention_mean": [
+     0.29242637753486633,
+     0.26791834831237793,
+     0.3178621530532837
+    ],
+    "chosen_k": 2,
+    "position_ratio": 7.371160573921063
+   },
+   {
+    "donor": "gripper_siglip_on_s0",
+    "recipient": "pusher_dinov2_on_s0",
+    "d": [
+     0.390625,
+     0.3606770634651184,
+     0.419921875
+    ],
+    "retention_search": [
+     0.5341519117355347,
+     0.5038402676582336,
+     0.5640828609466553
+    ],
+    "retention_mean": [
+     0.6675392985343933,
+     0.6191052198410034,
+     0.7162368297576904
+    ],
+    "chosen_k": 2,
+    "position_ratio": 4.850262958960221
+   },
+   {
+    "donor": "pusher_dinov2_on_s1",
+    "recipient": "gripper_siglip_on_s1",
+    "d": [
+     0.373046875,
+     0.3463541567325592,
+     0.3990885317325592
+    ],
+    "retention_search": [
+     0.42307695746421814,
+     0.3970484733581543,
+     0.44950926303863525
+    ],
+    "retention_mean": [
+     0.3986014127731323,
+     0.37230339646339417,
+     0.4248097538948059
+    ],
+    "chosen_k": 2,
+    "position_ratio": 7.186885111133144
+   },
+   {
+    "donor": "gripper_siglip_on_s1",
+    "recipient": "pusher_dinov2_on_s1",
+    "d": [
+     0.4700520634651184,
+     0.44140625,
+     0.4986978769302368
+    ],
+    "retention_search": [
+     0.5829527974128723,
+     0.5537757277488708,
+     0.6116140484809875
+    ],
+    "retention_mean": [
+     0.7273683547973633,
+     0.6861532926559448,
+     0.7681916356086731
+    ],
+    "chosen_k": 4,
+    "position_ratio": 5.652104873590498
+   },
+   {
+    "donor": "pusher_dinov2_on_s2",
+    "recipient": "gripper_siglip_on_s2",
+    "d": [
+     0.416015625,
+     0.390625,
+     0.4401041567325592
+    ],
+    "retention_search": [
+     0.5191999673843384,
+     0.4912970960140228,
+     0.5474686622619629
+    ],
+    "retention_mean": [
+     0.5337978601455688,
+     0.5083217620849609,
+     0.559532642364502
+    ],
+    "chosen_k": 3,
+    "position_ratio": 5.462891724556528
+   },
+   {
+    "donor": "gripper_siglip_on_s2",
+    "recipient": "pusher_dinov2_on_s2",
+    "d": [
+     0.359375,
+     0.326171875,
+     0.3919271230697632
+    ],
+    "retention_search": [
+     0.5697060823440552,
+     0.5400741696357727,
+     0.5989100933074951
+    ],
+    "retention_mean": [
+     0.543083906173706,
+     0.5,
+     0.5855647921562195
+    ],
+    "chosen_k": 6,
+    "position_ratio": 5.168969002084255
+   },
+   {
+    "donor": "pusher_dinov2_on_s0",
+    "recipient": "pusher_dinov2_on_s1",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_on_s0__to__pusher_dinov2_on_s1.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.6314589381217957,
+     0.6030534505844116,
+     0.659591019153595
+    ],
+    "retention_mean": [
+     0.7282266020774841,
+     0.6886994242668152,
+     0.7680277824401855
+    ],
+    "chosen_k": 8,
+    "position_ratio": 4.665456968066765
+   },
+   {
+    "donor": "pusher_dinov2_on_s1",
+    "recipient": "pusher_dinov2_on_s2",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_on_s1__to__pusher_dinov2_on_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.6939849257469177,
+     0.6666666865348816,
+     0.7204880714416504
+    ],
+    "retention_mean": [
+     0.7403188943862915,
+     0.6980305314064026,
+     0.7828019261360168
+    ],
+    "chosen_k": 3,
+    "position_ratio": 4.320999798616579
+   },
+   {
+    "donor": "pusher_dinov2_on_s0",
+    "recipient": "pusher_dinov2_on_s2",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_on_s0__to__pusher_dinov2_on_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.6105262637138367,
+     0.5820543766021729,
+     0.6396134495735168
+    ],
+    "retention_mean": [
+     0.7164009213447571,
+     0.6743674278259277,
+     0.7593220472335815
+    ],
+    "chosen_k": 4,
+    "position_ratio": 4.684639129163564
+   },
+   {
+    "donor": "gripper_siglip_on_s0",
+    "recipient": "gripper_siglip_on_s1",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_on_s0__to__gripper_siglip_on_s1.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.9965035319328308,
+     0.9930362105369568,
+     0.9992997050285339
+    ],
+    "retention_mean": [
+     0.9930069446563721,
+     0.9886442422866821,
+     0.9971731305122375
+    ],
+    "chosen_k": 3,
+    "position_ratio": 1.6935851586252078
+   },
+   {
+    "donor": "gripper_siglip_on_s1",
+    "recipient": "gripper_siglip_on_s2",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_on_s1__to__gripper_siglip_on_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.9647999405860901,
+     0.9482895731925964,
+     0.9812244176864624
+    ],
+    "retention_mean": [
+     0.9588850140571594,
+     0.9482401609420776,
+     0.9687283039093018
+    ],
+    "chosen_k": 4,
+    "position_ratio": 2.447024582547994
+   },
+   {
+    "donor": "gripper_siglip_on_s0",
+    "recipient": "gripper_siglip_on_s2",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_on_s0__to__gripper_siglip_on_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.9904000163078308,
+     0.9762093424797058,
+     1.004792332649231
+    ],
+    "retention_mean": [
+     0.9930313229560852,
+     0.9887481927871704,
+     0.9971929788589478
+    ],
+    "chosen_k": 3,
+    "position_ratio": 1.8261754081877304
+   }
+  ],
+  "off": [
+   {
+    "donor": "pusher_dinov2_off_s0",
+    "recipient": "gripper_siglip_off_s0",
+    "d": [
+     0.2109375,
+     0.1875,
+     0.2337239682674408
+    ],
+    "retention_search": [
+     0.2415730506181717,
+     0.21678321063518524,
+     0.2660166919231415
+    ],
+    "retention_mean": [
+     0.23595505952835083,
+     0.2114839106798172,
+     0.26077884435653687
+    ],
+    "chosen_k": 3,
+    "position_ratio": 5.921925902249569
+   },
+   {
+    "donor": "gripper_siglip_off_s0",
+    "recipient": "pusher_dinov2_off_s0",
+    "d": [
+     0.4368489384651184,
+     0.4069010615348816,
+     0.466796875
+    ],
+    "retention_search": [
+     0.586262047290802,
+     0.5561690330505371,
+     0.6171393394470215
+    ],
+    "retention_mean": [
+     0.7202702760696411,
+     0.6671105027198792,
+     0.7759372591972351
+    ],
+    "chosen_k": 3,
+    "position_ratio": 4.626415776694896
+   },
+   {
+    "donor": "pusher_dinov2_off_s1",
+    "recipient": "gripper_siglip_off_s1",
+    "d": [
+     0.2766927182674408,
+     0.2532552182674408,
+     0.30078125
+    ],
+    "retention_search": [
+     0.3305024802684784,
+     0.3046875,
+     0.35644254088401794
+    ],
+    "retention_mean": [
+     0.32654494047164917,
+     0.3016095459461212,
+     0.35211291909217834
+    ],
+    "chosen_k": 2,
+    "position_ratio": 6.512202906507343
+   },
+   {
+    "donor": "gripper_siglip_off_s1",
+    "recipient": "pusher_dinov2_off_s1",
+    "d": [
+     0.4759114384651184,
+     0.447265625,
+     0.50390625
+    ],
+    "retention_search": [
+     0.6219325065612793,
+     0.5932855010032654,
+     0.6501146554946899
+    ],
+    "retention_mean": [
+     0.6040462851524353,
+     0.5507041811943054,
+     0.6566962003707886
+    ],
+    "chosen_k": 2,
+    "position_ratio": 4.664022246125203
+   },
+   {
+    "donor": "pusher_dinov2_off_s2",
+    "recipient": "gripper_siglip_off_s2",
+    "d": [
+     0.3313802182674408,
+     0.3040364682674408,
+     0.3580729365348816
+    ],
+    "retention_search": [
+     0.3907473087310791,
+     0.36382821202278137,
+     0.41690152883529663
+    ],
+    "retention_mean": [
+     0.3865073621273041,
+     0.3602507412433624,
+     0.41217634081840515
+    ],
+    "chosen_k": 3,
+    "position_ratio": 5.2088155907847575
+   },
+   {
+    "donor": "gripper_siglip_off_s2",
+    "recipient": "pusher_dinov2_off_s2",
+    "d": [
+     0.40625,
+     0.3782551884651184,
+     0.4348958730697632
+    ],
+    "retention_search": [
+     0.5349567532539368,
+     0.502388596534729,
+     0.5666145086288452
+    ],
+    "retention_mean": [
+     0.7732865214347839,
+     0.7081049084663391,
+     0.8420039415359497
+    ],
+    "chosen_k": 3,
+    "position_ratio": 4.223426789618763
+   },
+   {
+    "donor": "pusher_dinov2_off_s0",
+    "recipient": "pusher_dinov2_off_s1",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_off_s0__to__pusher_dinov2_off_s1.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.44984564185142517,
+     0.41965553164482117,
+     0.479782372713089
+    ],
+    "retention_mean": [
+     0.6633238792419434,
+     0.6092408299446106,
+     0.7202392220497131
+    ],
+    "chosen_k": 16,
+    "position_ratio": 4.959414403315798
+   },
+   {
+    "donor": "pusher_dinov2_off_s1",
+    "recipient": "pusher_dinov2_off_s2",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_off_s1__to__pusher_dinov2_off_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.660572350025177,
+     0.6303501129150391,
+     0.690401017665863
+    ],
+    "retention_mean": [
+     0.7947826385498047,
+     0.7331081032752991,
+     0.8584409952163696
+    ],
+    "chosen_k": 2,
+    "position_ratio": 3.5958251679077695
+   },
+   {
+    "donor": "pusher_dinov2_off_s0",
+    "recipient": "pusher_dinov2_off_s2",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_off_s0__to__pusher_dinov2_off_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.5317964553833008,
+     0.499604731798172,
+     0.5632911324501038
+    ],
+    "retention_mean": [
+     0.7721739411354065,
+     0.7057794332504272,
+     0.8413002490997314
+    ],
+    "chosen_k": 6,
+    "position_ratio": 4.144244829379951
+   },
+   {
+    "donor": "gripper_siglip_off_s0",
+    "recipient": "gripper_siglip_off_s1",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_off_s0__to__gripper_siglip_off_s1.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.8556263446807861,
+     0.8365316390991211,
+     0.8743036389350891
+    ],
+    "retention_mean": [
+     0.8405898809432983,
+     0.8207609057426453,
+     0.8597478866577148
+    ],
+    "chosen_k": 4,
+    "position_ratio": 3.025967486112043
+   },
+   {
+    "donor": "gripper_siglip_off_s1",
+    "recipient": "gripper_siglip_off_s2",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_off_s1__to__gripper_siglip_off_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.9743772149085999,
+     0.9651241302490234,
+     0.982930600643158
+    ],
+    "retention_mean": [
+     0.9669711589813232,
+     0.956913948059082,
+     0.976190447807312
+    ],
+    "chosen_k": 3,
+    "position_ratio": 2.066447684024645
+   },
+   {
+    "donor": "gripper_siglip_off_s0",
+    "recipient": "gripper_siglip_off_s2",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_off_s0__to__gripper_siglip_off_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.8761565685272217,
+     0.8577441573143005,
+     0.8935714364051819
+    ],
+    "retention_mean": [
+     0.8362613916397095,
+     0.8153310418128967,
+     0.8560447692871094
+    ],
+    "chosen_k": 3,
+    "position_ratio": 2.983874666697783
+   }
+  ],
+  "on_nc": [
+   {
+    "donor": "pusher_dinov2_on_nc_s0",
+    "recipient": "gripper_siglip_on_nc_s0",
+    "d": [
+     0.6529948115348816,
+     0.6256510615348816,
+     0.679053008556366
+    ],
+    "retention_search": [
+     0.7654929757118225,
+     0.7428165674209595,
+     0.7871756553649902
+    ],
+    "retention_mean": [
+     0.7669699192047119,
+     0.7451249957084656,
+     0.7886348366737366
+    ],
+    "chosen_k": 4,
+    "position_ratio": 6.545714102874872
+   },
+   {
+    "donor": "gripper_siglip_on_nc_s0",
+    "recipient": "pusher_dinov2_on_nc_s0",
+    "d": [
+     0.50390625,
+     0.4752604067325592,
+     0.5325520634651184
+    ],
+    "retention_search": [
+     0.5899389982223511,
+     0.5602447986602783,
+     0.619048535823822
+    ],
+    "retention_mean": [
+     0.3538461923599243,
+     0.3211338520050049,
+     0.38509872555732727
+    ],
+    "chosen_k": 2,
+    "position_ratio": 7.394381473984281
+   },
+   {
+    "donor": "pusher_dinov2_on_nc_s1",
+    "recipient": "gripper_siglip_on_nc_s1",
+    "d": [
+     0.3502604067325592,
+     0.3209635615348816,
+     0.3802083432674408
+    ],
+    "retention_search": [
+     0.4269663095474243,
+     0.40028777718544006,
+     0.45364493131637573
+    ],
+    "retention_mean": [
+     0.42916959524154663,
+     0.40223461389541626,
+     0.4565674662590027
+    ],
+    "chosen_k": 4,
+    "position_ratio": 14.351399867691375
+   },
+   {
+    "donor": "gripper_siglip_on_nc_s1",
+    "recipient": "pusher_dinov2_on_nc_s1",
+    "d": [
+     0.46484375,
+     0.4361979365348816,
+     0.4928385615348816
+    ],
+    "retention_search": [
+     0.5984190106391907,
+     0.5687349438667297,
+     0.6281532645225525
+    ],
+    "retention_mean": [
+     0.5208333134651184,
+     0.48720023036003113,
+     0.5539383292198181
+    ],
+    "chosen_k": 2,
+    "position_ratio": 6.963758318538517
+   },
+   {
+    "donor": "pusher_dinov2_on_nc_s2",
+    "recipient": "gripper_siglip_on_nc_s2",
+    "d": [
+     0.255859375,
+     0.2278645634651184,
+     0.2845052182674408
+    ],
+    "retention_search": [
+     0.30296608805656433,
+     0.2754950225353241,
+     0.3309958875179291
+    ],
+    "retention_mean": [
+     0.28601542115211487,
+     0.2587404251098633,
+     0.31324541568756104
+    ],
+    "chosen_k": 31,
+    "position_ratio": 26.84392746398385
+   },
+   {
+    "donor": "gripper_siglip_on_nc_s2",
+    "recipient": "pusher_dinov2_on_nc_s2",
+    "d": [
+     0.3177083134651184,
+     0.2923177182674408,
+     0.3430989682674408
+    ],
+    "retention_search": [
+     0.3824450969696045,
+     0.35349568724632263,
+     0.41148820519447327
+    ],
+    "retention_mean": [
+     0.3911367952823639,
+     0.35763514041900635,
+     0.4264564514160156
+    ],
+    "chosen_k": 2,
+    "position_ratio": 10.50950993658169
+   },
+   {
+    "donor": "pusher_dinov2_on_nc_s0",
+    "recipient": "pusher_dinov2_on_nc_s1",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_on_nc_s0__to__pusher_dinov2_on_nc_s1.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.9696485996246338,
+     0.9528377652168274,
+     0.9864112138748169
+    ],
+    "retention_mean": [
+     0.8984375,
+     0.8726651072502136,
+     0.9239510297775269
+    ],
+    "chosen_k": 16,
+    "position_ratio": 3.4740893475985435
+   },
+   {
+    "donor": "pusher_dinov2_on_nc_s1",
+    "recipient": "pusher_dinov2_on_nc_s2",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_on_nc_s1__to__pusher_dinov2_on_nc_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.9657320976257324,
+     0.950587272644043,
+     0.9807548522949219
+    ],
+    "retention_mean": [
+     0.8574199676513672,
+     0.8274155259132385,
+     0.8876850008964539
+    ],
+    "chosen_k": 8,
+    "position_ratio": 3.3207299403877273
+   },
+   {
+    "donor": "pusher_dinov2_on_nc_s0",
+    "recipient": "pusher_dinov2_on_nc_s2",
+    "d": {
+     "not_measured": "runs/swap/pusher_dinov2_on_nc_s0__to__pusher_dinov2_on_nc_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.9813084006309509,
+     0.9691357612609863,
+     0.9937354326248169
+    ],
+    "retention_mean": [
+     0.9670223593711853,
+     0.9414587020874023,
+     0.9922630786895752
+    ],
+    "chosen_k": 8,
+    "position_ratio": 1.8271385687819064
+   },
+   {
+    "donor": "gripper_siglip_on_nc_s0",
+    "recipient": "gripper_siglip_on_nc_s1",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_on_nc_s0__to__gripper_siglip_on_nc_s1.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.7113763689994812,
+     0.6870980858802795,
+     0.7350069880485535
+    ],
+    "retention_mean": [
+     0.6964410543441772,
+     0.6717767715454102,
+     0.7210270762443542
+    ],
+    "chosen_k": 16,
+    "position_ratio": 7.229712702554608
+   },
+   {
+    "donor": "gripper_siglip_on_nc_s1",
+    "recipient": "gripper_siglip_on_nc_s2",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_on_nc_s1__to__gripper_siglip_on_nc_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.5805084705352783,
+     0.5547701716423035,
+     0.6063829660415649
+    ],
+    "retention_mean": [
+     0.569922685623169,
+     0.5436002016067505,
+     0.5960732698440552
+    ],
+    "chosen_k": 31,
+    "position_ratio": 9.762045335579476
+   },
+   {
+    "donor": "gripper_siglip_on_nc_s0",
+    "recipient": "gripper_siglip_on_nc_s2",
+    "d": {
+     "not_measured": "runs/swap/gripper_siglip_on_nc_s0__to__gripper_siglip_on_nc_s2.pt ran without map random (swap.py --maps)"
+    },
+    "retention_search": [
+     0.45268362760543823,
+     0.4251739978790283,
+     0.4800838828086853
+    ],
+    "retention_mean": [
+     0.41321152448654175,
+     0.3853658437728882,
+     0.4409126043319702
+    ],
+    "chosen_k": 31,
+    "position_ratio": 18.28912510158694
+   }
+  ]
+ },
+ "cases": {
+  "A. Features": {
+   "holds": false,
+   "numbers": "P0 pass; pusher dinov2 G=4: box 0.0468 m; gripper siglip G=4: box 0.059 m"
+  },
+  "B. Collapse": {
+   "holds": false,
+   "numbers": "runs with participation ratio below 2 at the best checkpoint: {'on': 0, 'off': 0, 'on_nc': 1} of 18 measured"
+  },
+  "C. Own task": {
+   "holds": false,
+   "numbers": "search success below 0.70: none (18 of 18 runs measured)"
+  },
+  "D. Map fails offline, arm on": {
+   "holds": false,
+   "numbers": "median position read over native: rotation_k 5.557, ridge 1.509 (reading: above 2)"
+  },
+  "E. Rotation fails, ridge works, arm on": {
+   "holds": true,
+   "numbers": "H1 rule with rotation_k: weak; with ridge: strong pass"
+  },
+  "F. Offline works, closed loop fails, arm on": {
+   "holds": false,
+   "numbers": "median position read over native 5.557 (reading: <= 2); median retention 0.527 (reading: below 0.5); median final distance of failures 0.569 m (reading: <= 0.6)"
+  },
+  "G. Body leak, arm on": {
+   "holds": false,
+   "numbers": "median recipient z_w to robot R2 0.967 (reading: >= 0.5); median shared directions in the reverse check 0.000 (reading: >= 1); median rise of retention from k=31 to the best k <= 8: 0.062 (reading: >= 0.2)"
+  },
+  "H. Only same-form works, arm on": {
+   "holds": false,
+   "numbers": "median retention same-form 0.829 (reading: >= 0.5), cross-form 0.527 (reading: below 0.25)"
+  },
+  "D. Map fails offline, arm off": {
+   "holds": false,
+   "numbers": "median position read over native: rotation_k 4.936, ridge 1.384 (reading: above 2)"
+  },
+  "E. Rotation fails, ridge works, arm off": {
+   "holds": true,
+   "numbers": "H1 rule with rotation_k: weak; with ridge: strong pass"
+  },
+  "F. Offline works, closed loop fails, arm off": {
+   "holds": false,
+   "numbers": "median position read over native 4.936 (reading: <= 2); median retention 0.463 (reading: below 0.5); median final distance of failures 0.608 m (reading: <= 0.6)"
+  },
+  "G. Body leak, arm off": {
+   "holds": false,
+   "numbers": "median recipient z_w to robot R2 0.939 (reading: >= 0.5); median shared directions in the reverse check 0.000 (reading: >= 1); median rise of retention from k=31 to the best k <= 8: 0.096 (reading: >= 0.2)"
+  },
+  "H. Only same-form works, arm off": {
+   "holds": false,
+   "numbers": "median retention same-form 0.758 (reading: >= 0.5), cross-form 0.463 (reading: below 0.25)"
+  },
+  "D. Map fails offline, arm on_nc": {
+   "holds": false,
+   "numbers": "median position read over native: rotation_k 8.952, ridge 1.454 (reading: above 2)"
+  },
+  "E. Rotation fails, ridge works, arm on_nc": {
+   "holds": {
+    "not_measured": "H1 has no verdict"
+   },
+   "numbers": "H1 rule with rotation_k: no verdict; with ridge: strong pass"
+  },
+  "F. Offline works, closed loop fails, arm on_nc": {
+   "holds": false,
+   "numbers": "median position read over native 8.952 (reading: <= 2); median retention 0.508 (reading: below 0.5); median final distance of failures 0.692 m (reading: <= 0.6)"
+  },
+  "G. Body leak, arm on_nc": {
+   "holds": false,
+   "numbers": "median recipient z_w to robot R2 0.468 (reading: >= 0.5); median shared directions in the reverse check 0.000 (reading: >= 1); median rise of retention from k=31 to the best k <= 8: 0.077 (reading: >= 0.2)"
+  },
+  "H. Only same-form works, arm on_nc": {
+   "holds": false,
+   "numbers": "median retention same-form 0.839 (reading: >= 0.5), cross-form 0.508 (reading: below 0.25)"
+  },
+  "I. Both arms pass": {
+   "holds": false,
+   "numbers": "H1 arm on weak, arm off weak"
+  }
+ },
+ "deviations": [
+  "The gate ran on the RTX 5090 of Munish, not on the machine of Logan. Claude Code wrote the code of `src/lgt/` and `scripts/` on 2026-12-07; the code was not committed when the runs started, so each run record holds a hash of every code file.",
+  "Step 2 runs two training jobs at the same time, one for each form. The short run measured 2.7 GiB of GPU memory for one job before this choice.",
+  "A run that fails the participation ratio rule (P2) does not stop the gate. The failure is recorded under `runs/gate/rule_failed/` and the other runs continue. PLAN.md prompt 0, rule 8 says stop.",
+  "The PCA output is divided by one number, the standard deviation of the projected fit set, so that the stored float16 features have unit size. PLAN.md 5.3 does not state this.",
+  "On a GPU the frozen backbone runs in half precision. Step 0 fits the PCA and the probes on the same path.",
+  "Step 0 scenes show the robot in touch with the box in half of the cases and at a free pose in the other half. PLAN.md step 0 does not state the robot pose.",
+  "The offline data of seed s uses env seed 100 + s, so that it differs from the online episodes of the run with seed s.",
+  "The action generator of an evaluation has the seed env seed + 9,000,000. A reviewer found that with equal seeds the first policy noise repeats the random numbers that drew the start and the goal.",
+  "A map named `whitened` (a rotation between whitened latents, chosen without labels on the selection scenes) is reported next to `ridge`. It is in no rule of section 10. Reason: on the selection scenes of an early pair file the plain rotation read the box position at 0.5 m and a ridge map at 0.15 m, which is case E of section 11.4, and that case names whitening as the next test.",
+  "Before any swap ran, the position read of several map variants was inspected on the 1,000 selection scenes of one pair file made from unfinished checkpoints (pusher step 4,000, gripper step 5,000, arm on, seed 0). No report scene and no report seed was used. No rule and no primary map changed after this look.",
+  "The same-form pairs run in one direction only: seeds (0,1), (1,2), (0,2) with the lower seed as the donor.",
+  "Rule G1 uses the report seeds 3000 to 3005, as PLAN.md step 3 states. So the runs that enter the swap test are judged on the same episodes that give the `native` success. This makes retention conservative.",
+  "The body model has an error floor near 0.35 for the pusher, because the touch flag flips in 45 percent of the scripted transitions and proprioception cannot predict it.",
+  "The P2 threshold is 2, not 4 (PLAN.md section 15, decision 3; decided by Munish on 2026-12-07 before any swap ran).",
+  "The world model target is the live encoder with a stop-gradient, not the Polyak copy (PLAN.md section 15, decision 4; decided by Munish on 2026-12-07). All 18 runs started again after this change; two finished runs and one unfinished run of the first version are in `runs/ema_*` and are in no table.",
+  "The own task of `ema_pusher_dinov2_on_s0` ran on the report seeds 3000 to 3005 before the restart (search success 0.971). The decision to restart did not use this number.",
+  "The same-form pairs leave out the maps random, shuffled, and oracle and the second variant, to save GPU time. Rule Q3 needs rotation_k, mean, and native only.",
+  "The code was committed and pushed on 2026-12-07 near 15:20, while the gate ran. No code file changed in that commit. The runs before it record commit 98504ae with a dirty tree, and the runs after it record a later commit. The file hashes in each record show that the code is the same.",
+  "On 2026-12-07 the world latents of the six seed 0 checkpoints (both forms; arms on, off, and on_nc) were probed on 3,000 fresh scenes (seed 4242) on the CPU, before the registered step 4 ran. The look read the box position, the box angle, and the robot position with a linear and an MLP probe, the canonical correlations between the two robots, and the position through a ridge map. It used no report scene, no report seed, and no swap. No rule and no map changed after this look. Three more reads (controls under a linear map, the number of paired scenes, an alignment with no paired scene) used the pair file of the `ema_` runs, which is in no table.",
+  "On 2026-12-07 a second early look used the seed 0 checkpoints of the arms on and off on the CPU: the world model of robot A rolled 5 to 40 steps ahead on scripted episodes (sim seed 777), and the position was read from the predicted latent through a ridge map fitted on 2,000 fresh scenes (seed 4242). It used no report scene, no report seed, and no swap. No rule and no map changed after this look.",
+  "On 2026-12-07 Munish approved two tests outside the registered plan, while stage 4 of the gate ran. Their code is in `explore/`, their files are in `explore/runs/` and `explore/out/`, and they are in no table of the report. Test 1 (`explore/imagined_closed_loop.py`): a recipient acts toward a goal latent that the world model of the donor predicted 20 or 40 steps ahead, with the checkpoints of the arms on and off, env seeds 5000 and 5001, and a ridge map from 2,000 fresh scenes (seed 4242). Test 2 (`explore/run_scrambled.py`): four new seed 0 runs (both forms, arms on and off) train on features that pass through a fixed nonlinear scramble for each backbone; nothing of these runs is below `runs/`. Both tests use no report seed and no selection seed. They share the GPU with the gate, so the gate takes longer. No rule and no map changed.",
+  "unit train_gripper_on_nc_s2 ran and failed its pass rule; log runs/gate/logs/train_gripper_on_nc_s2.log"
+ ],
+ "resamples": 10000,
+ "report_env": {
+  "python": "3.13.13",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "numpy": "2.5.3",
+  "pytest": "9.1.1",
+  "timm": "1.0.31",
+  "torch": "2.9.0",
+  "torchvision": "0.24.0",
+  "torch_build": "2.9.0+cu128",
+  "cuda_build": "12.8",
+  "cuda_available": true,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "cudnn": 91002
+ }
+}
