@@ -7,7 +7,9 @@ Differences from scripts/train.py:
   - The backbone stays frozen for the first --bb-freeze updates, and its learning rate then rises
     linearly over --bb-warmup updates. Without this, the gradient of the untrained networks
     destroyed the pretrained features within 80 updates (participation ratio 8.0 to 1.4).
-  - The buffers hold scene states. Each update renders and encodes its rows with the live weights.
+  - The buffers hold scene states. Each update renders and encodes its rows with the live weights,
+    in two passes (explore/finetune.py).
+  - The saved checkpoint is the best evaluation after the warm-up ends, so its backbone has trained.
   - The offline scenes come from the same scripted controller and the same seeds as
     scripts/collect.py. This script collects them when the file does not exist. Do not start two
     runs of one form and seed at the same time before that file exists.
@@ -74,7 +76,6 @@ def main() -> int:
     p.add_argument("--bb-lr", type=float, default=1e-5, help="learning rate of the backbone")
     p.add_argument("--bb-freeze", type=int, default=2000, help="updates before the backbone starts to train")
     p.add_argument("--bb-warmup", type=int, default=2000, help="updates of the linear rise of the backbone rate")
-    p.add_argument("--checkpointing", action="store_true", help="gradient checkpointing in the backbone: less memory")
     p.add_argument("--tag", default="", help="prefix of the run directory")
     p.add_argument("--smoke", action="store_true")
     args = p.parse_args()
@@ -85,19 +86,22 @@ def main() -> int:
     off_envs, off_ticks = (8, 40) if args.smoke else (OFFLINE_ENVS, OFFLINE_TICKS)
     lcfg = LearnerConfig(arm=args.arm, batch=16) if args.smoke else LearnerConfig(arm=args.arm)
 
+    if (steps - T.WARM_STEPS) * args.updates <= args.bb_freeze + args.bb_warmup and not args.smoke:
+        raise SystemExit(f"{steps} steps end before the warm-up of the backbone ends (--bb-freeze {args.bb_freeze}, "
+                         f"--bb-warmup {args.bb_warmup}); no checkpoint would be saved. Give more steps.")
+    if args.smoke:
+        args.bb_freeze, args.bb_warmup = 8, 8
+    torch.manual_seed(args.seed)       # as scripts/train.py: before the backbone loads, so the first weights match
     short, g = chosen(root, args.form)
     bb = F.load_live(root, short, g, dev)
     bb.model.requires_grad_(True)      # the model stays in eval mode; these transformers have no dropout in use
-    if args.checkpointing:
-        bb.model.set_grad_checkpointing(True)
     out_dir = run_dir(root, args.form, short, args.arm, args.seed, args.tag)
     record = base_record(cfg)
     record.update(form=args.form, backbone=short, timm_name=bb.name, g=g, arm=args.arm, seed=args.seed, envs=envs,
                   backbone_sha256=json.loads(BACKBONE_LOCK.read_text())[bb.name]["sha256"],
                   pca_sha256=F.record_hash(bb.hash, out_dir.name), steps=steps, smoke=args.smoke, learner=asdict(lcfg),
-                  finetune={"bb_lr": args.bb_lr, "updates_per_step": args.updates, "autocast": "bfloat16",
-                            "bb_freeze": args.bb_freeze, "bb_warmup": args.bb_warmup,
-                            "grad_checkpointing": args.checkpointing})
+                  finetune={"bb_lr": args.bb_lr, "updates_per_step": args.updates, "autocast": "float16, gradient scaling",
+                            "bb_freeze": args.bb_freeze, "bb_warmup": args.bb_warmup})
 
     off_path = offline_path(root, args.form, short, args.seed)
     off_key = {"form": args.form, "backbone": short, "g": g, "pca_sha256": bb.hash, "seed": args.seed}
@@ -113,22 +117,21 @@ def main() -> int:
     ticks = min(steps, T.RING_ROWS // envs)
     online = F.SceneBuffer(ticks, envs, g)
 
-    torch.manual_seed(args.seed)                    # fixes the first weights of the networks
     nets = Nets(g).to(dev)
     learner = Learner(nets, lcfg, args.seed)
     bb_opt = torch.optim.Adam(bb.model.parameters(), args.bb_lr)
+    scaler = torch.amp.GradScaler("cuda", enabled=dev.type == "cuda")
     task = GoalTask(envs, args.form, bb, cfg, seed=args.seed, device=dev)
     col = F.SceneCollector(task, online)
     gen = torch.Generator().manual_seed(args.seed)                       # buffer draws
     gen_dev = torch.Generator(device=dev).manual_seed(args.seed + 1)     # actions of the online policy
     gen_fix = torch.Generator().manual_seed(12345)                       # the same probe scenes in every arm
     probe = offline.sample(min(2048, 8 * envs), gen_fix)["feat"]
-    win = {k: v.to(dev) for k, v in offline.windows(min(512, 8 * envs), 4, gen_fix).items()}
+    win = {k: v.to(dev) for k, v in offline.windows(min(2048, 8 * envs), 4, gen_fix).items()}
     win_scenes = win["feat"]
 
     def feats(scenes: torch.Tensor) -> torch.Tensor:
-        with torch.no_grad():
-            return F.encode(bb, scenes, args.form, cfg, grad=False)
+        return F.encode(bb, scenes, args.form, cfg)
 
     first_probe = feats(probe)
 
@@ -146,13 +149,12 @@ def main() -> int:
                 off = {k: v.to(dev) for k, v in offline.sample(half, gen, lcfg.nstep, lcfg.gamma).items()}
                 on = {k: v.to(dev) for k, v in online.sample(half, gen, lcfg.nstep, lcfg.gamma).items()}
                 scale = min(1.0, max(0.0, (updates - args.bb_freeze + 1) / max(args.bb_warmup, 1)))
-                F.encode_batches(bb, off, on, args.form, cfg, grad=scale > 0)
-                bb_opt.zero_grad(set_to_none=True)
+                pending = F.encode_batches(bb, off, on, args.form, cfg, grad=scale > 0)
                 losses = learner.update(off, on)
-                if scale > 0:
+                if pending is not None:
                     for group in bb_opt.param_groups:
                         group["lr"] = args.bb_lr * scale
-                    bb_opt.step()
+                    F.backbone_step(bb, *pending, args.form, cfg, bb_opt, scaler)
                 updates += 1
         if step % every == 0 or step == steps:
             row = {"step": step, "seconds": round(time.time() - t0, 1)}
@@ -176,7 +178,8 @@ def main() -> int:
             row.update(T.measures(nets, now_probe, {**win, "feat": win_feat}))
             curve.append(row)
             print(" ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}" for k, v in row.items()), flush=True)
-            if best is None or row["eval_success"] >= best["eval_success"]:
+            trained = updates >= args.bb_freeze + args.bb_warmup      # a checkpoint before this has an untrained backbone
+            if trained and (best is None or row["eval_success"] >= best["eval_success"]):
                 best = row
                 save(out_dir / "best.pt", {"nets": nets.state_dict(), "backbone": bb.model.state_dict(),
                                            "record": {**record, "checkpoint": row}})

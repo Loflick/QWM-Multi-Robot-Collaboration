@@ -28,7 +28,7 @@ step() {  # step <name> <command...>. Exit code 2 is a rule failure: it is recor
 lane() {  # lane <form> <steps>
   local f=$1 steps=$2 a
   for a in on off; do
-    step "train_${f}_$a" $PY explore/train_finetune.py --form "$f" --arm "$a" --seed 0 --steps "$steps" --checkpointing || return 1
+    step "train_${f}_$a" $PY explore/train_finetune.py --form "$f" --arm "$a" --seed 0 --steps "$steps" || return 1
     step "own_${f}_$a" $PY explore/run_finetuned.py own_task --form "$f" --arm "$a" --seed 0 --envs 256 || return 1
   done
 }

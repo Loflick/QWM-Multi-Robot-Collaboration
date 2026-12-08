@@ -4,8 +4,11 @@ The frozen runs store features. A backbone that trains makes a stored feature wr
 next gradient step. So these runs store the scene state of each row (box pose and robot
 position), and the learner renders and encodes each sampled row again with the live weights.
 
-LiveBackbone uses bfloat16 on both paths. float16 needs gradient scaling, and the learner of
-src/lgt does its own backward call. bfloat16 has the exponent range of float32 and needs none.
+The networks see the feature path of the gate on every row: Backbone.features, float16 autocast.
+So one update has two passes. Pass 1 encodes the rows without a gradient, the learner of src/lgt
+does its own backward call, and the gradient of the loss stops at the features. Pass 2 encodes the
+same rows again with a gradient and sends that feature gradient into the backbone, with the
+gradient scaling that float16 needs. The backbone weights are the same in both passes.
 
 A run record holds pca_sha256 = "<hash of the PCA file>+<name of the run directory>". The suffix
 makes the record of each run different, so scripts/pairs.py and scripts/swap.py never share one
@@ -28,7 +31,7 @@ from lgt.task import CHUNK, Collector
 
 DIR = ROOT / "explore" / "runs_ft"       # every file of this test is below this folder
 SCENE = 5                                # box x, y, angle, robot x, y
-SCENE_KEYS = ("feat", "goal", "next_feat", "boot_feat")
+GRAD_CHUNK = 128                         # images in one backward call of the backbone; bounds the memory
 
 
 def scene_of(box: Tensor, robot: Tensor) -> Tensor:
@@ -36,12 +39,13 @@ def scene_of(box: Tensor, robot: Tensor) -> Tensor:
 
 
 class LiveBackbone(B.Backbone):
-    """A Backbone whose weights train. `features` is the acting path, `features_grad` the learner path."""
+    """A Backbone whose weights train. `features` of the base class is the path of every forward use."""
 
-    def tokens(self, img: Tensor, grad: bool = False) -> Tensor:
+    def features_grad(self, img: Tensor) -> Tensor:
+        """Images -> [B, G, G, 64] float32 with a gradient to the backbone weights. The same
+        function as Backbone.features, without its last cast to float16."""
         x = (img.to(self.device) - self.mean) / self.std
-        with torch.set_grad_enabled(grad), torch.autocast("cuda", dtype=torch.bfloat16,
-                                                          enabled=self.device.type == "cuda"):
+        with torch.autocast("cuda", dtype=torch.float16, enabled=self.device.type == "cuda"):
             f = self.model.forward_features(x)
         if f.dim() != 3:
             raise ValueError(f"{self.name} is not a transformer; this test supports token sequences only.")
@@ -49,11 +53,7 @@ class LiveBackbone(B.Backbone):
         side = math.isqrt(f.shape[1])
         if side * side != f.shape[1]:
             raise ValueError(f"{f.shape[1]} patch tokens of {self.name} do not form a square grid.")
-        return f.reshape(f.shape[0], side, side, f.shape[-1])
-
-    def features_grad(self, img: Tensor) -> Tensor:
-        """Images -> [B, G, G, 64] float32 with a gradient to the backbone weights."""
-        f = self.tokens(img, grad=True).permute(0, 3, 1, 2)
+        f = f.reshape(f.shape[0], side, side, f.shape[-1]).permute(0, 3, 1, 2)
         f = torch.nn.functional.adaptive_avg_pool2d(f, self.g).permute(0, 2, 3, 1)
         return (f - self.pca["mean"]) @ self.pca["basis"] / self.pca["scale"]
 
@@ -66,30 +66,52 @@ def load_live(root: Path, short: str, g: int, device: torch.device) -> LiveBackb
     return LiveBackbone(short, g, torch.load(path, map_location="cpu"), device)
 
 
-def encode(bb: LiveBackbone, scenes: Tensor, form: str, cfg: SimConfig, grad: bool) -> Tensor:
-    """Scenes [N, 5] -> features [N, G, G, 64] float32 of the live weights, in chunks."""
-    out = []
-    for i in range(0, scenes.shape[0], CHUNK):
-        s = scenes[i:i + CHUNK].to(bb.device)
-        img = render(s[:, :3], s[:, 3:], form, cfg)
-        out.append(bb.features_grad(img) if grad else bb.features(img).float())
-    return torch.cat(out)
+def images(bb: LiveBackbone, scenes: Tensor, form: str, cfg: SimConfig) -> Tensor:
+    s = scenes.to(bb.device)
+    return render(s[:, :3], s[:, 3:], form, cfg)
+
+
+def encode(bb: LiveBackbone, scenes: Tensor, form: str, cfg: SimConfig) -> Tensor:
+    """Scenes [N, 5] -> features [N, G, G, 64] of the live weights, no gradient, in chunks. The
+    values are float16 values in a float32 tensor, as the networks of the gate see them."""
+    return torch.cat([bb.features(images(bb, scenes[i:i + CHUNK], form, cfg)).float()
+                      for i in range(0, scenes.shape[0], CHUNK)])
 
 
 def encode_batches(bb: LiveBackbone, off: dict[str, Tensor], on: dict[str, Tensor], form: str, cfg: SimConfig,
-                   grad: bool) -> None:
-    """Replace the scene entries of an offline and an online batch by features, in place.
+                   grad: bool) -> tuple[Tensor, Tensor] | None:
+    """Pass 1. Replace the scene entries of an offline and an online batch by features, in place.
 
-    With `grad`, the observation and the goal carry a gradient to the backbone. The next
-    observation and the bootstrap observation are targets and never carry one.
+    With `grad`, the features of the observation and of the goal are views of one leaf tensor.
+    The backward call of the learner leaves the gradient of the loss there. The function returns
+    (scenes, leaf) for backbone_step. The next observation and the bootstrap observation are
+    targets and never carry a gradient.
     """
     n_off, n = off["feat"].shape[0], off["feat"].shape[0] + on["feat"].shape[0]
-    with_grad = encode(bb, torch.cat((off["feat"], on["feat"], off["goal"], on["goal"])), form, cfg, grad=grad)
-    targets = encode(bb, torch.cat((off["next_feat"], on["next_feat"], off["boot_feat"], on["boot_feat"])), form, cfg,
-                     grad=False)
+    scenes = torch.cat((off["feat"], on["feat"], off["goal"], on["goal"]))
+    leaf = encode(bb, scenes, form, cfg).requires_grad_(grad)
+    targets = encode(bb, torch.cat((off["next_feat"], on["next_feat"], off["boot_feat"], on["boot_feat"])), form, cfg)
     for batch, rows in ((off, slice(0, n_off)), (on, slice(n_off, n))):
-        batch["feat"], batch["goal"] = with_grad[:n][rows], with_grad[n:][rows]
+        batch["feat"], batch["goal"] = leaf[:n][rows], leaf[n:][rows]
         batch["next_feat"], batch["boot_feat"] = targets[:n][rows], targets[n:][rows]
+    return (scenes, leaf) if grad else None
+
+
+def backbone_step(bb: LiveBackbone, scenes: Tensor, leaf: Tensor, form: str, cfg: SimConfig,
+                  opt: torch.optim.Optimizer, scaler: torch.amp.GradScaler) -> None:
+    """Pass 2. One optimizer step of the backbone with the feature gradient that pass 1 left in `leaf`.
+
+    The sum of features times their gradient has the gradient of the loss with respect to the
+    weights. The scaler skips the step when a gradient is not finite.
+    """
+    if leaf.grad is None:
+        raise RuntimeError("the features hold no gradient; call the update of the learner before backbone_step.")
+    opt.zero_grad(set_to_none=True)
+    for i in range(0, scenes.shape[0], GRAD_CHUNK):
+        feat = bb.features_grad(images(bb, scenes[i:i + GRAD_CHUNK], form, cfg))
+        scaler.scale((feat * leaf.grad[i:i + GRAD_CHUNK]).sum()).backward()
+    scaler.step(opt)
+    scaler.update()
 
 
 class SceneBuffer(Buffer):
