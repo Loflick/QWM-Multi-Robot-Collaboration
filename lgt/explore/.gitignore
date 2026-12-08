@@ -1,0 +1,2 @@
+# Keep git status clean: source_record() marks every gate record "dirty" when an untracked file exists.
+*

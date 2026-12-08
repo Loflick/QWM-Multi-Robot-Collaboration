@@ -1,0 +1,514 @@
+{
+ "n": 4000,
+ "fit": 2500,
+ "train": 3000,
+ "scene_seed": 5151,
+ "rows": {
+  "none": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.997,
+     "med_m": 0.054,
+     "lam": 1.0
+    },
+    "box_mlp": {
+     "r2": 0.998,
+     "med_m": 0.0485
+    },
+    "robot_ridge": {
+     "r2": 0.988,
+     "med_m": 0.1744,
+     "lam": 10.0
+    },
+    "robot_mlp": {
+     "r2": 0.99,
+     "med_m": 0.1558
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": 0.989,
+     "med_m": 0.1063,
+     "lam": 100.0
+    },
+    "box_mlp": {
+     "r2": 0.995,
+     "med_m": 0.0752
+    },
+    "robot_ridge": {
+     "r2": 0.967,
+     "med_m": 0.2912,
+     "lam": 100.0
+    },
+    "robot_mlp": {
+     "r2": 0.988,
+     "med_m": 0.1567
+    }
+   },
+   "cross_p_to_g_m": 0.1533,
+   "cross_g_to_p_m": 0.148,
+   "z_box_mlp": {
+    "16": {
+     "pusher": {
+      "r2": 0.985,
+      "med_m": 0.0999
+     },
+     "gripper": {
+      "r2": 0.985,
+      "med_m": 0.1154
+     }
+    },
+    "64": {
+     "pusher": {
+      "r2": 0.996,
+      "med_m": 0.0623
+     },
+     "gripper": {
+      "r2": 0.993,
+      "med_m": 0.0809
+     }
+    }
+   }
+  },
+  "m=16 gain=0.5": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.974,
+     "med_m": 0.1327,
+     "lam": 10.0
+    },
+    "box_mlp": {
+     "r2": 0.987,
+     "med_m": 0.0967
+    },
+    "robot_ridge": {
+     "r2": 0.922,
+     "med_m": 0.43,
+     "lam": 10.0
+    },
+    "robot_mlp": {
+     "r2": 0.933,
+     "med_m": 0.3711
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": 0.981,
+     "med_m": 0.1341,
+     "lam": 1.0
+    },
+    "box_mlp": {
+     "r2": 0.988,
+     "med_m": 0.0993
+    },
+    "robot_ridge": {
+     "r2": 0.941,
+     "med_m": 0.3202,
+     "lam": 10.0
+    },
+    "robot_mlp": {
+     "r2": 0.978,
+     "med_m": 0.205
+    }
+   },
+   "cross_p_to_g_m": 0.218,
+   "cross_g_to_p_m": 0.198
+  },
+  "m=16 gain=1": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.968,
+     "med_m": 0.1471,
+     "lam": 100.0
+    },
+    "box_mlp": {
+     "r2": 0.986,
+     "med_m": 0.0973
+    },
+    "robot_ridge": {
+     "r2": 0.916,
+     "med_m": 0.4457,
+     "lam": 100.0
+    },
+    "robot_mlp": {
+     "r2": 0.933,
+     "med_m": 0.3718
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": 0.977,
+     "med_m": 0.1489,
+     "lam": 10.0
+    },
+    "box_mlp": {
+     "r2": 0.987,
+     "med_m": 0.1065
+    },
+    "robot_ridge": {
+     "r2": 0.935,
+     "med_m": 0.3284,
+     "lam": 100.0
+    },
+    "robot_mlp": {
+     "r2": 0.975,
+     "med_m": 0.2138
+    }
+   },
+   "cross_p_to_g_m": 0.2425,
+   "cross_g_to_p_m": 0.2411
+  },
+  "m=16 gain=2": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.871,
+     "med_m": 0.3106,
+     "lam": 1000.0
+    },
+    "box_mlp": {
+     "r2": 0.942,
+     "med_m": 0.1693
+    },
+    "robot_ridge": {
+     "r2": 0.813,
+     "med_m": 0.6365,
+     "lam": 1000.0
+    },
+    "robot_mlp": {
+     "r2": 0.866,
+     "med_m": 0.5014
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": 0.909,
+     "med_m": 0.2919,
+     "lam": 100.0
+    },
+    "box_mlp": {
+     "r2": 0.966,
+     "med_m": 0.1594
+    },
+    "robot_ridge": {
+     "r2": 0.844,
+     "med_m": 0.5194,
+     "lam": 1000.0
+    },
+    "robot_mlp": {
+     "r2": 0.932,
+     "med_m": 0.3043
+    }
+   },
+   "cross_p_to_g_m": 0.409,
+   "cross_g_to_p_m": 0.4172
+  },
+  "m=16 gain=4": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.072,
+     "med_m": 1.0721,
+     "lam": 1000.0
+    },
+    "box_mlp": {
+     "r2": 0.098,
+     "med_m": 1.0011
+    },
+    "robot_ridge": {
+     "r2": 0.061,
+     "med_m": 1.7835,
+     "lam": 10000.0
+    },
+    "robot_mlp": {
+     "r2": 0.015,
+     "med_m": 1.6526
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": 0.128,
+     "med_m": 1.0433,
+     "lam": 1000.0
+    },
+    "box_mlp": {
+     "r2": 0.171,
+     "med_m": 1.0021
+    },
+    "robot_ridge": {
+     "r2": 0.06,
+     "med_m": 1.796,
+     "lam": 10000.0
+    },
+    "robot_mlp": {
+     "r2": 0.006,
+     "med_m": 1.6202
+    }
+   },
+   "cross_p_to_g_m": 1.2664,
+   "cross_g_to_p_m": 1.2558
+  },
+  "m=16 gain=8": {
+   "pusher": {
+    "box_ridge": {
+     "r2": -0.014,
+     "med_m": 1.2714,
+     "lam": 10000.0
+    },
+    "box_mlp": {
+     "r2": -0.33,
+     "med_m": 1.3347
+    },
+    "robot_ridge": {
+     "r2": -0.016,
+     "med_m": 1.8845,
+     "lam": 10000.0
+    },
+    "robot_mlp": {
+     "r2": -0.309,
+     "med_m": 2.0238
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": -0.012,
+     "med_m": 1.2721,
+     "lam": 10000.0
+    },
+    "box_mlp": {
+     "r2": -0.285,
+     "med_m": 1.3151
+    },
+    "robot_ridge": {
+     "r2": -0.011,
+     "med_m": 1.9014,
+     "lam": 10000.0
+    },
+    "robot_mlp": {
+     "r2": -0.243,
+     "med_m": 2.0212
+    }
+   },
+   "cross_p_to_g_m": 1.2705,
+   "cross_g_to_p_m": 1.2716
+  },
+  "m=64 gain=0.5": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.986,
+     "med_m": 0.1125,
+     "lam": 100.0
+    },
+    "box_mlp": {
+     "r2": 0.995,
+     "med_m": 0.069
+    },
+    "robot_ridge": {
+     "r2": 0.959,
+     "med_m": 0.306,
+     "lam": 100.0
+    },
+    "robot_mlp": {
+     "r2": 0.985,
+     "med_m": 0.1784
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": 0.981,
+     "med_m": 0.141,
+     "lam": 100.0
+    },
+    "box_mlp": {
+     "r2": 0.994,
+     "med_m": 0.0795
+    },
+    "robot_ridge": {
+     "r2": 0.94,
+     "med_m": 0.3672,
+     "lam": 100.0
+    },
+    "robot_mlp": {
+     "r2": 0.984,
+     "med_m": 0.1794
+    }
+   },
+   "cross_p_to_g_m": 0.7624,
+   "cross_g_to_p_m": 0.7135
+  },
+  "m=64 gain=1": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.948,
+     "med_m": 0.2007,
+     "lam": 1000.0
+    },
+    "box_mlp": {
+     "r2": 0.985,
+     "med_m": 0.0984
+    },
+    "robot_ridge": {
+     "r2": 0.922,
+     "med_m": 0.4,
+     "lam": 1000.0
+    },
+    "robot_mlp": {
+     "r2": 0.973,
+     "med_m": 0.2186
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": 0.953,
+     "med_m": 0.2175,
+     "lam": 1000.0
+    },
+    "box_mlp": {
+     "r2": 0.989,
+     "med_m": 0.0995
+    },
+    "robot_ridge": {
+     "r2": 0.916,
+     "med_m": 0.4348,
+     "lam": 1000.0
+    },
+    "robot_mlp": {
+     "r2": 0.976,
+     "med_m": 0.2231
+    }
+   },
+   "cross_p_to_g_m": 0.7035,
+   "cross_g_to_p_m": 0.7201
+  },
+  "m=64 gain=2": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.595,
+     "med_m": 0.6232,
+     "lam": 1000.0
+    },
+    "box_mlp": {
+     "r2": 0.727,
+     "med_m": 0.4098
+    },
+    "robot_ridge": {
+     "r2": 0.604,
+     "med_m": 0.9662,
+     "lam": 1000.0
+    },
+    "robot_mlp": {
+     "r2": 0.735,
+     "med_m": 0.6354
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": 0.638,
+     "med_m": 0.6319,
+     "lam": 1000.0
+    },
+    "box_mlp": {
+     "r2": 0.803,
+     "med_m": 0.3819
+    },
+    "robot_ridge": {
+     "r2": 0.606,
+     "med_m": 1.0154,
+     "lam": 1000.0
+    },
+    "robot_mlp": {
+     "r2": 0.762,
+     "med_m": 0.6485
+    }
+   },
+   "cross_p_to_g_m": 0.8277,
+   "cross_g_to_p_m": 0.794
+  },
+  "m=64 gain=4": {
+   "pusher": {
+    "box_ridge": {
+     "r2": 0.002,
+     "med_m": 1.2652,
+     "lam": 10000.0
+    },
+    "box_mlp": {
+     "r2": -0.229,
+     "med_m": 1.263
+    },
+    "robot_ridge": {
+     "r2": -0.007,
+     "med_m": 1.8686,
+     "lam": 10000.0
+    },
+    "robot_mlp": {
+     "r2": -0.266,
+     "med_m": 2.0009
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": -0.002,
+     "med_m": 1.2683,
+     "lam": 10000.0
+    },
+    "box_mlp": {
+     "r2": -0.243,
+     "med_m": 1.3143
+    },
+    "robot_ridge": {
+     "r2": -0.003,
+     "med_m": 1.8859,
+     "lam": 10000.0
+    },
+    "robot_mlp": {
+     "r2": -0.231,
+     "med_m": 1.9966
+    }
+   },
+   "cross_p_to_g_m": 1.2642,
+   "cross_g_to_p_m": 1.2775
+  },
+  "m=64 gain=8": {
+   "pusher": {
+    "box_ridge": {
+     "r2": -0.024,
+     "med_m": 1.2848,
+     "lam": 10000.0
+    },
+    "box_mlp": {
+     "r2": -0.333,
+     "med_m": 1.3317
+    },
+    "robot_ridge": {
+     "r2": -0.018,
+     "med_m": 1.8844,
+     "lam": 10000.0
+    },
+    "robot_mlp": {
+     "r2": -0.309,
+     "med_m": 2.0646
+    }
+   },
+   "gripper": {
+    "box_ridge": {
+     "r2": -0.017,
+     "med_m": 1.2926,
+     "lam": 10000.0
+    },
+    "box_mlp": {
+     "r2": -0.312,
+     "med_m": 1.3422
+    },
+    "robot_ridge": {
+     "r2": -0.017,
+     "med_m": 1.9097,
+     "lam": 10000.0
+    },
+    "robot_mlp": {
+     "r2": -0.282,
+     "med_m": 2.0358
+    }
+   },
+   "cross_p_to_g_m": 1.2627,
+   "cross_g_to_p_m": 1.2642
+  }
+ }
+}

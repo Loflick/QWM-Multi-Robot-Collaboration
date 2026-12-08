@@ -1,0 +1,18 @@
+{
+ "m": 64,
+ "gain": 2.0,
+ "fit_rows": 3000,
+ "scene_seed": 5151,
+ "backbones": {
+  "dinov2": {
+   "form": "pusher",
+   "seed": 11,
+   "pca_sha256": "58fa657d3a42198ab0a3be79e681cfb8164c260c21bee9e7ecf875e37ee2cd26"
+  },
+  "siglip": {
+   "form": "gripper",
+   "seed": 22,
+   "pca_sha256": "197c955b58d0ca33dc72e2cf735b04db4676e9f57ae4d03ae21a438db0d5d084"
+  }
+ }
+}
