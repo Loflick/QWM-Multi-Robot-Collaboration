@@ -1,0 +1,24 @@
+Box position read from the latents of a pair file (median error in m; fit on 4,000 scenes, test on 2,000).
+Command: CUDA_VISIBLE_DEVICES="" PYTHONPATH=src uv run --locked python explore/probe_latents.py <pair files>
+z_a = pusher latent, z_b = gripper latent, raw = first 32 features of the frozen backbone path.
+
+scrambled, arm on, seed 0
+  z_a    linear 0.456   mlp 0.509
+  z_b    linear 0.345   mlp 0.360
+  raw_a  linear 0.745   mlp 0.583
+  raw_b  linear 0.636   mlp 0.426
+scrambled, arm off, seed 0
+  z_a    linear 0.818   mlp 1.146
+  z_b    linear 0.620   mlp 0.677
+  raw_a  linear 0.745   mlp 0.567
+  raw_b  linear 0.636   mlp 0.423
+registered, arm on, seed 0
+  z_a    linear 0.105   mlp 0.079
+  z_b    linear 0.063   mlp 0.060
+  raw_a  linear 0.156   mlp 0.061
+  raw_b  linear 0.194   mlp 0.085
+registered, arm off, seed 0
+  z_a    linear 0.122   mlp 0.098
+  z_b    linear 0.070   mlp 0.067
+  raw_a  linear 0.156   mlp 0.064
+  raw_b  linear 0.194   mlp 0.087
