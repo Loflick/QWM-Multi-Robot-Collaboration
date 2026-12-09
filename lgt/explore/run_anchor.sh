@@ -7,9 +7,13 @@
 #
 # Environment: SEEDS (default "0"), WEIGHTS (default "0.05 0.5"), ARMS (default "on off").
 # Files: explore/runs_anchor/w<W>/; status and marks in explore/runs_anchor/w<W>/logs/.
-# The last line of each status file is "all done" or a failure line.
+# The last line of each status file is "all done", with the list of rule failures, or a failure line.
+# Only one copy of this job runs at a time: two copies would train the same run twice on one GPU.
 set -u
 cd "$(dirname "$0")/.." || exit 1
+mkdir -p explore/runs_anchor
+exec 8> explore/runs_anchor/run_anchor.lock
+flock -n 8 || { echo "another run_anchor.sh holds explore/runs_anchor/run_anchor.lock; this start ends." >&2; exit 1; }
 export PYTHONPATH=src
 PY="uv run --locked python"
 SEEDS=${SEEDS:-0}
@@ -19,14 +23,18 @@ SWAP="--select-seeds 2000 2001 2002 2003 2004 2005 --report-seeds 3000 3001 3002
 BBP=$(python3 -c "import json; print(json.load(open('runs/step0/choice.json'))['pusher']['backbone'])") || exit 1
 BBG=$(python3 -c "import json; print(json.load(open('runs/step0/choice.json'))['gripper']['backbone'])") || exit 1
 
-step() {  # step <name> <command...>. Exit code 2 is a rule failure: it is recorded and the job goes on.
-  local name=$1; shift
+step() {  # step <kind> <name> <command...>. Kind "rule": the step can end with a rule failure; it is recorded and the job goes on.
+  local kind=$1 name=$2; shift 2
   [ -f "$LOG/$name.done" ] && return 0
   "$@" > "$LOG/$name.log" 2>&1
   local rc=$?
   echo "$(date '+%F %T') $name exit $rc" >> "$LOG/status"
-  [ $rc -eq 0 ] || [ $rc -eq 2 ] || return $rc
-  [ $rc -eq 2 ] && touch "$LOG/$name.rule_failed"
+  # Exit code 2 alone is not proof: uv and argparse use it for their own errors. The scripts print pass=False.
+  if [ $rc -eq 2 ] && [ "$kind" = rule ] && grep -q "pass=False" "$LOG/$name.log"; then
+    touch "$LOG/$name.rule_failed"
+  elif [ $rc -ne 0 ]; then
+    return $rc
+  fi
   touch "$LOG/$name.done"
 }
 
@@ -37,8 +45,8 @@ lane() {  # lane <form> <backbone>: train, then the own task, for each seed and 
   for s in $SEEDS; do
     for a in $ARMS; do
       run="${f}_${bb}_${a}_s${s}"
-      step "train_$run" $PY explore/run_anchor.py train --anchor-weight "$W" --form "$f" --arm "$a" --seed "$s" --envs 256 --steps 12000 || return 1
-      step "own_$run" $PY explore/run_anchor.py own_task --anchor-weight "$W" --form "$f" --arm "$a" --seed "$s" --envs 256 || return 1
+      step rule "train_$run" $PY explore/run_anchor.py train --anchor-weight "$W" --form "$f" --arm "$a" --seed "$s" --envs 256 --steps 12000 || return 1
+      step rule "own_$run" $PY explore/run_anchor.py own_task --anchor-weight "$W" --form "$f" --arm "$a" --seed "$s" --envs 256 || return 1
     done
   done
 }
@@ -55,16 +63,17 @@ for W in $WEIGHTS; do
   for a in $ARMS; do
     for s in $SEEDS; do
       A="pusher_${BBP}_${a}_s${s}"; B="gripper_${BBG}_${a}_s${s}"; tag="${a}_s${s}"
-      step "pairs_$tag" $PY explore/run_anchor.py pairs --anchor-weight "$W" --a "$A" --b "$B" --scenes 6000 --seed 7 --robot-pose free || fail "pairs_$tag"
-      step "align_$tag" $PY explore/run_anchor.py align --anchor-weight "$W" --pairs "${A}__${B}.pt" || fail "align_$tag"
+      step plain "pairs_$tag" $PY explore/run_anchor.py pairs --anchor-weight "$W" --a "$A" --b "$B" --scenes 6000 --seed 7 --robot-pose free || fail "pairs_$tag"
+      step plain "align_$tag" $PY explore/run_anchor.py align --anchor-weight "$W" --pairs "${A}__${B}.pt" || fail "align_$tag"
       # The swap needs two runs that pass rule G1, as in the gate.
       if [ -f "$LOG/own_$A.rule_failed" ] || [ -f "$LOG/own_$B.rule_failed" ]; then
         echo "$(date '+%F %T') swap of $A and $B left out: a run failed rule G1" >> "$LOG/status"
         continue
       fi
-      step "swap_${tag}_ab" $PY explore/run_anchor.py swap --anchor-weight "$W" --donor "$A" --recipient "$B" --align "${A}__${B}.pt" $SWAP || fail "swap_${tag}_ab"
-      step "swap_${tag}_ba" $PY explore/run_anchor.py swap --anchor-weight "$W" --donor "$B" --recipient "$A" --align "${A}__${B}.pt" $SWAP || fail "swap_${tag}_ba"
+      step plain "swap_${tag}_ab" $PY explore/run_anchor.py swap --anchor-weight "$W" --donor "$A" --recipient "$B" --align "${A}__${B}.pt" $SWAP || fail "swap_${tag}_ab"
+      step plain "swap_${tag}_ba" $PY explore/run_anchor.py swap --anchor-weight "$W" --donor "$B" --recipient "$A" --align "${A}__${B}.pt" $SWAP || fail "swap_${tag}_ba"
     done
   done
-  echo "$(date '+%F %T') all done" >> "$LOG/status"
+  failed=$(cd "$LOG" && ls *.rule_failed 2>/dev/null | sed 's/\.rule_failed$//' | tr '\n' ' ')
+  echo "$(date '+%F %T') all done; rule failures: ${failed:-none}" >> "$LOG/status"
 done

@@ -271,7 +271,7 @@ def table(res: dict, dims: list[int]) -> str:
         out += ["", f"{d}: position read on the report rows, all fit rows paired",
                 f"{'method':20}{'median_m':>10}{'p90_m':>10}{'rel_err':>10}"]
         out += [f"{name:20}{v['median_m']:10.4f}{v['p90_m']:10.4f}{v['rel_err']:10.3f}" for name, v in rd.items()]
-        out.append("rotation residual |x R - y| / |y| on the report rows (whitened / code): " + ", ".join(
+        out.append("rotation residual |xR-y|/|y| (whitened / code): " + ", ".join(
             f"{k} {v['whitened']:.3f} / {v['code']:.3f}" for k, v in res["rotation_residual"][d].items()))
     for d, cv in res["pair_efficiency"].items():
         ns = list(cv)
