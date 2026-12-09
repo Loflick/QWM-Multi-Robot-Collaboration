@@ -17,12 +17,21 @@
 # Files: explore/runs_scratch_anchor/w<W>/; status and marks in explore/runs_scratch_anchor/w<W>/logs/.
 # The last line of each status file is "all done", with the list of rule failures, or a failure line.
 # Only one copy of this job runs at a time: two copies would train the same run twice on one GPU.
+# Start: (SEEDS=... setsid nohup bash explore/run_scratch_anchor.sh >> explore/runs_scratch_anchor/job.out 2>&1 &)
+# Stop:  kill -- -$(cat explore/runs_scratch_anchor/job.pid)
 set -u
 cd "$(dirname "$0")/.." || exit 1
 DIR=explore/runs_scratch_anchor
 mkdir -p "$DIR"
 exec 8> "$DIR/run_scratch_anchor.lock"
 flock -n 8 || { echo "another run_scratch_anchor.sh holds $DIR/run_scratch_anchor.lock; this start ends." >&2; exit 1; }
+# With setsid this shell leads its process group. Then `kill -- -$(cat "$DIR"/job.pid)` stops the job with all its trainings.
+if [ "$(ps -o pgid= -p $$ | tr -d ' ')" = "$$" ]; then
+  echo $$ > "$DIR"/job.pid
+else
+  : > "$DIR"/job.pid
+  echo "this job was started without setsid, so job.pid is empty. To stop it, stop its processes by name." >&2
+fi
 export PYTHONPATH=src
 PY="uv run --locked python"
 SEEDS=${SEEDS:-0}
@@ -64,6 +73,11 @@ gripper_lane() {
   done
 }
 
+early() {  # early <lane>: a lane that fails writes its line at once, not when the other lane ends.
+  echo "$(date '+%F %T') failed: the $1 lane of weight $W; the other lane goes on; read the last log in $LOG" >> "$LOG/status"
+  return 1
+}
+
 maps() {  # maps <run A> <run B>: the pairs and the maps of two runs.
   step plain "pairs_$2" $PY explore/run_scratch_anchor.py pairs --anchor-weight "$W" --a "$1" --b "$2" --scenes 6000 --seed 7 --robot-pose free || fail "pairs_$2"
   step plain "align_$2" $PY explore/run_scratch_anchor.py align --anchor-weight "$W" --pairs "${1}__${2}.pt" || fail "align_$2"
@@ -76,8 +90,8 @@ for W in $WEIGHTS; do
   mkdir -p "$LOG"
   echo "$(date '+%F %T') start: weight $W, seeds $SEEDS, arms $ARMS, commit $(git rev-parse --short HEAD 2>/dev/null)" >> "$LOG/status"
   for a in $ARMS; do
-    pusher_lane "$a" & p=$!
-    gripper_lane "$a" & g=$!
+    { pusher_lane "$a" || early pusher; } & p=$!
+    { gripper_lane "$a" || early gripper; } & g=$!
     wait $p; rp=$?
     wait $g; rg=$?
     [ $rp -eq 0 ] && [ $rg -eq 0 ] || fail "a lane of weight $W, arm $a"

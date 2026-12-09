@@ -30,7 +30,7 @@ def sigreg(z: Tensor, gen: torch.Generator, directions: int = 64) -> Tensor:
         x_n  = <a, u_n>
         EP_a = N * integral of |phi_N(t) - exp(-t^2 / 2)|^2 * exp(-t^2 / 2) dt
     with phi_N(t) = mean_n exp(i t x_n), and the integral by the trapezoid rule on T_GRID.
-    Return the mean of EP_a over the M directions. An isotropic batch gives about 1.1 to 1.2.
+    Return the mean of EP_a over the M directions. An isotropic batch of 512 rows gives about 0.63.
 
     Why centered and scaled: the latents of the gate hold a large constant part (the mean latent
     has about 83 percent of the squared norm). A term without the centering would first remove

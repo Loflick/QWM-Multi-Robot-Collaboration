@@ -14,6 +14,13 @@ cd "$(dirname "$0")/.." || exit 1
 mkdir -p explore/runs_anchor
 exec 8> explore/runs_anchor/run_anchor.lock
 flock -n 8 || { echo "another run_anchor.sh holds explore/runs_anchor/run_anchor.lock; this start ends." >&2; exit 1; }
+# With setsid this shell leads its process group. Then `kill -- -$(cat explore/runs_anchor/job.pid)` stops the job with all its trainings.
+if [ "$(ps -o pgid= -p $$ | tr -d ' ')" = "$$" ]; then
+  echo $$ > explore/runs_anchor/job.pid
+else
+  : > explore/runs_anchor/job.pid
+  echo "this job was started without setsid, so job.pid is empty. To stop it, stop its processes by name." >&2
+fi
 export PYTHONPATH=src
 PY="uv run --locked python"
 SEEDS=${SEEDS:-0}
@@ -40,6 +47,11 @@ step() {  # step <kind> <name> <command...>. Kind "rule": the step can end with 
 
 fail() { echo "$(date '+%F %T') failed: $*; read the last log in $LOG" >> "$LOG/status"; exit 1; }
 
+early() {  # early <lane>: a lane that fails writes its line at once, not when the other lane ends.
+  echo "$(date '+%F %T') failed: the $1 lane of weight $W; the other lane goes on; read the last log in $LOG" >> "$LOG/status"
+  return 1
+}
+
 lane() {  # lane <form> <backbone>: train, then the own task, for each seed and arm.
   local f=$1 bb=$2 s a run
   for s in $SEEDS; do
@@ -55,8 +67,8 @@ for W in $WEIGHTS; do
   wtag=$(python3 -c "import sys; print(f'{float(sys.argv[1]):g}')" "$W") || exit 1
   LOG=explore/runs_anchor/w$wtag/logs
   mkdir -p "$LOG"
-  lane pusher "$BBP" & p=$!
-  lane gripper "$BBG" & g=$!
+  { lane pusher "$BBP" || early pusher; } & p=$!
+  { lane gripper "$BBG" || early gripper; } & g=$!
   wait $p; rp=$?
   wait $g; rg=$?
   [ $rp -eq 0 ] && [ $rg -eq 0 ] || fail "a lane of weight $W"

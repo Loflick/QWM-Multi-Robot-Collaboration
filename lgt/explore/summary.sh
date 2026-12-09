@@ -13,7 +13,7 @@ part() {  # part <prefix> <pattern>: the lines of each log of one step kind that
   for f in "$LOG"/"$1"_*.log; do
     [ -f "$f" ] || continue
     echo "== $(basename "$f" .log)"
-    if [ "$1" = train ]; then   # the last row of the curve: is the anchor term near 1.1?
+    if [ "$1" = train ]; then   # the last row of the curve: is the anchor term near its floor of 0.63?
       grep -E "^step=" "$f" | tail -n 1 | grep -oE "(step|anchor|eval_success|participation)=[^ ]+" | tr '\n' ' '; echo
     fi
     grep -E "$2" "$f" | cut -c1-400
