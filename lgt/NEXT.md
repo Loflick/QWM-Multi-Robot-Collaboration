@@ -153,6 +153,36 @@ noise of B, latent of B.
 - If the offline read passes, the next step is the swap with this map. That needs a new map
   kind in the swap script and is not built yet.
 
+First result (2026-12-09, the gate pair of seed 0 in arm on; tables in `explore/out/noise_key/gate/`
+and `explore/out/noise_key/self_test.txt`; two reviews of the script still run). Median error of
+the box position on the report scenes, pusher to gripper / gripper to pusher:
+
+| Map | Error (m) |
+|---|---|
+| native read of the recipient | 0.06 / 0.08 |
+| ridge | 0.11 / 0.10 |
+| whitening and rotation, 4 to 8 dimensions | 0.17 to 0.31 / 0.14 to 0.17 |
+| noise key, 4 to 8 dimensions | 0.28 to 0.41 / 0.23 to 0.38 |
+| noise key without a fitted rotation | 2.2 to 2.4 (the mean latent gives 1.3) |
+| registered rotation and scale | 0.53 / 0.41 |
+
+- Question 1: no. The noise key is worse than a linear whitening with a rotation, and far from the
+  ridge map. More dimensions make it worse.
+- Question 2: no. With 16 or more paired scenes the ridge map is better than every rotation.
+  This comparison is not yet fair: the ridge map chooses its weight on 1,000 more paired scenes.
+- Question 3: yes. Without a fitted rotation the noise key fails, as section 4.2 says.
+- A cause that the tables show: the two robots share only the box pose. Each robot draws its own
+  robot position, and the gripper latent has almost two dimensions (variance shares 0.50, 0.41,
+  0.03, 0.02). A flow to noise bends the shared and the unshared directions together, so one
+  rotation no longer relates the two noise spaces. In a synthetic test the noise key equals the
+  whitening when the dimension is the shared dimension (2), and loses above it.
+- So experiment B, as built, does not support the noise key. Experiment A is not affected by this
+  result, but the same cause can limit it: see the note on the latent dimension below.
+
+Note for experiment A: an anchor on all 31 free dimensions makes the unshared content as large
+as the shared content. If the rotation then fails, the next variant is an anchor on a latent
+with few dimensions, not a larger weight.
+
 ### 4.5 Deployment
 
 `explore/run_pivot.sh` waits until both pilots of section 2 end. Then it starts experiment A on

@@ -1,0 +1,90 @@
+flow quality on the held-out unpaired rows (pair_*: codes of the paired rows).
+A flow that learned has code_mean, code_cov, code_kurt, and round_trip near 0.
+flow       loss white_cov white_kurt code_mean code_cov code_kurt round_trip pair_mean pair_cov
+a_k2      1.489     0.055      1.270     0.055    0.079     0.307    8.4e-08     0.017    0.018
+b_k2      1.493     0.030      1.199     0.045    0.031     0.210    8.7e-08     0.035    0.033
+a_k4      1.277     0.085      1.061     0.063    0.187     0.668    1.1e-05     0.030    0.192
+b_k4      1.306     0.092      0.896     0.043    0.192     0.536    1.3e-05     0.029    0.186
+a_k6      1.339     0.090      0.754     0.073    0.179     0.486    3.1e-06     0.042    0.162
+b_k6      1.360     0.091      0.684     0.047    0.162     0.498    5.0e-06     0.038    0.164
+a_k8      1.387     0.116      0.683     0.094    0.180     0.373    1.4e-06     0.049    0.147
+b_k8      1.405     0.118      0.544     0.057    0.160     0.371    2.7e-06     0.047    0.148
+
+a_to_b: position read on the report rows, all fit rows paired
+method                median_m     p90_m   rel_err
+rotation                0.2251    0.3342     0.894
+ridge                   0.0194    0.0377     0.132
+whitened_k2             0.0345    0.0784     0.249
+noise_key_k2            0.0305    0.0697     0.239
+whitened_k4             0.0215    0.0429     0.154
+noise_key_k4            0.0712    0.1551     0.568
+whitened_k6             0.0237    0.0521     0.150
+noise_key_k6            0.0541    0.1121     0.468
+whitened_k8             0.0246    0.0506     0.153
+noise_key_k8            0.0565    0.1183     0.490
+noise_identity_k2       0.2100    0.4811     1.374
+noise_identity_k4       0.2382    0.4623     1.386
+noise_identity_k6       0.2324    0.4637     1.365
+noise_identity_k8       0.2324    0.4642     1.366
+native                  0.0042    0.0086     0.000
+mean                    0.2021    0.2812     1.036
+rotation residual |xR-y|/|y| (whitened / code): k2 0.220 / 0.255, k4 0.730 / 0.989, k6 0.855 / 1.092, k8 1.004 / 1.182
+
+b_to_a: position read on the report rows, all fit rows paired
+method                median_m     p90_m   rel_err
+rotation                0.3087    0.4256     0.895
+ridge                   0.0190    0.0372     0.125
+whitened_k2             0.0216    0.0555     0.155
+noise_key_k2            0.0229    0.0556     0.193
+whitened_k4             0.0212    0.0398     0.137
+noise_key_k4            0.0709    0.1637     0.526
+whitened_k6             0.0220    0.0481     0.143
+noise_key_k6            0.0551    0.1215     0.469
+whitened_k8             0.0235    0.0476     0.147
+noise_key_k8            0.0608    0.1372     0.521
+noise_identity_k2       0.2168    0.4893     1.363
+noise_identity_k4       0.2446    0.4643     1.378
+noise_identity_k6       0.2438    0.4658     1.398
+noise_identity_k8       0.2465    0.4684     1.405
+native                  0.0040    0.0083     0.000
+mean                    0.2011    0.2818     1.044
+rotation residual |xR-y|/|y| (whitened / code): k2 0.219 / 0.253, k4 0.721 / 0.983, k6 0.846 / 1.084, k8 1.005 / 1.188
+
+a_to_b: median position error (m) against the number of paired fit rows
+method                     8      16      32      64     256    1000    4000
+rotation              0.1707  0.1785  0.2158  0.2176  0.2327  0.2282  0.2251
+ridge                 0.0294  0.0295  0.0218  0.0225  0.0195  0.0200  0.0194
+whitened_k2           0.0411  0.0412  0.0382  0.0351  0.0342  0.0345  0.0345
+noise_key_k2          0.0349  0.0429  0.0411  0.0344  0.0308  0.0309  0.0305
+whitened_k4           0.0595  0.0766  0.0314  0.0218  0.0264  0.0214  0.0215
+noise_key_k4          0.1481  0.1253  0.1000  0.0795  0.0724  0.0723  0.0712
+whitened_k6           0.0785  0.0585  0.0265  0.0267  0.0304  0.0255  0.0237
+noise_key_k6          0.1804  0.1007  0.0835  0.0657  0.0582  0.0544  0.0541
+whitened_k8           0.0765  0.0637  0.0624  0.0433  0.0321  0.0271  0.0246
+noise_key_k8          0.1381  0.1037  0.1011  0.0954  0.0657  0.0581  0.0565
+ridge weight            0.01     0.1     0.1     0.1     0.1     0.1       1
+
+b_to_a: median position error (m) against the number of paired fit rows
+method                     8      16      32      64     256    1000    4000
+rotation              0.3777  0.3180  0.2925  0.2971  0.2978  0.3015  0.3087
+ridge                 0.0274  0.0247  0.0203  0.0190  0.0182  0.0178  0.0190
+whitened_k2           0.0268  0.0268  0.0244  0.0224  0.0212  0.0215  0.0216
+noise_key_k2          0.0266  0.0360  0.0338  0.0260  0.0231  0.0229  0.0229
+whitened_k4           0.0605  0.0645  0.0365  0.0269  0.0242  0.0209  0.0212
+noise_key_k4          0.1621  0.1227  0.0930  0.0802  0.0714  0.0721  0.0709
+whitened_k6           0.0830  0.0568  0.0267  0.0297  0.0260  0.0226  0.0220
+noise_key_k6          0.1712  0.1021  0.0788  0.0691  0.0580  0.0545  0.0551
+whitened_k8           0.0828  0.0543  0.0593  0.0456  0.0275  0.0249  0.0235
+noise_key_k8          0.1436  0.1073  0.1095  0.0966  0.0683  0.0603  0.0608
+ridge weight             0.1     0.1     0.1     0.1     0.1       1       1
+
+note: ridge keeps the registered weight choice on the 1000 select rows at every pair count, so it sees those pairs too. Every ridge weight is above 0, so the solve works with fewer pairs than the latent size 32.
+FAIL a_to_b k2: noise_key 0.0305 m, noise_identity 0.2100 m, ridge 0.0194 m (need key < 0.5 x identity and key <= 1.5 x ridge)
+FAIL a_to_b k4: noise_key 0.0712 m, noise_identity 0.2382 m, ridge 0.0194 m (need key < 0.5 x identity and key <= 1.5 x ridge)
+FAIL a_to_b k6: noise_key 0.0541 m, noise_identity 0.2324 m, ridge 0.0194 m (need key < 0.5 x identity and key <= 1.5 x ridge)
+FAIL a_to_b k8: noise_key 0.0565 m, noise_identity 0.2324 m, ridge 0.0194 m (need key < 0.5 x identity and key <= 1.5 x ridge)
+PASS b_to_a k2: noise_key 0.0229 m, noise_identity 0.2168 m, ridge 0.0190 m (need key < 0.5 x identity and key <= 1.5 x ridge)
+FAIL b_to_a k4: noise_key 0.0709 m, noise_identity 0.2446 m, ridge 0.0190 m (need key < 0.5 x identity and key <= 1.5 x ridge)
+FAIL b_to_a k6: noise_key 0.0551 m, noise_identity 0.2438 m, ridge 0.0190 m (need key < 0.5 x identity and key <= 1.5 x ridge)
+FAIL b_to_a k8: noise_key 0.0608 m, noise_identity 0.2465 m, ridge 0.0190 m (need key < 0.5 x identity and key <= 1.5 x ridge)
+wall time 307 s, flow steps 20000, ode steps 50, threads 4

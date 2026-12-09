@@ -16,8 +16,7 @@ D, N = 32, 4096
 
 
 def on_sphere(x: torch.Tensor) -> torch.Tensor:
-    """What the LayerNorm of E_w gives: mean 0 over the entries, squared norm D."""
-    x = x - x.mean(1, keepdim=True)
+    x = x - x.mean(1, keepdim=True)                                   # as the LayerNorm of E_w: mean 0, squared norm D
     return x / x.norm(dim=1, keepdim=True) * D ** 0.5
 
 
@@ -32,11 +31,9 @@ def batch(g: int, rows: int, gen: torch.Generator) -> dict[str, torch.Tensor]:
 def main() -> None:
     gen = torch.Generator().manual_seed(0)
     iso = float(sigreg(on_sphere(torch.randn(N, D, generator=gen)), torch.Generator().manual_seed(1)))
-    scale = torch.ones(D)
-    scale[:2] = 10.0                                                  # two dominant directions
+    scale = torch.tensor([10.0, 10.0] + [1.0] * (D - 2))              # two dominant directions
     aniso = float(sigreg(on_sphere(torch.randn(N, D, generator=gen) * scale), torch.Generator().manual_seed(1)))
-    print(f"(a) isotropic sigreg {iso:.3f} (null mean of a Gaussian: 1.06)")
-    print(f"(b) anisotropic sigreg {aniso:.3f}")
+    print(f"(a) isotropic sigreg {iso:.3f} (null mean of a Gaussian: 1.06)\n(b) anisotropic sigreg {aniso:.3f}")
     assert iso < 3.0 and aniso > 30 * iso
     z = on_sphere(torch.randn(512, D, generator=gen)).requires_grad_(True)
     sigreg(z, torch.Generator().manual_seed(2)).backward()
