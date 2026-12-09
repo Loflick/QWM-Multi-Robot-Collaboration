@@ -20,15 +20,23 @@ ANCHOR_SEED_OFFSET = 50_000                   # the direction stream differs fro
 
 
 def sigreg(z: Tensor, gen: torch.Generator, directions: int = 64) -> Tensor:
-    """Sketched isotropic Gaussian regularizer of LeJEPA, for latents with a LayerNorm.
+    """Sketched isotropic Gaussian regularizer of LeJEPA, for the shape of latents with a LayerNorm.
 
     z [N, D] has mean 0 over its D entries, so it lies in the subspace orthogonal to the
-    all-ones vector. For each of M random unit directions a in that subspace:
-        x_n  = sqrt((D - 1) / D) * <a, z_n>          (unit variance for an isotropic z of squared norm D)
+    all-ones vector. The batch is first centered and scaled:
+        c_n = z_n - mean_n(z),    u_n = c_n / sqrt(mean_n |c_n|^2 / (D - 1))
+    so an isotropic batch has unit variance in every direction of the subspace. Then, for each of
+    M random unit directions a in that subspace:
+        x_n  = <a, u_n>
         EP_a = N * integral of |phi_N(t) - exp(-t^2 / 2)|^2 * exp(-t^2 / 2) dt
     with phi_N(t) = mean_n exp(i t x_n), and the integral by the trapezoid rule on T_GRID.
-    Return the mean of EP_a over the M directions. Under the null hypothesis the mean of EP_a
-    is about sqrt(2 pi) - sqrt(2 pi / 3) = 1.06 for any N.
+    Return the mean of EP_a over the M directions. An isotropic batch gives about 1.1 to 1.2.
+
+    Why centered and scaled: the latents of the gate hold a large constant part (the mean latent
+    has about 83 percent of the squared norm). A term without the centering would first remove
+    that mean and would be about 400 at the start, 1,000 times the other loss terms. The centered
+    and scaled term leaves the mean and the size free and fixes only the shape. What stays free
+    between two robots is then a rotation, one scale, and a shift: the registered map.
     """
     if z.dim() != 2 or z.shape[0] < 2 or z.shape[1] < 2:
         raise ValueError(f"z must have the shape [N, D] with N >= 2 and D >= 2, got {tuple(z.shape)}.")
@@ -38,7 +46,9 @@ def sigreg(z: Tensor, gen: torch.Generator, directions: int = 64) -> Tensor:
     a = torch.randn(d, directions, generator=gen, device=gen.device).to(z.device, z.dtype)
     a = a - a.mean(0, keepdim=True)                                   # orthogonal to the all-ones vector
     a = a / a.norm(dim=0, keepdim=True)
-    x = (z @ a) * math.sqrt((d - 1) / d)                              # [N, M]
+    c = z - z.mean(0, keepdim=True)
+    u = c / (c.pow(2).sum(1).mean() / (d - 1) + 1e-12).sqrt()         # the small term keeps a constant batch finite
+    x = u @ a                                                         # [N, M]
     t = T_GRID.to(z.device, z.dtype)
     tx = x.unsqueeze(-1) * t                                          # [N, M, T]
     err = (tx.cos().mean(0) - torch.exp(-t ** 2 / 2)) ** 2 + tx.sin().mean(0) ** 2   # [M, T]

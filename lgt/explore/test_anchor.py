@@ -35,6 +35,12 @@ def main() -> None:
     aniso = float(sigreg(on_sphere(torch.randn(N, D, generator=gen) * scale), torch.Generator().manual_seed(1)))
     print(f"(a) isotropic sigreg {iso:.3f} (null mean of a Gaussian: 1.06)\n(b) anisotropic sigreg {aniso:.3f}")
     assert iso < 3.0 and aniso > 30 * iso
+    base_z = on_sphere(torch.randn(512, D, generator=gen))
+    shift = torch.randn(D, generator=gen)
+    moved = (shift - shift.mean()) * 3.0 + 0.2 * (base_z - base_z.mean(0))        # a large constant part, small spread
+    same_shape = [float(sigreg(x, torch.Generator().manual_seed(4))) for x in (base_z, moved)]
+    print(f"(e) a shift and a scale of the batch do not change the value: {same_shape[0]:.4f} and {same_shape[1]:.4f}")
+    assert abs(same_shape[0] - same_shape[1]) < 1e-3 * same_shape[0]
     z = on_sphere(torch.randn(512, D, generator=gen)).requires_grad_(True)
     sigreg(z, torch.Generator().manual_seed(2)).backward()
     assert torch.isfinite(z.grad).all() and z.grad.abs().sum() > 0

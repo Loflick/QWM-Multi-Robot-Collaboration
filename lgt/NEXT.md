@@ -116,13 +116,24 @@ rotation needs few paired scenes.
 
 Each robot trains as in the gate (frozen backbones, same networks, same learner), with one more
 loss term on the world latent: a sketched isotropic Gaussian regularizer (the Epps-Pulley
-statistic on random directions, as in LeJEPA). Nothing else changes.
+statistic on random directions, as in LeJEPA). Nothing else changes in the code.
 
-- Runs: seed 0, both forms, arms on and off, two weights of the new term (0.05 and 0.5).
-- Why these weights: the term scales with the batch size (512 rows). It is about 10 for an
-  untrained latent and cannot go below about 1.2. The other loss terms are 0.05 to 0.4. LeJEPA
-  uses a ratio near 0.05. The second weight is ten times stronger. No run has tested the weights
-  yet, so read rule G1 and the `anchor` column of the training log first.
+The term acts on the shape of the latent only. Each batch is centered and scaled first. Reason:
+the latents of the gate hold a large constant part (the mean latent has 68 to 89 percent of the
+squared norm). A term on the raw latent would first remove that mean. The term on the shape
+leaves the mean and the size free. What then stays free between two robots is a rotation, one
+scale, and a shift, and that is the registered map.
+
+- Runs: seed 0, both forms, arms on and off, two weights of the new term (0.005 and 0.05).
+- Why these weights: measured on real rows of the gate, at the first weights of the networks.
+  The term is 15 to 21 there (17 to 89 for a trained gate run, about 1.1 for an isotropic
+  latent). Its gradient on the encoder is 190 to 440 times the gradient of all other loss terms.
+  So the weight 0.005 makes the two gradients about equal at the start, and 0.05 makes the
+  anchor ten times stronger. No training has tested the weights yet. Read rule G1 and the
+  `anchor` column of the training log first.
+- Limit: Adam scales each step by the size of the whole gradient. While the anchor term is
+  large, the other terms move the encoder less than in the gate. So the arms can differ less
+  than in the gate for a reason that is not the hypothesis.
 - Then the registered pipeline, unchanged: own task, pairs, maps, swaps.
 - Files: `explore/runs_anchor/w<weight>/`. Job: `explore/run_anchor.sh`.
 - Question 1: does the registered `rotation_k` now keep the native success, as `whitened` and
@@ -261,12 +272,12 @@ The first machine runs seed 0 (section 4.5). The second machine runs seeds 1 and
 
 ```
 mkdir -p explore/runs_anchor
-SEEDS="1" WEIGHTS="0.05 0.5" ARMS="on off" nohup bash explore/run_anchor.sh > explore/runs_anchor/run_anchor_s1.out 2>&1 &
+SEEDS="1" WEIGHTS="0.005 0.05" ARMS="on off" nohup bash explore/run_anchor.sh > explore/runs_anchor/run_anchor_s1.out 2>&1 &
 ```
 
 Run seed 1 first, as above. It is the first test of the two weights on any machine, so read its
 result before more runs: does each robot pass rule G1, and does the `anchor` value in the training
-log fall toward 1.2? Then start the same command with `SEEDS="2"`.
+log fall toward 1.1? Then start the same command with `SEEDS="2"`.
 
 The job writes below `explore/runs_anchor/w<weight>/`. Each seed has 8 trainings. A gate training took
 41 to 50 minutes and an own task about 34 minutes, two jobs on one card. Plan for about half a day for each seed.
