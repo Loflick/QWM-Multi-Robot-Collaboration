@@ -1,0 +1,175 @@
+flow quality on the held-out unpaired rows (pair_*: codes of the paired rows).
+Only the fall from white_kurt to code_kurt and a code_mean near 0 show that a flow learned.
+An untrained field also gives round_trip and code_cov near 0.
+flow       loss white_cov white_kurt code_mean code_cov code_kurt round_trip pair_mean pair_cov
+a_k4      1.505     0.071      0.519     0.049    0.073     0.137    1.0e-07     0.064    0.067
+b_k4      1.439     0.098      0.697     0.082    0.112     0.226    1.0e-07     0.093    0.060
+a_k6      1.480     0.083      0.392     0.064    0.117     0.117    1.1e-07     0.108    0.075
+b_k6      1.398     0.107      0.546     0.106    0.110     0.209    1.2e-07     0.092    0.074
+a_k8      1.430     0.111      0.306     0.073    0.167     0.183    1.3e-07     0.110    0.108
+b_k8      1.370     0.129      0.464     0.128    0.139     0.280    3.9e-07     0.088    0.092
+
+a_to_b: position read on the report rows, all fit rows paired
+singular values of the whitened cross covariance on the fit rows (about the canonical correlations;
+a value above 1 shows more variance on the fit rows than on the unpaired rows of the whitening):
+  k4: 1.02 0.95 0.20 0.03
+  k6: 1.04 0.98 0.47 0.04 0.02 0.00
+  k8: 1.05 0.99 0.84 0.08 0.04 0.04 0.02 0.01
+method                median_m     p90_m   rel_err
+rotation_full           0.6260    1.1745     0.861
+ridge                   0.1198    0.2129     0.348
+ridge_select1000        0.1198    0.2129     0.348
+reg_whitened            0.1191    0.2127     0.347
+reg_rotation_k2         0.4881    0.8098     0.534
+reg_rotation_k3         0.4295    0.7410     0.519
+reg_rotation_k4         0.4956    0.9019     0.593
+reg_rotation_k6         0.5193    0.9496     0.650
+reg_rotation_k8         0.5895    1.0886     0.718
+reg_rotation_k16        0.6224    1.1800     0.823
+reg_rotation_k31        0.6260    1.1745     0.861
+ceiling_k4              0.1292    0.2525     0.218
+ridge_white_k4          0.3335    0.5952     0.447
+whitened_k4             0.3398    0.6521     0.497
+whitened_shared_k4      0.3420    0.6390     0.467
+noise_key_k4            0.4050    0.8322     0.556
+noise_shared_k4         0.3916    0.8142     0.525
+noise_identity_k4       2.1812    2.9540     1.650
+white_identity_k4       2.2040    2.9956     1.663
+white_signs_k4          1.1909    1.8538     0.997
+white_random_k4         1.3507    2.4688     1.243
+ceiling_k6              0.0904    0.1712     0.133
+ridge_white_k6          0.1951    0.3847     0.377
+whitened_k6             0.2308    0.4211     0.452
+whitened_shared_k6      0.2032    0.3882     0.385
+noise_key_k6            0.4084    0.9086     0.600
+noise_shared_k6         0.3579    0.7498     0.490
+noise_identity_k6       2.1517    2.9193     1.637
+white_identity_k6       2.2045    2.9792     1.668
+white_signs_k6          1.1750    1.8866     1.010
+white_random_k6         1.0878    1.8546     1.047
+ceiling_k8              0.0783    0.1450     0.088
+ridge_white_k8          0.1526    0.2925     0.360
+whitened_k8             0.1978    0.3613     0.452
+whitened_shared_k8      0.1590    0.3030     0.364
+noise_key_k8            0.3865    1.1544     0.691
+noise_shared_k8         0.3070    0.8412     0.522
+noise_identity_k8       2.0909    2.8928     1.622
+white_identity_k8       2.2107    2.9751     1.669
+white_signs_k8          1.1811    1.8971     1.015
+white_random_k8         1.3208    2.3259     1.238
+native                  0.0720    0.1360     0.000
+mean                    1.2792    1.7834     1.029
+ridge weight (cross-validation inside the pairs): 1
+rotation residual |xR-y|/|y| on all k directions (whitened / code / expected sqrt(2 (k - m) / k)):
+  k4 0.969 / 1.041 / 0.707, k6 1.079 / 1.176 / 1.000, k8 1.125 / 1.217 / 1.118
+  It measures the content that one robot has alone (m = min(3, k) directions shared).
+
+b_to_a: position read on the report rows, all fit rows paired
+singular values of the whitened cross covariance on the fit rows (about the canonical correlations;
+a value above 1 shows more variance on the fit rows than on the unpaired rows of the whitening):
+  k4: 1.02 0.95 0.20 0.03
+  k6: 1.04 0.98 0.47 0.04 0.02 0.00
+  k8: 1.05 0.99 0.84 0.08 0.04 0.04 0.02 0.01
+method                median_m     p90_m   rel_err
+rotation_full           0.5364    0.7889     0.871
+ridge                   0.1150    0.1946     0.756
+ridge_select1000        0.1150    0.1946     0.756
+reg_whitened            0.1143    0.1974     0.756
+reg_rotation_k2         0.4716    0.6744     0.853
+reg_rotation_k3         0.4750    0.7090     0.835
+reg_rotation_k4         0.5191    0.7657     0.849
+reg_rotation_k6         0.5133    0.7679     0.851
+reg_rotation_k8         0.5364    0.7795     0.860
+reg_rotation_k16        0.5418    0.7898     0.868
+reg_rotation_k31        0.5364    0.7889     0.871
+ceiling_k4              0.3228    0.5902     0.567
+ridge_white_k4          0.1973    0.4202     0.793
+whitened_k4             0.2060    0.4086     0.925
+whitened_shared_k4      0.1846    0.3772     0.856
+noise_key_k4            0.3271    0.7071     0.952
+noise_shared_k4         0.3166    0.6798     0.895
+noise_identity_k4       2.0754    2.8152     1.470
+white_identity_k4       2.0683    2.8614     1.491
+white_signs_k4          1.0782    1.8175     1.084
+white_random_k4         0.9661    1.6832     1.115
+ceiling_k6              0.1957    0.3728     0.431
+ridge_white_k6          0.1699    0.2996     0.779
+whitened_k6             0.1874    0.3383     0.980
+whitened_shared_k6      0.1659    0.3085     0.799
+noise_key_k6            0.3639    0.8829     1.029
+noise_shared_k6         0.3680    0.8038     0.864
+noise_identity_k6       2.0947    2.8434     1.504
+white_identity_k6       2.1099    2.9220     1.538
+white_signs_k6          1.1009    1.8864     1.136
+white_random_k6         1.6922    2.6377     1.383
+ceiling_k8              0.1494    0.2957     0.331
+ridge_white_k8          0.1220    0.2191     0.766
+whitened_k8             0.1749    0.3125     1.004
+whitened_shared_k8      0.1424    0.2596     0.769
+noise_key_k8            0.3591    0.9647     1.064
+noise_shared_k8         0.3611    0.8930     0.862
+noise_identity_k8       2.1155    2.9175     1.523
+white_identity_k8       2.1230    2.9252     1.553
+white_signs_k8          1.0985    1.9065     1.156
+white_random_k8         1.1831    2.2634     1.264
+native                  0.0996    0.1858     0.000
+mean                    1.2801    1.8119     1.019
+ridge weight (cross-validation inside the pairs): 1
+rotation residual |xR-y|/|y| on all k directions (whitened / code / expected sqrt(2 (k - m) / k)):
+  k4 0.984 / 1.031 / 0.707, k6 1.104 / 1.158 / 1.000, k8 1.139 / 1.177 / 1.118
+  It measures the content that one robot has alone (m = min(3, k) directions shared).
+
+a_to_b: median position error (m) against the number of paired fit rows, k = 6: mean of 5 random subsets, then the min-max range
+method                         8          16          32          64         256        1000        4000
+rotation_full             0.6302      0.5591      0.5490      0.5623      0.5681      0.5672      0.6260
+  min-max            0.524-0.688 0.541-0.607 0.467-0.620 0.499-0.647 0.521-0.658 0.491-0.664 0.626-0.626
+ridge                     0.4526      0.2621      0.2031      0.1578      0.1279      0.1215      0.1198
+  min-max            0.362-0.512 0.239-0.290 0.178-0.220 0.153-0.164 0.124-0.130 0.120-0.123 0.120-0.120
+ridge_select1000          0.4428      0.2730      0.2031      0.1578      0.1317      0.1215      0.1198
+  min-max            0.362-0.512 0.239-0.304 0.178-0.220 0.153-0.164 0.124-0.148 0.120-0.123 0.120-0.120
+ridge_white_k6            0.8537      0.6522      0.3820      0.2614      0.1996      0.1955      0.1951
+  min-max            0.532-1.178 0.477-1.122 0.322-0.418 0.245-0.282 0.198-0.202 0.194-0.199 0.195-0.195
+whitened_k6               0.5609      0.5380      0.4626      0.3341      0.2400      0.2459      0.2308
+  min-max            0.398-0.771 0.338-0.666 0.361-0.586 0.267-0.431 0.230-0.253 0.221-0.277 0.231-0.231
+whitened_shared_k6        0.6008      0.5840      0.4289      0.2813      0.2268      0.2118      0.2032
+  min-max            0.516-0.796 0.479-0.766 0.373-0.499 0.258-0.316 0.220-0.234 0.202-0.227 0.203-0.203
+noise_key_k6              0.7843      0.6919      0.6488      0.4959      0.4236      0.4091      0.4084
+  min-max            0.566-1.053 0.563-0.871 0.575-0.800 0.477-0.535 0.386-0.444 0.400-0.421 0.408-0.408
+noise_shared_k6           0.8064      0.6914      0.7272      0.4520      0.3719      0.3663      0.3579
+  min-max            0.673-1.069 0.534-0.788 0.540-0.963 0.392-0.517 0.357-0.384 0.357-0.376 0.358-0.358
+ridge weight              0.01-1       0.1-1         1-1         1-1         1-1         1-1         1-1
+
+b_to_a: median position error (m) against the number of paired fit rows, k = 6: mean of 5 random subsets, then the min-max range
+method                         8          16          32          64         256        1000        4000
+rotation_full             0.4153      0.4639      0.4930      0.4669      0.5192      0.5078      0.5364
+  min-max            0.307-0.560 0.401-0.568 0.412-0.546 0.408-0.511 0.500-0.546 0.480-0.547 0.536-0.536
+ridge                     0.4189      0.3251      0.2433      0.2002      0.1386      0.1133      0.1150
+  min-max            0.277-0.524 0.257-0.358 0.209-0.270 0.177-0.219 0.120-0.153 0.110-0.117 0.115-0.115
+ridge_select1000          0.4770      0.3251      0.2433      0.2002      0.1466      0.1133      0.1150
+  min-max            0.406-0.568 0.257-0.358 0.209-0.270 0.177-0.219 0.137-0.153 0.110-0.117 0.115-0.115
+ridge_white_k6            0.8664      0.7275      0.3617      0.2627      0.1939      0.1705      0.1699
+  min-max            0.471-1.210 0.592-1.118 0.319-0.395 0.240-0.330 0.178-0.210 0.167-0.175 0.170-0.170
+whitened_k6               0.5391      0.4793      0.4555      0.3022      0.1919      0.2057      0.1874
+  min-max            0.410-0.691 0.291-0.559 0.360-0.533 0.231-0.414 0.176-0.225 0.177-0.227 0.187-0.187
+whitened_shared_k6        0.6019      0.5490      0.4605      0.3015      0.1827      0.1694      0.1659
+  min-max            0.421-0.743 0.433-0.668 0.416-0.516 0.204-0.375 0.148-0.208 0.162-0.181 0.166-0.166
+noise_key_k6              0.7407      0.6775      0.6316      0.4663      0.3893      0.3726      0.3639
+  min-max            0.559-1.003 0.540-0.889 0.564-0.742 0.435-0.504 0.363-0.423 0.354-0.381 0.364-0.364
+noise_shared_k6           0.8435      0.7448      0.6753      0.4912      0.3692      0.3696      0.3680
+  min-max            0.706-1.008 0.637-0.796 0.504-0.821 0.419-0.550 0.353-0.379 0.360-0.376 0.368-0.368
+ridge weight                1-10       10-10       10-10       10-10        1-10         1-1         1-1
+
+note: ceiling_k cuts the true recipient latent to its k principal directions and rebuilds it. It bounds the latent error (rel_err) of a
+  map through the k space, not the position read: the probe is nonlinear, so a mapped latent can read better. Every *_k row rebuilds its
+  output from k directions only. rotation_full, ridge, ridge_select1000, and reg_* map all 32 dimensions.
+note: whitened_shared_k and noise_shared_k rotate only the top m = min(3, k) canonical directions. The other directions map to 0.
+note: noise_identity_k, white_identity_k, white_signs_k, and white_random_k are controls of the PCA frame. The two PCA frames differ in
+  sign and in the mix inside directions of equal variance, so a whitening without a fitted rotation also fails. white_signs_k fits only k
+  signs from the pairs. white_random_k uses a random orthogonal matrix: the chance level.
+note: whitened_k is not the registered whitened map of lgt/src/lgt/align.py: it has no canonical gain and no selection of dimensions.
+  reg_whitened is the registered map; its choice on the select rows is {'a_to_b': 'dims31_k16', 'b_to_a': 'dims31_k16'}. reg_rotation_k is
+  the registered rotation_k.
+note: ridge chooses its weight by 4-fold cross-validation inside the pairs. ridge_select1000 keeps the registered choice on the 1000
+  select rows, so it also sees those pairs. Every ridge weight is above 0, so the solve works with fewer pairs than the latent size 32.
+note: The pair curve uses 5 random subsets of the fit rows at each count (seed 0). At the count 4000 all subsets hold the same rows.
+wall time 244 s, flow steps 20000, ode steps 50, threads 4
