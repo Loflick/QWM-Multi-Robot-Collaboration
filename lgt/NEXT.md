@@ -51,11 +51,11 @@ How to read the state:
 - Exit code 2 of a step is a rule failure (P2 or G1). The job records it and continues.
 - A second start of a job script continues after the finished steps.
 
-State on 2026-12-09, 13:30: the second pilot ended with no failure (section 3.1). The first
-pilot still runs.
+State on 2026-12-09, 18:10: both pilots ended with no failure (sections 3.1 and 3.2).
+Experiment A of the pivot runs on this machine (section 4.5).
 
-Do not start another GPU job on that machine before both pilots end. The GPU holds 28 of 32 GB,
-and the machine cannot be recovered at present if it runs out of memory.
+Do not start another GPU job on that machine while the pivot runs. The machine cannot be
+recovered at present if it runs out of memory.
 
 ## 3. Plan until the evening of 2026-12-09
 
@@ -138,6 +138,42 @@ What the result says. One seed is a sign, not a verdict.
    0.236 m). So the pilot does not show that training makes the `whitened` map possible.
 5. In the table above this is the third row for H1, with the sign of point 3 for H2. The pivot
    of section 4 goes on as planned.
+
+### 3.2 Result: the unfrozen backbones (ended 2026-12-09, 18:02)
+
+No step failed. All 4 runs pass rule G1. Own task, search success: gripper 0.998 in both arms,
+pusher 0.966 (on) and 0.819 (off). The saved checkpoints have 2.3 to 5.3 effective latent
+dimensions; the pusher of arm off has the lowest value. Files: `explore/runs_ft/`. Result
+lines: `explore/runs_ft/summary_machine1.txt`.
+
+Swap, search success on the report seeds, 1,536 episodes for each cell:
+
+| Arm | Direction | `rotation_k` | ridge | `whitened` | robot itself | random map |
+|---|---|---|---|---|---|---|
+| on | pusher to gripper | 0.421 | 0.987 | 0.990 | 0.998 | 0.070 |
+| on | gripper to pusher | 0.726 | 0.964 | 0.968 | 0.966 | 0.089 |
+| off | pusher to gripper | 0.319 | 0.986 | 0.979 | 0.998 | 0.084 |
+| off | gripper to pusher | 0.472 | 0.811 | 0.799 | 0.819 | 0.113 |
+
+Box position read, median in meters, both directions:
+
+| Arm | `rotation_k4` | ridge | `whitened` | robot itself |
+|---|---|---|---|---|
+| on | 0.372 / 0.345 | 0.112 / 0.119 | 0.109 / 0.120 | 0.043 / 0.077 |
+| off | 0.485 / 0.516 | 0.113 / 0.117 | 0.110 / 0.118 | 0.050 / 0.077 |
+
+What the result says. One seed is a sign, not a verdict.
+
+1. The pattern is that of the gate and of section 3.1. The ridge map and the `whitened` map
+   keep the native success. The rotation keeps a part: retention 0.42 and 0.75 in arm on, 0.32
+   and 0.58 in arm off.
+2. Training the backbones does not make the rotation work. Both pilots give the third row of
+   the table above for H1.
+3. Arm on is again higher than arm off under the rotation, in both directions. The pusher of
+   arm off is also the weaker robot on its own task, and the retention takes that into account
+   (0.75 against 0.58). This is the second pilot with this sign: other encoders, the same seed
+   0. The gate with frozen backbones gave 0.53 against 0.46. The reading still follows the
+   results. It is a reason for a registered test on more seeds. It is not support for H2.
 
 ## 4. The pivot: a Gaussian anchor
 
@@ -277,6 +313,12 @@ on the new pairs files. Its state is in `explore/runs_anchor/pivot_status`. It n
 
 Rough cost on one RTX 5090: experiment A has 8 trainings with frozen backbones, then the pairs
 and the swaps; less than a day. Experiment B takes minutes for each pairs file.
+
+Experiment A started on 2026-12-09 at 18:03. Its gripper lane failed in the first second with
+`FileExistsError`: the two lanes made the link to `runs/step0` in the same moment. Commit
+`60884cd` corrects `explore/run_anchor.py`. The job started again at 18:07 with both lanes,
+and each training starts at step 0. The second machine needs commit `60884cd` or later for
+experiment A. Experiment C has no such link.
 
 ### 4.6 What the pivot can claim
 

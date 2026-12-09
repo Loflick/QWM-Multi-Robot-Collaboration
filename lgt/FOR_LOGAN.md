@@ -3,6 +3,17 @@
 From Munish, 2026-12-09. This file is for Logan and for Logan's Claude Code session.
 Give this file to the session as its instruction.
 
+**Update, 2026-12-09, 18:10.** Job A needs commit `60884cd` or later. With an earlier commit,
+job A can fail in its first second with `FileExistsError` in a `train_` log. Job C does not
+have this fault.
+
+- You have an earlier clone and job A has not started: run `git pull --ff-only origin Munish`
+  before step 5.
+- Job A shows this failure: stop job A, run the pull, and type the start command of step 5
+  again.
+- The pull is safe while job C runs. It changes `explore/run_anchor.py`, documents, and result
+  files only. The later steps of job C then record the new commit.
+
 The full text is `lgt/NEXT.md` on branch `Munish`. Read sections 1, 4.3, 4.7, and 5 of it
 before the first command. If this file and `NEXT.md` differ, `NEXT.md` wins.
 
@@ -19,7 +30,7 @@ The first 30 minutes on this machine are the real test (step 3).
 
 ## Rules
 
-1. Work in `lgt/` on branch `Munish`, at commit `ae93d92` or later.
+1. Work in `lgt/` on branch `Munish`, at commit `60884cd` or later.
 2. Never push to `main`. Never force-push.
 3. Do not edit a file of the repository.
 4. Do not change a seed, a threshold, a step count, or a script argument.
@@ -42,7 +53,7 @@ git log --oneline -n 1
 cd lgt
 ```
 
-The `git log` line must show `ae93d92` or a later commit. Run every later command in `lgt/`.
+The `git log` line must show `60884cd` or a later commit. Run every later command in `lgt/`.
 
 ```
 uv --version
@@ -240,6 +251,8 @@ What these numbers say:
 - Under the plain rotation, arm on is higher than arm off in all four comparisons (0.34
   against 0.20, 0.63 against 0.43, 0.32 against 0.21, 0.62 against 0.42). This reading follows
   the result, and the comparisons share one pusher run for each arm. It needs more seeds.
+  The pilot with unfrozen backbones shows the same sign (0.42 against 0.32, 0.73 against 0.47;
+  `NEXT.md` section 3.2).
 - With the own camera, in one direction, the `whitened` read is near the read of the robot
   itself before any training (0.252 against 0.236 m). So the pilot does not show that training
   makes the `whitened` map possible.
