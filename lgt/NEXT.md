@@ -279,7 +279,11 @@ result must say so in each write-up.
 seed 0, the same code, the same first weights). Its first reading, shared camera, arm on: the
 rotation reads the box position at 0.42 / 0.41 m, the ridge map at 0.10 / 0.07 m, the robot
 itself at 0.04 / 0.09 m. The first swap (pusher to gripper, search success): rotation 0.34,
-ridge 0.99, `whitened` 0.99, native 1.00. The baseline has limits: one seed, another machine,
+ridge 0.99, `whitened` 0.99, native 1.00. The first reading with the own camera, arm on: the
+rotation reads the box position at 0.40 / 0.40 m, the ridge map at 0.10 / 0.10 m, `whitened` at
+0.10 / 0.10 m, the robot itself at 0.09 / 0.09 m, and the first weights in z_w at 0.63 / 0.43 m
+under a rotation. So without the anchor, `whitened` already reads the box position across two
+cameras as well as the ridge map does. The baseline has limits: one seed, another machine,
 and a GPU run does not repeat bit for bit. So only a large difference counts. `WEIGHTS="0"` on
 the second machine removes the machine difference. Only more seeds give the spread between runs.
 
@@ -446,7 +450,7 @@ Section 4.7 says what the job is. It needs steps 1 and 2 of section 5.1 only.
 
 ```
 mkdir -p explore/runs_scratch_anchor
-(SEEDS="0" WEIGHTS="0.005" ARMS="on off" setsid nohup bash explore/run_scratch_anchor.sh >> explore/runs_scratch_anchor/job.out 2>&1 &)
+(SEEDS="0" WEIGHTS="0.005 0" ARMS="on off" setsid nohup bash explore/run_scratch_anchor.sh >> explore/runs_scratch_anchor/job.out 2>&1 &)
 ```
 Type the parentheses and `setsid` too. The job then writes its process group to
 `explore/runs_scratch_anchor/job.pid`. To stop the job with all its trainings:
@@ -466,6 +470,8 @@ minutes, or shows a Python error, stop the job and report the last 30 lines of t
 The job runs the arm on first: three trainings, then the maps and the swaps of both pairs, then
 the line `arm on done`. That is the first result. Then it does the same for the arm off, then
 the control, then `all done`. A line `failed:` can come at any time: a lane writes it at once.
+After that the job does the same with weight 0 in `explore/runs_scratch_anchor/w0/`. That is
+the pilot without the anchor, as the baseline on this machine.
 
 Time: on the first machine, with other jobs on the card, a gripper training took 2.4 hours and a
 pusher training 4.7 to 9.2 hours. The first swap step took 19 minutes, and an arm has four.
@@ -474,14 +480,15 @@ So plan for 6 to 11 hours for each arm. A free card can be faster.
 State and restart are as in section 5.2: start the same command again, and the job continues
 after the last finished step. A stopped training starts again at step 0.
 
-After `all done`, do not start another weight or seed. Send the result lines to Munish: the
-authors choose the next run (section 4.7).
+After the last `all done`, do not start another weight or seed. Send the result lines to
+Munish: the authors choose the next run (section 4.7).
 
 ### 5.6 Result lines
 
 One command prints the lines that hold a result, for one job folder:
 ```
 bash explore/summary.sh explore/runs_scratch_anchor/w0.005 | tee explore/runs_scratch_anchor/w0.005/summary_machine2.txt
+bash explore/summary.sh explore/runs_scratch_anchor/w0 | tee explore/runs_scratch_anchor/w0/summary_machine2.txt
 bash explore/summary.sh explore/runs_anchor/w0.005 | tee explore/runs_anchor/w0.005/summary_machine2.txt
 ```
 Read them in this order:
