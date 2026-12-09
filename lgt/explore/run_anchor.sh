@@ -5,7 +5,7 @@
 # pairs, the maps, and the swap test in both directions. A finished step does not run again, so a
 # second start continues. The job stops at the first failure that is not a rule failure.
 #
-# Environment: SEEDS (default "0"), WEIGHTS (default "0.1 1.0"), ARMS (default "on off").
+# Environment: SEEDS (default "0"), WEIGHTS (default "0.05 0.5"), ARMS (default "on off").
 # Files: explore/runs_anchor/w<W>/; status and marks in explore/runs_anchor/w<W>/logs/.
 # The last line of each status file is "all done" or a failure line.
 set -u
@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.." || exit 1
 export PYTHONPATH=src
 PY="uv run --locked python"
 SEEDS=${SEEDS:-0}
-WEIGHTS=${WEIGHTS:-0.1 1.0}
+WEIGHTS=${WEIGHTS:-0.05 0.5}
 ARMS=${ARMS:-on off}
 SWAP="--select-seeds 2000 2001 2002 2003 2004 2005 --report-seeds 3000 3001 3002 3003 3004 3005 --envs 256 --skip-variant"
 BBP=$(python3 -c "import json; print(json.load(open('runs/step0/choice.json'))['pusher']['backbone'])") || exit 1

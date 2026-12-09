@@ -118,7 +118,11 @@ Each robot trains as in the gate (frozen backbones, same networks, same learner)
 loss term on the world latent: a sketched isotropic Gaussian regularizer (the Epps-Pulley
 statistic on random directions, as in LeJEPA). Nothing else changes.
 
-- Runs: seed 0, both forms, arms on and off, two weights of the new term (0.1 and 1.0).
+- Runs: seed 0, both forms, arms on and off, two weights of the new term (0.05 and 0.5).
+- Why these weights: the term scales with the batch size (512 rows). It is about 10 for an
+  untrained latent and cannot go below about 1.2. The other loss terms are 0.05 to 0.4. LeJEPA
+  uses a ratio near 0.05. The second weight is ten times stronger. No run has tested the weights
+  yet, so read rule G1 and the `anchor` column of the training log first.
 - Then the registered pipeline, unchanged: own task, pairs, maps, swaps.
 - Files: `explore/runs_anchor/w<weight>/`. Job: `explore/run_anchor.sh`.
 - Question 1: does the registered `rotation_k` now keep the native success, as `whitened` and
@@ -227,15 +231,20 @@ The first machine runs seed 0 (section 4.5). The second machine runs seeds 1 and
 
 ```
 mkdir -p explore/runs_anchor
-SEEDS="1 2" WEIGHTS="0.1 1.0" ARMS="on off" nohup bash explore/run_anchor.sh > explore/runs_anchor/run_anchor_s12.out 2>&1 &
+SEEDS="1" WEIGHTS="0.05 0.5" ARMS="on off" nohup bash explore/run_anchor.sh > explore/runs_anchor/run_anchor_s1.out 2>&1 &
 ```
 
-The job writes below `explore/runs_anchor/w<weight>/`. It has 16 trainings. A gate training took
-41 to 50 minutes and an own task about 34 minutes, two jobs on one card. Plan for one to two days.
+Run seed 1 first, as above. It is the first test of the two weights on any machine, so read its
+result before more runs: does each robot pass rule G1, and does the `anchor` value in the training
+log fall toward 1.2? Then start the same command with `SEEDS="2"`.
+
+The job writes below `explore/runs_anchor/w<weight>/`. Each seed has 8 trainings. A gate training took
+41 to 50 minutes and an own task about 34 minutes, two jobs on one card. Plan for about half a day for each seed.
 One step by hand (the `explore/` jobs set `PYTHONPATH=src`; `scripts/run_gate.sh` does not need it):
 ```
-PYTHONPATH=src uv run --locked python explore/run_anchor.py <collect|train|own_task|pairs|align|swap> --anchor-weight W [arguments of the script of scripts/]
+PYTHONPATH=src uv run --locked python explore/run_anchor.py <train|own_task|pairs|align|swap> --anchor-weight W [arguments of the script of scripts/]
 ```
+The launcher links `runs/step0` and `runs/offline` of this machine into its own folder and only reads them.
 
 State and restart, as in section 2: `explore/runs_anchor/w<weight>/logs/status` has one line for
 each step that ran. Exit code 2 is a rule failure that the job records. To continue after a stop
