@@ -1,0 +1,181 @@
+# Next steps
+
+Written on 2026-12-09, 01:30 EST. Branch `Munish`. This file is the handover for Munish and Logan.
+It states what runs now, what the plan is until the evening of 2026-12-09, and what comes after
+it if the results of that evening do not support the hypotheses.
+
+Read `PLAN.md` for the registered experiment and `results/gate/report.md` for its result. Every
+test below is outside the registered plan. Each has a line in `results/gate/deviations.md`.
+
+## 1. Where we are
+
+The gate of `PLAN.md` ended on 2026-12-08 with the verdict NO CLAIM.
+
+- A linear (ridge) map moves a goal between the two robots. The recipient keeps almost all of its
+  own search success (0.86 to 0.99 against 0.87 to 1.00), in all three arms.
+- The registered rotation and scale keeps about half (median retention 0.53 in arm on).
+- H2 is not supported. The arm without the world model loss on the encoder transfers as well.
+- A rotation between whitened latents (the map `whitened` of the report) does about as well as
+  the ridge map (search success 0.86 to 0.99). So the two latent spaces have the same content
+  and a different shape. The pusher latent has about 6 effective dimensions, the gripper 2.5.
+
+A control of 2026-12-08 (`explore/pixel_control.py`, table in `explore/out/pixel_control.txt`):
+
+- Both robots see the arena through the same top-down camera. Raw pixels already relate the two
+  robots by a rotation (box position read 0.08 to 0.09 m). An encoder at its first random
+  weights does too (0.14 to 0.21 m).
+- With a camera of its own for the gripper (`view side` in `explore/scratch.py`) the rotation
+  control fails (0.34 to 0.64 m). The ridge control still passes (0.11 to 0.32 m).
+- So a claim "a linear map works" can never beat its control in this environment. Only a claim
+  about a rotation, with separate cameras, is a real test.
+
+## 2. What runs now
+
+Two pilots share the one GPU of the machine of Munish. Seed 0, arms on and off.
+
+| Pilot | Job script | Files | Runs |
+|---|---|---|---|
+| Unfrozen pretrained backbones | `explore/run_ft.sh` | `explore/runs_ft/` | pusher 12,000 steps, gripper 3,000 steps |
+| Encoder from random weights | `explore/run_scratch.sh` | `explore/runs_scratch/` | pusher 12,000 steps; gripper with the shared camera and gripper with the side camera, 3,000 steps each |
+
+Each job trains, runs the own task on the report seeds of the gate, and then makes the pairs,
+the maps, and the swaps in both directions. The second pilot also makes the pairs and the maps
+of the first weights (the control without training).
+
+How to read the state:
+
+- `explore/<runs_ft|runs_scratch>/logs/status` has one line for each finished step. The last
+  line is `all done` or names a failure.
+- `explore/<...>/logs/train_<run>.log` has one `step=` row for each 500 steps.
+- Exit code 2 of a step is a rule failure (P2 or G1). The job records it and continues.
+- A second start of a job script continues after the finished steps.
+
+Do not start another GPU job on that machine before both pilots end. The GPU holds 28 of 32 GB,
+and the machine cannot be recovered at present if it runs out of memory.
+
+## 3. Plan until the evening of 2026-12-09
+
+Rough times, both pilots on one GPU:
+
+- Encoder from random weights: trainings end about 14:00, pairs and swaps about 17:00.
+- Unfrozen backbones: trainings end in the evening, pairs and swaps late in the evening.
+
+When a pilot ends I read these numbers and compare them with the gate:
+
+1. Own task: search success on the report seeds, and the participation ratio of the saved
+   checkpoint (rules G1 and P2).
+2. Offline maps (`align/*.json`): position read through `rotation_k`, `whitened`, and `ridge`,
+   against the native read and against the raw feature control.
+3. Swap (`swap/*.json`): search success of `rotation_k`, `whitened`, `ridge`, and the controls.
+4. Arm on against arm off, for each of the three.
+5. For the second pilot: the trained runs against their first weights, and the side camera
+   against the shared camera.
+
+What the results can mean. One seed is a sign, not a verdict.
+
+| Result | Reading | Next |
+|---|---|---|
+| The rotation keeps most of the native success with trained perception, and most clearly with the side camera | H1 holds where the control fails | Repeat on seeds 1 and 2, then write a new registered plan for it |
+| Arm on clearly beats arm off | H2 holds when perception trains | Same |
+| The ridge map works and the rotation does not, as in the gate; on and off are equal | The results do not hold | Section 4 |
+
+One early sign: the pusher with the unfrozen backbone loses latent dimensions during training
+(participation ratio 4.4 at step 3,000, 1.5 at step 5,000). Its run can fail rule P2.
+
+## 4. The pivot: a Gaussian anchor
+
+### 4.1 The idea
+
+In "Plato's Key" and in diffusion models, the two spaces share an anchor.
+
+- A diffusion model maps its data to isotropic Gaussian noise. That map depends on the data and
+  not on the network or the seed (Zhang et al. 2023). Dual Diffusion Implicit Bridges (Su et al.
+  2022) translate between two models through the shared noise.
+- A latent with an isotropic Gaussian regularizer is fixed up to a rotation (arXiv 2605.26379).
+- Our latents have no anchor. Their shapes differ, and the rotation fails for that reason. The
+  `whitened` map of the gate shows it: after a whitening of each space the rotation works.
+
+So the pivot is: give each robot the same anchor, an isotropic Gaussian, and then the key is a
+rotation. There are two ways to get the anchor, and we test both.
+
+### 4.2 A correction to the first form of the idea
+
+The first form of the idea said: "with diffusion the key needs no fitted rotation and no paired
+scenes". This is true only when the two models live in the same coordinates, for example two
+image models on the same pixel grid. It is not true for two latent spaces that train apart. If
+the latent of robot B is a rotation R of the latent of robot A, then the noise of B is the same
+rotation R of the noise of A, because the Gaussian has no preferred direction. The unknown
+rotation stays. The noise space removes the difference in shape, not the rotation.
+
+So the claim that we can test is narrower and still useful: after each robot maps its latent to
+Gaussian noise, without any paired data, the only thing left to fit is one rotation, and a
+rotation needs few paired scenes.
+
+### 4.3 Experiment A: the anchor in training (`explore/anchor.py`)
+
+Each robot trains as in the gate (frozen backbones, same networks, same learner), with one more
+loss term on the world latent: a sketched isotropic Gaussian regularizer (the Epps-Pulley
+statistic on random directions, as in LeJEPA). Nothing else changes.
+
+- Runs: seed 0, both forms, arms on and off, two weights of the new term (0.1 and 1.0).
+- Then the registered pipeline, unchanged: own task, pairs, maps, swaps.
+- Files: `explore/runs_anchor/w<weight>/`. Job: `explore/run_anchor.sh`.
+- Question 1: does the registered `rotation_k` now keep the native success, as `whitened` and
+  `ridge` do in the gate?
+- Question 2: does each robot still solve its own task (rule G1)?
+- Question 3: with the anchor, does the arm on differ from the arm off?
+
+The honest limit: with a shared camera, "the rotation works after an anchor" follows from "a
+linear map works". The result that would carry a paper is step 2 below.
+
+Step 2, only if question 1 and 2 pass: the same anchor on the encoder from random weights with
+the side camera, where the pixel controls fail under a rotation.
+
+### 4.4 Experiment B: the anchor after training (`explore/noise_key.py`)
+
+No robot trains again. For each robot of an existing pair, a small flow model learns the map
+between its latent and Gaussian noise, from scenes of that robot alone. Then one rotation between
+the two noise spaces is fit on paired scenes. A goal goes: latent of A, noise of A, rotation,
+noise of B, latent of B.
+
+- Input: one pairs file of `scripts/pairs.py`. It runs on the CPU.
+- Output: the position read of the mapped goal on the report scenes, next to `rotation`,
+  `whitened`, and `ridge` on the same split, and the same numbers for 8 to 4,000 paired scenes.
+- Question 1: does the noise key reach the ridge map?
+- Question 2: does it need fewer paired scenes than the ridge map?
+- Question 3: with no fitted rotation (identity between the noise spaces) it must fail. This row
+  tests the correction of section 4.2.
+- If the offline read passes, the next step is the swap with this map. That needs a new map
+  kind in the swap script and is not built yet.
+
+### 4.5 Deployment
+
+`explore/run_pivot.sh` waits until both pilots of section 2 end. Then it starts experiment A on
+the free GPU and runs experiment B on the new pairs files. It needs no person at the keyboard.
+
+Rough cost on one RTX 5090: experiment A has 8 trainings with frozen backbones, then the pairs
+and the swaps; less than a day. Experiment B takes minutes for each pairs file.
+
+### 4.6 What the pivot can claim
+
+If it works: "Two robots of different form that train apart, each with a world model whose
+latent has a Gaussian anchor, exchange goals through one rotation." The world model stays the
+subject. The closest prior work is the theory of arXiv 2605.26379; our part is the test across
+two robot forms with a goal handover in closed loop.
+
+If the rotation works with the anchor in both arms, the anchor is the cause and not the
+prediction loss. H2 then has to change or go. Decide this before the next registered plan.
+
+## 5. Second machine
+
+See section 7 (added by the documentation pass): how to set up a second RTX 5090 machine from
+this repository, and which experiment to run there.
+
+## 6. Open points for the authors
+
+- Logan has not yet seen the gate result or agreed to a new direction.
+- The side camera variant of the second pilot was added on the judgment of the assistant. Munish
+  has not confirmed it.
+- Two small flaws from the independent check of the gate are not fixed (line 22 of
+  `results/gate/deviations.md`). No rule depends on them.
+- Deadlines: ICML 2027 abstract 2027-01-14, full paper 2027-01-22 (anywhere on Earth).
