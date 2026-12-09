@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Experiment A of NEXT.md section 4.3: the robots of the gate train again with a Gaussian anchor on
+# z_w. For each weight, one after the other: two lanes (pusher, gripper) train each arm and seed
+# with the train arguments of the gate and run the own task. Then, for each arm and seed: the
+# pairs, the maps, and the swap test in both directions. A finished step does not run again, so a
+# second start continues. The job stops at the first failure that is not a rule failure.
+#
+# Environment: SEEDS (default "0"), WEIGHTS (default "0.1 1.0"), ARMS (default "on off").
+# Files: explore/runs_anchor/w<W>/; status and marks in explore/runs_anchor/w<W>/logs/.
+# The last line of each status file is "all done" or a failure line.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+export PYTHONPATH=src
+PY="uv run --locked python"
+SEEDS=${SEEDS:-0}
+WEIGHTS=${WEIGHTS:-0.1 1.0}
+ARMS=${ARMS:-on off}
+SWAP="--select-seeds 2000 2001 2002 2003 2004 2005 --report-seeds 3000 3001 3002 3003 3004 3005 --envs 256 --skip-variant"
+BBP=$(python3 -c "import json; print(json.load(open('runs/step0/choice.json'))['pusher']['backbone'])") || exit 1
+BBG=$(python3 -c "import json; print(json.load(open('runs/step0/choice.json'))['gripper']['backbone'])") || exit 1
+
+step() {  # step <name> <command...>. Exit code 2 is a rule failure: it is recorded and the job goes on.
+  local name=$1; shift
+  [ -f "$LOG/$name.done" ] && return 0
+  "$@" > "$LOG/$name.log" 2>&1
+  local rc=$?
+  echo "$(date '+%F %T') $name exit $rc" >> "$LOG/status"
+  [ $rc -eq 0 ] || [ $rc -eq 2 ] || return $rc
+  [ $rc -eq 2 ] && touch "$LOG/$name.rule_failed"
+  touch "$LOG/$name.done"
+}
+
+fail() { echo "$(date '+%F %T') failed: $*; read the last log in $LOG" >> "$LOG/status"; exit 1; }
+
+lane() {  # lane <form> <backbone>: train, then the own task, for each seed and arm.
+  local f=$1 bb=$2 s a run
+  for s in $SEEDS; do
+    for a in $ARMS; do
+      run="${f}_${bb}_${a}_s${s}"
+      step "train_$run" $PY explore/run_anchor.py train --anchor-weight "$W" --form "$f" --arm "$a" --seed "$s" --envs 256 --steps 12000 || return 1
+      step "own_$run" $PY explore/run_anchor.py own_task --anchor-weight "$W" --form "$f" --arm "$a" --seed "$s" --envs 256 || return 1
+    done
+  done
+}
+
+for W in $WEIGHTS; do
+  wtag=$(python3 -c "import sys; print(f'{float(sys.argv[1]):g}')" "$W") || exit 1
+  LOG=explore/runs_anchor/w$wtag/logs
+  mkdir -p "$LOG"
+  lane pusher "$BBP" & p=$!
+  lane gripper "$BBG" & g=$!
+  wait $p; rp=$?
+  wait $g; rg=$?
+  [ $rp -eq 0 ] && [ $rg -eq 0 ] || fail "a lane of weight $W"
+  for a in $ARMS; do
+    for s in $SEEDS; do
+      A="pusher_${BBP}_${a}_s${s}"; B="gripper_${BBG}_${a}_s${s}"; tag="${a}_s${s}"
+      step "pairs_$tag" $PY explore/run_anchor.py pairs --anchor-weight "$W" --a "$A" --b "$B" --scenes 6000 --seed 7 --robot-pose free || fail "pairs_$tag"
+      step "align_$tag" $PY explore/run_anchor.py align --anchor-weight "$W" --pairs "${A}__${B}.pt" || fail "align_$tag"
+      # The swap needs two runs that pass rule G1, as in the gate.
+      if [ -f "$LOG/own_$A.rule_failed" ] || [ -f "$LOG/own_$B.rule_failed" ]; then
+        echo "$(date '+%F %T') swap of $A and $B left out: a run failed rule G1" >> "$LOG/status"
+        continue
+      fi
+      step "swap_${tag}_ab" $PY explore/run_anchor.py swap --anchor-weight "$W" --donor "$A" --recipient "$B" --align "${A}__${B}.pt" $SWAP || fail "swap_${tag}_ab"
+      step "swap_${tag}_ba" $PY explore/run_anchor.py swap --anchor-weight "$W" --donor "$B" --recipient "$A" --align "${A}__${B}.pt" $SWAP || fail "swap_${tag}_ba"
+    done
+  done
+  echo "$(date '+%F %T') all done" >> "$LOG/status"
+done
