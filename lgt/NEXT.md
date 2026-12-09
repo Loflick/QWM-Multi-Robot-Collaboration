@@ -108,6 +108,9 @@ the latent of robot B is a rotation R of the latent of robot A, then the noise o
 rotation R of the noise of A, because the Gaussian has no preferred direction. The unknown
 rotation stays. The noise space removes the difference in shape, not the rotation.
 
+The script of experiment B cannot test this statement directly: it runs a PCA before the flow, and a
+PCA removes a rotation up to signs, order, and rotations inside directions of equal variance.
+
 So the claim that we can test is narrower and still useful: after each robot maps its latent to
 Gaussian noise, without any paired data, the only thing left to fit is one rotation, and a
 rotation needs few paired scenes.
@@ -164,35 +167,50 @@ noise of B, latent of B.
 - If the offline read passes, the next step is the swap with this map. That needs a new map
   kind in the swap script and is not built yet.
 
-First result (2026-12-09, the gate pair of seed 0 in arm on; tables in `explore/out/noise_key/gate/`
-and `explore/out/noise_key/self_test.txt`; two reviews of the script still run). Median error of
-the box position on the report scenes, pusher to gripper / gripper to pusher:
+First result (2026-12-09, the gate pairs of seed 0; tables in `explore/out/noise_key/gate/` and
+`explore/out/noise_key/self_test.txt`). Two reviewers checked the script and the reading. They
+found no arithmetic defect and no leak of the report scenes. They corrected the reading, and the
+text below is the corrected one. The rows marked (review) come from the runs of the validity
+reviewer; the script gets these rows in its next version.
+
+Median error of the box position on the report scenes, arm on, pusher to gripper / gripper to pusher:
 
 | Map | Error (m) |
 |---|---|
 | native read of the recipient | 0.06 / 0.08 |
-| ridge | 0.11 / 0.10 |
-| whitening and rotation, 4 to 8 dimensions | 0.17 to 0.31 / 0.14 to 0.17 |
-| noise key, 4 to 8 dimensions | 0.28 to 0.41 / 0.23 to 0.38 |
-| noise key without a fitted rotation | 2.2 to 2.4 (the mean latent gives 1.3) |
+| ridge on the 32 dimensions | 0.11 / 0.10 |
+| ridge inside the whitened space, 8 dimensions (review) | 0.14 / 0.10 |
+| whitening, then a rotation on the 3 shared directions (review) | 0.14 / 0.11 |
+| whitening, then a rotation on all 4 to 8 dimensions | 0.17 to 0.31 / 0.14 to 0.17 |
+| noise key (flow, then a rotation), 4 to 8 dimensions | 0.28 to 0.41 / 0.23 to 0.38 |
+| noise key, rotation on the 3 shared directions (review) | 0.31 / 0.35 |
 | registered rotation and scale | 0.53 / 0.41 |
 
-- Question 1: no. The noise key is worse than a linear whitening with a rotation, and far from the
-  ridge map. More dimensions make it worse.
-- Question 2: no. With 16 or more paired scenes the ridge map is better than every rotation.
-  This comparison is not yet fair: the ridge map chooses its weight on 1,000 more paired scenes.
-- Question 3: yes. Without a fitted rotation the noise key fails, as section 4.2 says.
-- A cause that the tables show: the two robots share only the box pose. Each robot draws its own
-  robot position, and the gripper latent has almost two dimensions (variance shares 0.50, 0.41,
-  0.03, 0.02). A flow to noise bends the shared and the unshared directions together, so one
-  rotation no longer relates the two noise spaces. In a synthetic test the noise key equals the
-  whitening when the dimension is the shared dimension (2), and loses above it.
-- So experiment B, as built, does not support the noise key. Experiment A is not affected by this
-  result, but the same cause can limit it: see the note on the latent dimension below.
+- Question 1: no. The flow is a cost. The noise key is worse than the whitening in every row,
+  and its extra error grows with the number of dimensions. More flow training does not help.
+- The useful part is the stage without pairs. After a whitening of each robot alone, a rotation
+  on the directions that both robots share is as good as a ridge map in the same space. The two
+  robots share about 3 directions (canonical correlations 1.0, 0.99, 0.90, then 0.31 and below).
+- Question 2: no for a rotation. A ridge map with a fair choice of its weight is better than
+  every rotation from 16 paired scenes up. But a ridge map inside the whitened space needs fewer
+  pairs than a ridge map on the raw latents at 8 to 16 pairs. So "few parameters after a stage
+  without pairs" saves pairs; "a rotation" does not, on this data.
+- Question 3: the row cannot answer it. The row "no fitted rotation" fails (2.2 to 2.4 m), but a
+  plain whitening without a rotation fails as badly. The two PCA frames differ in sign and in
+  the mix inside the shared directions. The flow has no part in that failure. A real test needs
+  a pair where one latent is a known rotation of the other.
+- The pusher latent mixes the robot position into its largest directions. The gripper latent has
+  almost two dimensions. That is why no number of dimensions fits both robots.
+- The arm off pair gives the same picture.
+- So experiment B, as built, does not support the noise key. It supports a weaker statement: the
+  shape of each latent can be removed without pairs, and then a rotation on the shared directions
+  is enough.
 
-Note for experiment A: an anchor on all 31 free dimensions makes the unshared content as large
-as the shared content. If the rotation then fails, the next variant is an anchor on a latent
-with few dimensions, not a larger weight.
+Note for experiment A: this result is a reason to expect that the anchor helps the registered
+`rotation_k`, because `rotation_k` keeps the largest shared directions and the anchor does the
+whitening during training. The risk is the unshared content: an anchor on all 31 free dimensions
+makes it as large as the shared content. If the rotation then fails, the next variant is an
+anchor on a latent with few dimensions, not a larger weight.
 
 ### 4.5 Deployment
 
