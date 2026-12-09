@@ -41,12 +41,14 @@ def link(root: Path, name: str) -> None:
     if not target.is_dir():
         raise SystemExit(f"{target} does not exist. Run step 0 and the collect step of the gate first "
                          "(scripts/run_gate.sh), then run this launcher again.")
-    if lnk.is_symlink() and lnk.resolve() == target.resolve():
-        return
-    if lnk.exists() or lnk.is_symlink():
-        raise SystemExit(f"{lnk} exists and is not a symlink to {target}. Remove it, then run again.")
     root.mkdir(parents=True, exist_ok=True)
-    lnk.symlink_to(os.path.relpath(target, root))
+    try:
+        lnk.symlink_to(os.path.relpath(target, root))
+    except FileExistsError:
+        # The two lanes of one job start together. A check before the call lets both lanes try to
+        # make the link, and the second one fails. So make the link first and check it after.
+        if not (lnk.is_symlink() and lnk.resolve() == target.resolve()):
+            raise SystemExit(f"{lnk} exists and is not a symlink to {target}. Remove it, then run again.") from None
 
 
 def check_args(args: list[str]) -> None:
