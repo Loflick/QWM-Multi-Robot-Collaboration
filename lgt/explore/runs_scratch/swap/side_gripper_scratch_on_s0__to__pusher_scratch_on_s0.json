@@ -1,0 +1,314 @@
+{
+ "record": {
+  "env": {
+   "python": "3.13.13",
+   "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+   "numpy": "2.5.3",
+   "pytest": "9.1.1",
+   "timm": "1.0.31",
+   "torch": "2.9.0",
+   "torchvision": "0.24.0",
+   "torch_build": "2.9.0+cu128",
+   "cuda_build": "12.8",
+   "cuda_available": true,
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "cudnn": 91002
+  },
+  "source": {
+   "commit": "ae93d9298f0159fc1ae85650bb00d739541f09ba",
+   "dirty": false,
+   "files": {
+    "scripts/align.py": "a193ac3a3cee2113",
+    "scripts/collect.py": "7424cdb4173c85a1",
+    "scripts/own_task.py": "c7bdb002414eba9e",
+    "scripts/pairs.py": "e0b14ffcf0dcbb2b",
+    "scripts/report.py": "5038aa1cb9c643ae",
+    "scripts/step0_probe.py": "dace741d894598f6",
+    "scripts/step1_controls.py": "71e2bb0c145b2451",
+    "scripts/swap.py": "ead9515e81aa7122",
+    "scripts/train.py": "658ee86349df3b6e",
+    "src/lgt/__init__.py": "57586229384071a8",
+    "src/lgt/align.py": "3c6c27ff2f05077d",
+    "src/lgt/backbone.py": "77fa86a8e23e1b97",
+    "src/lgt/buffer.py": "abfd421767d96c93",
+    "src/lgt/evaluate.py": "b81497334b194770",
+    "src/lgt/learner.py": "7f9979bbfea9c761",
+    "src/lgt/lock.py": "6a13040c1396f2ba",
+    "src/lgt/nets.py": "7541481883c0ca4a",
+    "src/lgt/probe.py": "5534a126b94fbe24",
+    "src/lgt/record.py": "ffb3228c5da4a73e",
+    "src/lgt/render.py": "16ac5a2fa9af3cae",
+    "src/lgt/runs.py": "278e429e25ae4978",
+    "src/lgt/search.py": "1c95d9b57efc0fb9",
+    "src/lgt/sim.py": "2155b5067babdbec",
+    "src/lgt/stats.py": "19ac8fefe11e06da",
+    "src/lgt/task.py": "2dff067dd0199421",
+    "src/lgt/verdict.py": "2d6e8f55e994b3d7"
+   }
+  },
+  "sim": {
+   "arena_half": 3.0,
+   "box_hx": 0.8,
+   "box_hy": 0.4,
+   "robot_radius": 0.2,
+   "contact_gap": 0.05,
+   "dt": 0.1,
+   "horizon": 200,
+   "robot_speed": 1.5,
+   "box_speed": 0.5,
+   "pos_tol": 0.3,
+   "goal_dist_min": 1.0,
+   "goal_dist_max": 2.5,
+   "start_clear": 1.3,
+   "spawn_limit": 1.6
+  },
+  "donor": "side_gripper_scratch_on_s0",
+  "recipient": "pusher_scratch_on_s0",
+  "direction": "b_to_a",
+  "align": "/home/munish-persaud/qwk/QWM-Multi-Robot-Collaboration/lgt/explore/runs_scratch/align/pusher_scratch_on_s0__side_gripper_scratch_on_s0.pt",
+  "select_seeds": [
+   2000,
+   2001,
+   2002,
+   2003,
+   2004,
+   2005
+  ],
+  "report_seeds": [
+   3000,
+   3001,
+   3002,
+   3003,
+   3004,
+   3005
+  ],
+  "envs": 256,
+  "ks": [
+   2,
+   3,
+   4,
+   6,
+   8,
+   16,
+   31
+  ],
+  "maps": [
+   "rotation_k",
+   "rotation",
+   "ridge",
+   "whitened",
+   "identity",
+   "random",
+   "shuffled",
+   "mean",
+   "oracle",
+   "native"
+  ],
+  "donor_pose_offset": 5555555,
+  "smoke": false
+ },
+ "chosen_k": 2,
+ "alias": {
+  "rotation_k": "rotation_k2",
+  "rotation": "rotation_k31",
+  "shuffled": "shuffled_k2"
+ },
+ "select_success_by_k": {
+  "2": 0.6497395634651184,
+  "3": 0.623046875,
+  "4": 0.6315104365348816,
+  "6": 0.6282551884651184,
+  "8": 0.6451823115348816,
+  "16": 0.6321614384651184,
+  "31": 0.6484375
+ },
+ "scale": 0.5496850378478618,
+ "report": {
+  "search": {
+   "rotation_k2": {
+    "success": 0.6197916865348816,
+    "episodes": 1536,
+    "final_dist_median": 0.293789267539978,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k31": {
+    "success": 0.6321614384651184,
+    "episodes": 1536,
+    "final_dist_median": 0.294253408908844,
+    "first_dist_median": 1.5657869577407837
+   },
+   "ridge": {
+    "success": 0.9290364384651184,
+    "episodes": 1536,
+    "final_dist_median": 0.284117192029953,
+    "first_dist_median": 1.5657869577407837
+   },
+   "whitened": {
+    "success": 0.9348958134651184,
+    "episodes": 1536,
+    "final_dist_median": 0.2842932343482971,
+    "first_dist_median": 1.5657869577407837
+   },
+   "identity": {
+    "success": 0.0625,
+    "episodes": 1536,
+    "final_dist_median": 1.5571105480194092,
+    "first_dist_median": 1.5657869577407837
+   },
+   "random": {
+    "success": 0.2317708283662796,
+    "episodes": 1536,
+    "final_dist_median": 0.8576620221138,
+    "first_dist_median": 1.5657869577407837
+   },
+   "shuffled_k2": {
+    "success": 0.1888020783662796,
+    "episodes": 1536,
+    "final_dist_median": 1.502867579460144,
+    "first_dist_median": 1.5657869577407837
+   },
+   "mean": {
+    "success": 0.126953125,
+    "episodes": 1536,
+    "final_dist_median": 1.167417049407959,
+    "first_dist_median": 1.5657869577407837
+   },
+   "oracle": {
+    "success": 0.9381510615348816,
+    "episodes": 1536,
+    "final_dist_median": 0.28480812907218933,
+    "first_dist_median": 1.5657869577407837
+   },
+   "native": {
+    "success": 0.9212239384651184,
+    "episodes": 1536,
+    "final_dist_median": 0.28496766090393066,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k3": {
+    "success": 0.626953125,
+    "episodes": 1536,
+    "final_dist_median": 0.29409340023994446,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k4": {
+    "success": 0.6341145634651184,
+    "episodes": 1536,
+    "final_dist_median": 0.29425138235092163,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k6": {
+    "success": 0.6236979365348816,
+    "episodes": 1536,
+    "final_dist_median": 0.2944187521934509,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k8": {
+    "success": 0.6263020634651184,
+    "episodes": 1536,
+    "final_dist_median": 0.294444739818573,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k16": {
+    "success": 0.6243489384651184,
+    "episodes": 1536,
+    "final_dist_median": 0.29422032833099365,
+    "first_dist_median": 1.5657869577407837
+   }
+  },
+  "mean": {
+   "rotation_k2": {
+    "success": 0.53515625,
+    "episodes": 1536,
+    "final_dist_median": 0.29818013310432434,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k31": {
+    "success": 0.5787760615348816,
+    "episodes": 1536,
+    "final_dist_median": 0.2965792715549469,
+    "first_dist_median": 1.5657869577407837
+   },
+   "ridge": {
+    "success": 0.7454426884651184,
+    "episodes": 1536,
+    "final_dist_median": 0.29043522477149963,
+    "first_dist_median": 1.5657869577407837
+   },
+   "whitened": {
+    "success": 0.7486979365348816,
+    "episodes": 1536,
+    "final_dist_median": 0.28975796699523926,
+    "first_dist_median": 1.5657869577407837
+   },
+   "identity": {
+    "success": 0.1087239608168602,
+    "episodes": 1536,
+    "final_dist_median": 1.5987075567245483,
+    "first_dist_median": 1.5657869577407837
+   },
+   "random": {
+    "success": 0.3131510317325592,
+    "episodes": 1536,
+    "final_dist_median": 0.8977184295654297,
+    "first_dist_median": 1.5657869577407837
+   },
+   "shuffled_k2": {
+    "success": 0.1861979216337204,
+    "episodes": 1536,
+    "final_dist_median": 1.5323339700698853,
+    "first_dist_median": 1.5657869577407837
+   },
+   "mean": {
+    "success": 0.1966145783662796,
+    "episodes": 1536,
+    "final_dist_median": 1.218772292137146,
+    "first_dist_median": 1.5657869577407837
+   },
+   "oracle": {
+    "success": 0.7721354365348816,
+    "episodes": 1536,
+    "final_dist_median": 0.28933724761009216,
+    "first_dist_median": 1.5657869577407837
+   },
+   "native": {
+    "success": 0.7486979365348816,
+    "episodes": 1536,
+    "final_dist_median": 0.28955182433128357,
+    "first_dist_median": 1.5657869577407837
+   }
+  }
+ },
+ "retention": {
+  "search": {
+   "rotation_k2": 0.6204918438143332,
+   "rotation_k31": 0.6360655646668872,
+   "ridge": 1.0098360658198138,
+   "whitened": 1.0172131151846742,
+   "identity": -0.08114754301346433,
+   "random": 0.1319672101622337,
+   "shuffled_k2": 0.07786884815325748,
+   "mean": 0.0,
+   "oracle": 1.0213115259717478,
+   "native": 1.0,
+   "rotation_k3": 0.629508212468087,
+   "rotation_k4": 0.6385245811218407,
+   "rotation_k6": 0.6254098767242401,
+   "rotation_k8": 0.6286885153020269,
+   "rotation_k16": 0.6262294988470734
+  },
+  "mean": {
+   "rotation_k2": 0.6132075285818204,
+   "rotation_k31": 0.6922169949775824,
+   "ridge": 0.9941037018747284,
+   "whitened": 1.0,
+   "identity": -0.1591980925506874,
+   "random": 0.2110848871678727,
+   "shuffled_k2": -0.01886790568568096,
+   "mean": 0.0,
+   "oracle": 1.0424528282789542,
+   "native": 1.0
+  }
+ },
+ "variant": null
+}

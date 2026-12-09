@@ -202,28 +202,30 @@ means the shared camera. `_first` means the control with the first weights.
 
 ## The baseline: the first machine, seed 0, no anchor
 
-These numbers come from the pilot with the encoder from random weights. One seed. The pilot
-still runs its last steps of arm off.
+These numbers come from the pilot with the encoder from random weights. It ended on 2026-12-09
+at 13:30 with no failure. One seed. `NEXT.md` section 3.1 has the complete tables, and
+`explore/runs_scratch/summary_machine1.txt` has the result lines in the format of step 7.
 
-Box position read, median error in meters, both directions:
+Swap success with search. `rotation_k` is the value at the chosen `k`.
+
+| Camera | Arm | Direction | `rotation_k` | ridge | `whitened` | robot itself |
+|---|---|---|---|---|---|---|
+| shared | on | pusher to gripper | 0.337 | 0.991 | 0.992 | 1.000 |
+| shared | on | gripper to pusher | 0.630 | 0.930 | 0.937 | 0.921 |
+| own | on | pusher to gripper | 0.323 | 0.975 | 0.976 | 0.997 |
+| own | on | gripper to pusher | 0.620 | 0.929 | 0.935 | 0.921 |
+| shared | off | pusher to gripper | 0.201 | 0.992 | 0.992 | 1.000 |
+| shared | off | gripper to pusher | 0.434 | 0.936 | 0.940 | 0.926 |
+| own | off | pusher to gripper | 0.210 | 0.986 | 0.986 | 0.999 |
+| own | off | gripper to pusher | 0.415 | 0.937 | 0.931 | 0.926 |
+
+Box position read in arm on, median error in meters, both directions:
 
 | Pair | `rotation_k4` | ridge | `whitened` | robot itself |
 |---|---|---|---|---|
-| Shared camera, arm on | 0.415 / 0.413 | 0.103 / 0.068 | 0.103 / 0.067 | 0.040 / 0.086 |
-| Own camera, arm on | 0.395 / 0.406 | 0.105 / 0.097 | 0.105 / 0.097 | 0.086 / 0.086 |
-| Shared camera, arm off | 0.551 / 0.584 | 0.117 / 0.083 | 0.117 / 0.080 | 0.047 / 0.099 |
-
-The `whitened` value is in the align result file (`.json`), not in the log line.
-
-Swap success with search (the rotation column gives the range over the tested `k`):
-
-| Pair and direction | rotation | ridge | `whitened` | robot itself |
-|---|---|---|---|---|
-| Shared camera, arm on, pusher to gripper | 0.28 to 0.34 | 0.991 | 0.992 | 1.000 |
-| Shared camera, arm on, gripper to pusher | 0.62 to 0.65 | 0.930 | 0.937 | 0.921 |
-| Own camera, arm on, pusher to gripper | 0.30 to 0.35 | 0.975 | 0.976 | 0.997 |
-| Own camera, arm on, gripper to pusher | 0.62 to 0.63 | 0.929 | 0.935 | 0.921 |
-| Shared camera, arm off, pusher to gripper | 0.18 to 0.20 | 0.992 | 0.992 | 1.000 |
+| Shared camera | 0.415 / 0.413 | 0.103 / 0.068 | 0.103 / 0.067 | 0.040 / 0.086 |
+| Own camera | 0.395 / 0.406 | 0.105 / 0.097 | 0.105 / 0.097 | 0.086 / 0.086 |
+| Own camera, first weights | 0.398 / 0.463 | 0.252 / 0.329 | 0.252 / 0.330 | 0.236 / 0.125 |
 
 What these numbers say:
 
@@ -232,10 +234,15 @@ What these numbers say:
 - So the anchor cannot beat the `whitened` map. With an anchored latent, the plain rotation
   and the `whitened` map are the same map. The anchor moves the whitening step into training.
 - The control for job C is thus `whitened` and `ridge` at weight 0, not the plain rotation.
-- In arm off the prediction loss does not reach the encoder. Arm off also hands over under
-  `ridge` and `whitened` (0.992). Only the plain rotation is lower in arm off (0.20 against
-  0.34). So this seed gives no support for "prediction is the cause" under the `whitened` map.
-  Only one direction of arm off is done.
+- In arm off the prediction loss does not reach the encoder. Arm off hands over as well as arm
+  on under `ridge` and `whitened`. So this seed gives no support for "prediction is the cause"
+  under these two maps.
+- Under the plain rotation, arm on is higher than arm off in all four comparisons (0.34
+  against 0.20, 0.63 against 0.43, 0.32 against 0.21, 0.62 against 0.42). This reading follows
+  the result, and the comparisons share one pusher run for each arm. It needs more seeds.
+- With the own camera, in one direction, the `whitened` read is near the read of the robot
+  itself before any training (0.252 against 0.236 m). So the pilot does not show that training
+  makes the `whitened` map possible.
 - The own camera is also a weaker camera. Only 39 percent of its picture shows the arena. So
   the two camera settings do not compare by raw numbers.
 
@@ -246,6 +253,6 @@ What these numbers say:
 2. Question 1: the `whitened` map works without the anchor, across two cameras (one seed).
    Is that the claim of the paper, with the anchor as an option?
 3. Question 2: does the paper give each robot a camera of its own as the main setting?
-4. Question 3: arm off hands over as well as arm on under the `whitened` map. What does that
-   leave of hypothesis H2?
+4. Question 3: arm off hands over as well as arm on under the `whitened` map. Arm on is higher
+   only under the plain rotation. What does that leave of hypothesis H2?
 5. Create your OpenReview profile now. The activation can take two weeks.

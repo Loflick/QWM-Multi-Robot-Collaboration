@@ -1,0 +1,314 @@
+{
+ "record": {
+  "env": {
+   "python": "3.13.13",
+   "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+   "numpy": "2.5.3",
+   "pytest": "9.1.1",
+   "timm": "1.0.31",
+   "torch": "2.9.0",
+   "torchvision": "0.24.0",
+   "torch_build": "2.9.0+cu128",
+   "cuda_build": "12.8",
+   "cuda_available": true,
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "cudnn": 91002
+  },
+  "source": {
+   "commit": "29eb7f694bb15c9a514685655065e18f210d4f4e",
+   "dirty": false,
+   "files": {
+    "scripts/align.py": "a193ac3a3cee2113",
+    "scripts/collect.py": "7424cdb4173c85a1",
+    "scripts/own_task.py": "c7bdb002414eba9e",
+    "scripts/pairs.py": "e0b14ffcf0dcbb2b",
+    "scripts/report.py": "5038aa1cb9c643ae",
+    "scripts/step0_probe.py": "dace741d894598f6",
+    "scripts/step1_controls.py": "71e2bb0c145b2451",
+    "scripts/swap.py": "ead9515e81aa7122",
+    "scripts/train.py": "658ee86349df3b6e",
+    "src/lgt/__init__.py": "57586229384071a8",
+    "src/lgt/align.py": "3c6c27ff2f05077d",
+    "src/lgt/backbone.py": "77fa86a8e23e1b97",
+    "src/lgt/buffer.py": "abfd421767d96c93",
+    "src/lgt/evaluate.py": "b81497334b194770",
+    "src/lgt/learner.py": "7f9979bbfea9c761",
+    "src/lgt/lock.py": "6a13040c1396f2ba",
+    "src/lgt/nets.py": "7541481883c0ca4a",
+    "src/lgt/probe.py": "5534a126b94fbe24",
+    "src/lgt/record.py": "ffb3228c5da4a73e",
+    "src/lgt/render.py": "16ac5a2fa9af3cae",
+    "src/lgt/runs.py": "278e429e25ae4978",
+    "src/lgt/search.py": "1c95d9b57efc0fb9",
+    "src/lgt/sim.py": "2155b5067babdbec",
+    "src/lgt/stats.py": "19ac8fefe11e06da",
+    "src/lgt/task.py": "2dff067dd0199421",
+    "src/lgt/verdict.py": "2d6e8f55e994b3d7"
+   }
+  },
+  "sim": {
+   "arena_half": 3.0,
+   "box_hx": 0.8,
+   "box_hy": 0.4,
+   "robot_radius": 0.2,
+   "contact_gap": 0.05,
+   "dt": 0.1,
+   "horizon": 200,
+   "robot_speed": 1.5,
+   "box_speed": 0.5,
+   "pos_tol": 0.3,
+   "goal_dist_min": 1.0,
+   "goal_dist_max": 2.5,
+   "start_clear": 1.3,
+   "spawn_limit": 1.6
+  },
+  "donor": "side_gripper_scratch_off_s0",
+  "recipient": "pusher_scratch_off_s0",
+  "direction": "b_to_a",
+  "align": "/home/munish-persaud/qwk/QWM-Multi-Robot-Collaboration/lgt/explore/runs_scratch/align/pusher_scratch_off_s0__side_gripper_scratch_off_s0.pt",
+  "select_seeds": [
+   2000,
+   2001,
+   2002,
+   2003,
+   2004,
+   2005
+  ],
+  "report_seeds": [
+   3000,
+   3001,
+   3002,
+   3003,
+   3004,
+   3005
+  ],
+  "envs": 256,
+  "ks": [
+   2,
+   3,
+   4,
+   6,
+   8,
+   16,
+   31
+  ],
+  "maps": [
+   "rotation_k",
+   "rotation",
+   "ridge",
+   "whitened",
+   "identity",
+   "random",
+   "shuffled",
+   "mean",
+   "oracle",
+   "native"
+  ],
+  "donor_pose_offset": 5555555,
+  "smoke": false
+ },
+ "chosen_k": 3,
+ "alias": {
+  "rotation_k": "rotation_k3",
+  "rotation": "rotation_k31",
+  "shuffled": "shuffled_k3"
+ },
+ "select_success_by_k": {
+  "2": 0.4108072817325592,
+  "3": 0.4114583432674408,
+  "4": 0.4055989682674408,
+  "6": 0.4095052182674408,
+  "8": 0.4075520932674408,
+  "16": 0.4016927182674408,
+  "31": 0.4088541567325592
+ },
+ "scale": 0.5586097786388181,
+ "report": {
+  "search": {
+   "rotation_k3": {
+    "success": 0.4153645932674408,
+    "episodes": 1536,
+    "final_dist_median": 0.574556291103363,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k31": {
+    "success": 0.4088541567325592,
+    "episodes": 1536,
+    "final_dist_median": 0.5901767611503601,
+    "first_dist_median": 1.5657869577407837
+   },
+   "ridge": {
+    "success": 0.9368489384651184,
+    "episodes": 1536,
+    "final_dist_median": 0.2839340567588806,
+    "first_dist_median": 1.5657869577407837
+   },
+   "whitened": {
+    "success": 0.9309895634651184,
+    "episodes": 1536,
+    "final_dist_median": 0.28483477234840393,
+    "first_dist_median": 1.5657869577407837
+   },
+   "identity": {
+    "success": 0.025390625,
+    "episodes": 1536,
+    "final_dist_median": 1.6826059818267822,
+    "first_dist_median": 1.5657869577407837
+   },
+   "random": {
+    "success": 0.11328125,
+    "episodes": 1536,
+    "final_dist_median": 1.541681170463562,
+    "first_dist_median": 1.5657869577407837
+   },
+   "shuffled_k3": {
+    "success": 0.1705729216337204,
+    "episodes": 1536,
+    "final_dist_median": 1.6308541297912598,
+    "first_dist_median": 1.5657869577407837
+   },
+   "mean": {
+    "success": 0.1373697966337204,
+    "episodes": 1536,
+    "final_dist_median": 1.1568063497543335,
+    "first_dist_median": 1.5657869577407837
+   },
+   "oracle": {
+    "success": 0.9283854365348816,
+    "episodes": 1536,
+    "final_dist_median": 0.2843409776687622,
+    "first_dist_median": 1.5657869577407837
+   },
+   "native": {
+    "success": 0.9264323115348816,
+    "episodes": 1536,
+    "final_dist_median": 0.28451743721961975,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k2": {
+    "success": 0.4192708432674408,
+    "episodes": 1536,
+    "final_dist_median": 0.5744684338569641,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k4": {
+    "success": 0.4251302182674408,
+    "episodes": 1536,
+    "final_dist_median": 0.5678348541259766,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k6": {
+    "success": 0.3990885317325592,
+    "episodes": 1536,
+    "final_dist_median": 0.6079028248786926,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k8": {
+    "success": 0.4186197817325592,
+    "episodes": 1536,
+    "final_dist_median": 0.5670946836471558,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k16": {
+    "success": 0.4108072817325592,
+    "episodes": 1536,
+    "final_dist_median": 0.5672849416732788,
+    "first_dist_median": 1.5657869577407837
+   }
+  },
+  "mean": {
+   "rotation_k3": {
+    "success": 0.4173177182674408,
+    "episodes": 1536,
+    "final_dist_median": 0.5907509922981262,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k31": {
+    "success": 0.4225260317325592,
+    "episodes": 1536,
+    "final_dist_median": 0.5845926403999329,
+    "first_dist_median": 1.5657869577407837
+   },
+   "ridge": {
+    "success": 0.5930989384651184,
+    "episodes": 1536,
+    "final_dist_median": 0.2954179048538208,
+    "first_dist_median": 1.5657869577407837
+   },
+   "whitened": {
+    "success": 0.599609375,
+    "episodes": 1536,
+    "final_dist_median": 0.2953977584838867,
+    "first_dist_median": 1.5657869577407837
+   },
+   "identity": {
+    "success": 0.0696614608168602,
+    "episodes": 1536,
+    "final_dist_median": 1.800207257270813,
+    "first_dist_median": 1.5657869577407837
+   },
+   "random": {
+    "success": 0.1256510466337204,
+    "episodes": 1536,
+    "final_dist_median": 1.6926555633544922,
+    "first_dist_median": 1.5657869577407837
+   },
+   "shuffled_k3": {
+    "success": 0.1490885466337204,
+    "episodes": 1536,
+    "final_dist_median": 1.639320731163025,
+    "first_dist_median": 1.5657869577407837
+   },
+   "mean": {
+    "success": 0.1966145783662796,
+    "episodes": 1536,
+    "final_dist_median": 1.3315163850784302,
+    "first_dist_median": 1.5657869577407837
+   },
+   "oracle": {
+    "success": 0.6061198115348816,
+    "episodes": 1536,
+    "final_dist_median": 0.2953011095523834,
+    "first_dist_median": 1.5657869577407837
+   },
+   "native": {
+    "success": 0.6002604365348816,
+    "episodes": 1536,
+    "final_dist_median": 0.29533880949020386,
+    "first_dist_median": 1.5657869577407837
+   }
+  }
+ },
+ "retention": {
+  "search": {
+   "rotation_k3": 0.35231023066473044,
+   "rotation_k31": 0.3440593805585166,
+   "ridge": 1.013201269523672,
+   "whitened": 1.0057755270896471,
+   "identity": -0.14191419503402342,
+   "random": -0.03052805852364911,
+   "shuffled_k3": 0.0420792071261414,
+   "mean": 0.0,
+   "oracle": 1.0024752474780083,
+   "native": 1.0,
+   "rotation_k2": 0.35726072562074707,
+   "rotation_k4": 0.364686468054772,
+   "rotation_k6": 0.331683143168475,
+   "rotation_k8": 0.3564356179485582,
+   "rotation_k16": 0.3465346280365249
+  },
+  "mean": {
+   "rotation_k3": 0.546774196823231,
+   "rotation_k31": 0.559677372613884,
+   "ridge": 0.9822579671639493,
+   "whitened": 0.9983870476515341,
+   "identity": -0.3145160912226959,
+   "random": -0.17580641618504578,
+   "shuffled_k3": -0.11774190362857058,
+   "mean": 0.0,
+   "oracle": 1.0145161281391188,
+   "native": 1.0
+  }
+ },
+ "variant": null
+}

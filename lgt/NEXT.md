@@ -51,6 +51,9 @@ How to read the state:
 - Exit code 2 of a step is a rule failure (P2 or G1). The job records it and continues.
 - A second start of a job script continues after the finished steps.
 
+State on 2026-12-09, 13:30: the second pilot ended with no failure (section 3.1). The first
+pilot still runs.
+
 Do not start another GPU job on that machine before both pilots end. The GPU holds 28 of 32 GB,
 and the machine cannot be recovered at present if it runs out of memory.
 
@@ -82,6 +85,59 @@ What the results can mean. One seed is a sign, not a verdict.
 
 One early sign: the pusher with the unfrozen backbone loses latent dimensions during training
 (participation ratio 4.4 at step 3,000, 1.5 at step 5,000). Its run can fail rule P2.
+
+### 3.1 Result: the encoder from random weights (ended 2026-12-09, 13:30)
+
+No step failed. All 6 runs pass rule G1. Own task, search success: gripper 1.000 in both arms,
+pusher 0.921 (on) and 0.926 (off), gripper with the own camera 0.997 (on) and 0.999 (off).
+Files: `explore/runs_scratch/`. Result lines: `explore/runs_scratch/summary_machine1.txt`.
+
+Swap, search success on the report seeds, 1,536 episodes for each cell. `rotation_k` is the
+value at the chosen `k`.
+
+| Camera | Arm | Direction | `rotation_k` | ridge | `whitened` | robot itself | random map |
+|---|---|---|---|---|---|---|---|
+| shared | on | pusher to gripper | 0.337 | 0.991 | 0.992 | 1.000 | 0.089 |
+| shared | on | gripper to pusher | 0.630 | 0.930 | 0.937 | 0.921 | 0.157 |
+| own | on | pusher to gripper | 0.323 | 0.975 | 0.976 | 0.997 | 0.103 |
+| own | on | gripper to pusher | 0.620 | 0.929 | 0.935 | 0.921 | 0.232 |
+| shared | off | pusher to gripper | 0.201 | 0.992 | 0.992 | 1.000 | 0.089 |
+| shared | off | gripper to pusher | 0.434 | 0.936 | 0.940 | 0.926 | 0.135 |
+| own | off | pusher to gripper | 0.210 | 0.986 | 0.986 | 0.999 | 0.093 |
+| own | off | gripper to pusher | 0.415 | 0.937 | 0.931 | 0.926 | 0.113 |
+
+Box position read, median in meters, both directions. The `whitened` value is in the align
+result file, not in the log line.
+
+| Pair | `rotation_k4` | ridge | `whitened` | robot itself |
+|---|---|---|---|---|
+| shared camera, on | 0.415 / 0.413 | 0.103 / 0.068 | 0.103 / 0.067 | 0.040 / 0.086 |
+| own camera, on | 0.395 / 0.406 | 0.105 / 0.097 | 0.105 / 0.097 | 0.086 / 0.086 |
+| shared camera, off | 0.551 / 0.584 | 0.117 / 0.083 | 0.117 / 0.080 | 0.047 / 0.099 |
+| own camera, off | 0.549 / 0.619 | 0.115 / 0.106 | 0.116 / 0.105 | 0.087 / 0.099 |
+| shared camera, on, first weights | 0.397 / 0.374 | 0.183 / 0.189 | 0.182 / 0.188 | 0.135 / 0.125 |
+| own camera, on, first weights | 0.398 / 0.463 | 0.252 / 0.329 | 0.252 / 0.330 | 0.236 / 0.125 |
+
+What the result says. One seed is a sign, not a verdict.
+
+1. The result repeats the gate with a trained encoder. The ridge map and the `whitened` map
+   keep the native success in every camera, arm, and direction. The rotation keeps a part.
+2. In the swap the own camera gives the same success as the shared camera, within 0.02 for
+   every map. It does not break the ridge map or the `whitened` map. It does not help the
+   rotation.
+3. Arm on against arm off: equal under the ridge map and the `whitened` map. Under the
+   rotation, arm on is higher in all four comparisons (0.34 against 0.20, 0.63 against 0.43,
+   0.32 against 0.21, 0.62 against 0.42). The gate showed a smaller difference in the same
+   direction (median retention 0.53 against 0.46). This reading follows the result, and the
+   four comparisons share one pusher run for each arm. So it is a reason for a test on more
+   seeds. It is not support for H2.
+4. Training against the first weights: the rotation read does not improve (0.37 to 0.46 m
+   before, 0.40 to 0.42 m after). The ridge read and the `whitened` read improve, and the read
+   of the robot itself improves with them. With the own camera, in one direction, the
+   `whitened` read is near the read of the robot itself before any training (0.252 against
+   0.236 m). So the pilot does not show that training makes the `whitened` map possible.
+5. In the table above this is the third row for H1, with the sign of point 3 for H2. The pivot
+   of section 4 goes on as planned.
 
 ## 4. The pivot: a Gaussian anchor
 
@@ -276,16 +332,15 @@ weight 0 on the same machine (the exact baseline), a second seed, or another wei
 result must say so in each write-up.
 
 **The baseline.** It is the pilot without the anchor on the first machine (`explore/runs_scratch/`,
-seed 0, the same code, the same first weights). Its first reading, shared camera, arm on: the
-rotation reads the box position at 0.42 / 0.41 m, the ridge map at 0.10 / 0.07 m, the robot
-itself at 0.04 / 0.09 m. The first swap (pusher to gripper, search success): rotation 0.34,
-ridge 0.99, `whitened` 0.99, native 1.00. The first reading with the own camera, arm on: the
-rotation reads the box position at 0.40 / 0.40 m, the ridge map at 0.10 / 0.10 m, `whitened` at
-0.10 / 0.10 m, the robot itself at 0.09 / 0.09 m, and the first weights in z_w at 0.63 / 0.43 m
-under a rotation. So without the anchor, `whitened` already reads the box position across two
-cameras as well as the ridge map does. The baseline has limits: one seed, another machine,
-and a GPU run does not repeat bit for bit. So only a large difference counts. `WEIGHTS="0"` on
-the second machine removes the machine difference. Only more seeds give the spread between runs.
+seed 0, the same code, the same first weights). Section 3.1 has its complete result. In short:
+the rotation reads the box position at 0.40 to 0.42 m in arm on with either camera, and the
+ridge map and the `whitened` map at 0.07 to 0.11 m. Swap, search success in arm on: rotation
+0.32 to 0.34 (pusher to gripper) and 0.62 to 0.63 (gripper to pusher), ridge and `whitened`
+0.93 to 0.99, the robot itself 0.92 to 1.00. So without the anchor, `whitened` already hands
+goals over across two cameras as well as the ridge map does. The baseline has limits: one seed,
+another machine, and a GPU run does not repeat bit for bit. So only a large difference counts.
+`WEIGHTS="0"` on the second machine removes the machine difference. Only more seeds give the
+spread between runs.
 
 **The pixel controls** (`explore/out/pixel_control.txt`). With the own camera a rotation reads the
 box position at 0.34 m from raw pixels and at 0.43 to 0.64 m from the encoder at first weights.
