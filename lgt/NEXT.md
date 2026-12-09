@@ -46,7 +46,8 @@ How to read the state:
 
 - `explore/<runs_ft|runs_scratch>/logs/status` has one line for each finished step. The last
   line is `all done` or names a failure.
-- `explore/<...>/logs/train_<run>.log` has one `step=` row for each 500 steps.
+- `explore/<...>/logs/train_*.log` has one `step=` row for each 500 steps (`train_<form>_<arm>.log` in the
+  first pilot, `train_<run directory>.log` in the second).
 - Exit code 2 of a step is a rule failure (P2 or G1). The job records it and continues.
 - A second start of a job script continues after the finished steps.
 
@@ -151,7 +152,8 @@ noise of B, latent of B.
 ### 4.5 Deployment
 
 `explore/run_pivot.sh` waits until both pilots of section 2 end. Then it starts experiment A on
-the free GPU and runs experiment B on the new pairs files. It needs no person at the keyboard.
+the free GPU, and runs experiment B on the two cross-form pairs files of the gate for seed 0 and
+on the new pairs files. Its state is in `explore/runs_anchor/pivot_status`. It needs no person at the keyboard.
 
 Rough cost on one RTX 5090: experiment A has 8 trainings with frozen backbones, then the pairs
 and the swaps; less than a day. Experiment B takes minutes for each pairs file.
@@ -168,8 +170,102 @@ prediction loss. H2 then has to change or go. Decide this before the next regist
 
 ## 5. Second machine
 
-See section 7 (added by the documentation pass): how to set up a second RTX 5090 machine from
-this repository, and which experiment to run there.
+For Logan: a machine with one RTX 5090, set up from git alone. The first machine can become
+unreachable at any time. Git holds no checkpoint, PCA file, or offline buffer (the root
+`.gitignore` ignores `runs/`, `*.pt`, `*.log`). So this machine makes step 0 and the offline data
+again. It needs the internet, and it needs neither step 1 nor the gate runs.
+
+### 5.1 Setup
+
+1. Install `uv` and an NVIDIA driver for CUDA 12.8. Get the branch. Run every later command
+   in `lgt/`.
+   ```
+   git clone https://github.com/Loflick/QWM-Multi-Robot-Collaboration.git
+   cd QWM-Multi-Robot-Collaboration && git checkout Munish && cd lgt
+   ```
+2. Install the locked environment and check it. Use Python 3.13.13, as the first machine does:
+   `same_lock` compares the full Python version.
+   ```
+   uv sync --locked --python 3.13.13
+   uv run --locked python -c "from lgt.lock import check_environment as c; print(c())"
+   ```
+   It must equal the `env` block of `results/gate/*/metrics.json` (torch 2.9.0, timm 1.0.31,
+   `cuda_build` 12.8, and so on), with `cuda_available` True. The GPU name can differ.
+3. **Warning.** Step 0 here fits new PCA files. Their `pca_sha256` can differ from the first
+   machine. The runs of each machine are then valid, but a pair must hold two runs of one machine.
+   `load_backbone_of` (`src/lgt/runs.py`) stops a script when the PCA file in `runs/step0/` is
+   not the one the run trained on. `check_pair` and `same_lock` do not compare the machine or the
+   PCA hashes of the two runs. The two forms use different PCA files, so a mixed pair can pass
+   every check. Do not copy a run, a PCA file, or an offline file between the machines.
+
+   Run step 0. The first use downloads the two backbones (88 MB, 372 MB). A weight file with a
+   wrong SHA-256 (`src/lgt/backbones.lock.json`) stops the script: delete it from
+   `~/.cache/huggingface/hub/` and start again.
+   ```
+   uv run --locked python scripts/step0_probe.py --backbone dinov2 --form pusher --scenes 20000 --grids 4 8
+   uv run --locked python scripts/step0_probe.py --backbone siglip --form gripper --scenes 20000 --grids 4 8
+   uv run --locked python scripts/step0_probe.py --choose
+   ```
+   On the first machine each probe took about 40 seconds. Compare `runs/step0/choice.json` with
+   `results/gate/step0/choice.json`: pusher `dinov2`, gripper `siglip`, `g` 4 for both. If one
+   differs, stop and tell Munish.
+4. Collect the offline data of seeds 1 and 2 for both forms. Each file has about 470 MB. On the
+   first machine one collection took 1 to 6 minutes.
+   ```
+   for form in pusher gripper; do for seed in 1 2; do
+     uv run --locked python scripts/collect.py --form $form --seed $seed --envs 256 --steps 800 --noise 0.2
+   done; done
+   ```
+   The files go to `runs/offline/`. `scripts/train.py` stops when an offline file has another PCA
+   hash than the PCA file in `runs/step0/`.
+
+### 5.2 Experiment A, seeds 1 and 2
+
+The first machine runs seed 0 (section 4.5). The second machine runs seeds 1 and 2.
+
+**Warning.** Do not start `explore/run_pivot.sh` here. It runs seed 0 again.
+
+```
+mkdir -p explore/runs_anchor
+SEEDS="1 2" WEIGHTS="0.1 1.0" ARMS="on off" nohup bash explore/run_anchor.sh > explore/runs_anchor/run_anchor_s12.out 2>&1 &
+```
+
+The job writes below `explore/runs_anchor/w<weight>/`. It has 16 trainings. A gate training took
+41 to 50 minutes and an own task about 34 minutes, two jobs on one card. Plan for one to two days.
+One step by hand (the `explore/` jobs set `PYTHONPATH=src`; `scripts/run_gate.sh` does not need it):
+```
+PYTHONPATH=src uv run --locked python explore/run_anchor.py <collect|train|own_task|pairs|align|swap> --anchor-weight W [arguments of the script of scripts/]
+```
+
+State and restart, as in section 2: `explore/runs_anchor/w<weight>/logs/status` has one line for
+each step that ran. Exit code 2 is a rule failure that the job records. To continue after a stop
+or a reboot, start the same command again. A stopped training starts again at step 0, because the
+trainers do not resume.
+
+### 5.3 Experiment B
+
+It runs on the CPU, minutes for each pairs file. The gate pairs files are not on this machine:
+```
+CUDA_VISIBLE_DEVICES="" PYTHONPATH=src uv run --locked python explore/noise_key.py --pairs <pairs file> --out-dir explore/out/noise_key/w<weight>
+```
+
+### 5.4 Results into git
+
+**Warning.** Do not run `scripts/snapshot_results.sh` here. Its `rsync --delete` from `runs/` to
+`results/gate/` deletes every gate file that this `runs/` does not hold.
+
+Push only to `Munish`. Never push to `main`. Never force-push. Never commit a checkpoint, a data
+file, or a log. `explore/.gitignore` ignores every file below `explore/`, so a new file there
+needs `git add -f`. That also overrides the rules for `*.pt` and `*.log`. So add by type:
+```
+find explore/runs_anchor explore/out/noise_key \( -name '*.json' -o -name '*.md' \) -print0 | xargs -0 git add -f
+git diff --cached --stat
+git commit && git pull --rebase origin Munish && git push origin Munish
+```
+The first machine writes `logs/status` at the same path. Do not commit the status file of the
+second machine. Put its last lines in the commit message.
+
+This machine does not need `scripts/gpu_watch.sh`, the cron script that starts the gate on an idle GPU.
 
 ## 6. Open points for the authors
 
