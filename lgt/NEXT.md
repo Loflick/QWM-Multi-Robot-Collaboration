@@ -145,10 +145,10 @@ scale, and a shift, and that is the registered map.
 - Question 3: with the anchor, does the arm on differ from the arm off?
 
 The honest limit: with a shared camera, "the rotation works after an anchor" follows from "a
-linear map works". The result that would carry a paper is step 2 below.
-
-Step 2, only if question 1 and 2 pass: the same anchor on the encoder from random weights with
-the side camera, where the pixel controls fail under a rotation.
+linear map works". The result that would carry a paper is experiment C (section 4.7): the same
+anchor on the encoder from random weights, where one robot has a camera of its own and the pixel
+controls fail under a rotation. On 2026-12-09 Munish asked for its code for the second machine,
+so experiment C does not wait for questions 1 and 2.
 
 ### 4.4 Experiment B: the anchor after training (`explore/noise_key.py`)
 
@@ -232,12 +232,83 @@ two robot forms with a goal handover in closed loop.
 If the rotation works with the anchor in both arms, the anchor is the cause and not the
 prediction loss. H2 then has to change or go. Decide this before the next registered plan.
 
+### 4.7 Experiment C: the anchor with a shared camera and with an own camera
+
+Munish asked for this code on 2026-12-09, for the second machine. It is the pilot with the encoder
+from random weights (section 2) again, with the anchor term of experiment A. One job holds both
+camera settings.
+
+- Robots, for each arm: the pusher with the shared top-down camera (12,000 steps), the gripper
+  with the shared camera (3,000 steps), and the gripper with a camera of its own (3,000 steps).
+  The own camera is `--view side`: turned 90 degrees, tilt 0.6.
+- Two pairs for each arm. Pusher with `gripper_...`: no own camera. Pusher with
+  `side_gripper_...`: own camera. One pusher run serves both pairs.
+- The anchor gradient goes through the features. So the anchor moves the encoder too.
+- The job needs no step 0, no PCA file, and no offline file of the gate. Each run collects its
+  own scene file.
+- Each arm trains and gives its result before the next arm trains.
+- Then the registered pipeline, unchanged: own task, pairs, maps, swaps. Last, the maps of the
+  first weights (the control without training).
+- Files: `explore/runs_scratch_anchor/w<weight>/`. Job: `explore/run_scratch_anchor.sh`.
+  Launcher: `explore/run_scratch_anchor.py`. Result lines: `bash explore/summary.sh <folder>`.
+
+The first weight is 0.005. Measured at the first weights, with the 256 rows of one update: the
+term is 23 to 31. Its gradient is 200 to 650 times the gradient of all other terms on `E_w`, and
+780 to 2,400 times on the encoder features. For a trained pilot run without the anchor the term
+is 20 to 61, and the ratio on the features is 42 to 258. So 0.005 gives the encoder an anchor
+gradient 4 to 12 times the other terms at the start, and about equal later.
+
+The second weight follows the first reading. Use 0.05 if the `anchor` value of a training log
+stays above 3 at the last row. Use 0.0005 if a robot fails rule G1. If both hold, stop and tell
+Munish. This choice follows a result, so each write-up must say so.
+
+The baseline is the pilot without the anchor on the first machine (`explore/runs_scratch/`, seed
+0, the same first weights). Its first reading, shared camera, arm on: the rotation reads the box
+position at 0.42 / 0.41 m, the ridge map at 0.10 / 0.07 m, the robot itself at 0.04 / 0.09 m.
+The first swap (pusher to gripper, search success): rotation 0.34, ridge 0.99, `whitened` 0.99,
+native 1.00. So a rotation after a whitening step keeps the success, and the anchor does that
+whitening in training.
+The encoder at first weights reads 0.14 to 0.21 m under a rotation. So training without the
+anchor moves the two latents away from a rotation. The anchor must bring the rotation from
+0.42 m toward the ridge map. The two machines differ, so this baseline is not exact:
+`WEIGHTS="0"` on the second machine gives an exact one, at the cost of one more weight.
+
+The pixel controls for the own camera (`explore/out/pixel_control.txt`): a rotation reads the box
+position at 0.34 m from raw pixels and at 0.43 to 0.64 m from the encoder at first weights. A
+ridge map reads 0.11 to 0.15 m and 0.16 to 0.32 m.
+
+- Question C1: with the own camera and the anchor, does `rotation_k` read the box position and
+  keep the swap success as `ridge` does?
+- Question C2: does each robot pass rule G1?
+- Question C3: does the arm on differ from the arm off?
+- Question C4: the same three questions with the shared camera.
+
+Checks done on 2026-12-09: the five step kinds pass a CPU smoke test through the launcher, and
+the job script passes a flow test (order of steps, rule failure, restart, lock). No full run on
+a GPU exists yet. The first minutes of the first training on the second machine are that test.
+
+Limits: one seed. The limit of section 4.3 on Adam holds here too.
+
 ## 5. Second machine
 
 For Logan: a machine with one RTX 5090, set up from git alone. The first machine can become
 unreachable at any time. Git holds no checkpoint, PCA file, or offline buffer (the root
 `.gitignore` ignores `runs/`, `*.pt`, `*.log`). So this machine makes step 0 and the offline data
 again. It needs the internet, and it needs neither step 1 nor the gate runs.
+
+### 5.0 Order of work
+
+1. Do steps 1 and 2 of section 5.1: the clone and the environment.
+2. Start experiment C (section 5.5). It needs no step 0. It holds the test with the own camera.
+3. While experiment C trains, do steps 3 and 4 of section 5.1: step 0 and the offline data.
+   Then start experiment A for seed 1 (section 5.2). The two jobs share the card. Experiment C
+   needs about 2 GB of GPU memory for each of its two trainings, experiment A about 5 GB.
+4. At each `arm ... done` line and each `all done` line of a status file: print the result lines
+   (section 5.6), push them (section 5.4), and send them to Munish.
+
+Do not change a seed, a threshold, a step count, or a script argument of these jobs. If a step
+fails, read the last log, report the error text, and stop. Do not repair a script on this machine
+without a word to Munish: the first machine runs the same code.
 
 ### 5.1 Setup
 
@@ -291,8 +362,10 @@ The first machine runs seed 0 (section 4.5). The second machine runs seeds 1 and
 
 ```
 mkdir -p explore/runs_anchor
-SEEDS="1" WEIGHTS="0.005 0.05" ARMS="on off" nohup bash explore/run_anchor.sh > explore/runs_anchor/run_anchor_s1.out 2>&1 &
+(SEEDS="1" WEIGHTS="0.005 0.05" ARMS="on off" setsid nohup bash explore/run_anchor.sh > explore/runs_anchor/run_anchor_s1.out 2>&1 & echo $! > explore/runs_anchor/job.pid)
 ```
+Type the parentheses too: they make the number in `job.pid` the process group of the job. To
+stop the job with all its trainings: `kill -- -$(cat explore/runs_anchor/job.pid)`.
 
 Run seed 1 first, as above. It is the first test of the two weights on any machine, so read its
 result before more runs: does each robot pass rule G1, and does the `anchor` value in the training
@@ -327,7 +400,8 @@ Push only to `Munish`. Never push to `main`. Never force-push. Never commit a ch
 file, or a log. `explore/.gitignore` ignores every file below `explore/`, so a new file there
 needs `git add -f`. That also overrides the rules for `*.pt` and `*.log`. So add by type:
 ```
-find explore/runs_anchor explore/out/noise_key \( -name '*.json' -o -name '*.md' \) -print0 | xargs -0 git add -f
+find explore/runs_anchor explore/runs_scratch_anchor explore/out/noise_key -not -path '*/smoke/*' \
+  \( -name '*.json' -o -name '*.md' -o -name 'summary.txt' \) -print0 | xargs -0 git add -f
 git diff --cached --stat
 git commit && git pull --rebase origin Munish && git push origin Munish
 ```
@@ -336,11 +410,65 @@ second machine. Put its last lines in the commit message.
 
 This machine does not need `scripts/gpu_watch.sh`, the cron script that starts the gate on an idle GPU.
 
+### 5.5 Experiment C, seed 0
+
+Section 4.7 says what the job is. It needs steps 1 and 2 of section 5.1 only.
+
+```
+mkdir -p explore/runs_scratch_anchor
+(SEEDS="0" WEIGHTS="0.005" ARMS="on off" setsid nohup bash explore/run_scratch_anchor.sh > explore/runs_scratch_anchor/job.out 2>&1 & echo $! > explore/runs_scratch_anchor/job.pid)
+```
+Type the parentheses too. To stop the job with all its trainings:
+`kill -- -$(cat explore/runs_scratch_anchor/job.pid)`.
+
+First check, about 30 minutes after the start:
+```
+cat explore/runs_scratch_anchor/w0.005/logs/status
+grep -h "^step=" explore/runs_scratch_anchor/w0.005/logs/train_*.log | cut -c1-200
+```
+The status file has a `start:` line and no `failed:` line. Each of the two training logs has a
+row `step=500 ...` with a value `anchor=`. If a log has no row after 60 minutes, or shows a
+Python error, stop the job and report the last 30 lines of that log.
+
+The job runs the arm on first: three trainings, then the maps and the swaps of both pairs, then
+the line `arm on done`. That is the first result. Then it does the same for the arm off, then
+the control, then `all done`.
+
+Time: on the first machine, with other jobs on the card, a gripper training took 2.4 hours and a
+pusher training 4.7 to 9.2 hours. The first swap step took 19 minutes, and an arm has four.
+So plan for 6 to 11 hours for each arm. A free card can be faster.
+
+State and restart are as in section 5.2: start the same command again, and the job continues
+after the last finished step. A stopped training starts again at step 0.
+
+After `all done`, the second weight follows the rule of section 4.7. Ask Munish before that start.
+
+### 5.6 Result lines
+
+One command prints the lines that hold a result, for one job folder:
+```
+bash explore/summary.sh explore/runs_scratch_anchor/w0.005 | tee explore/runs_scratch_anchor/w0.005/summary.txt
+bash explore/summary.sh explore/runs_anchor/w0.005 | tee explore/runs_anchor/w0.005/summary.txt
+```
+Read them in this order:
+
+1. `train_*`: the line `done:` ends with `pass=True`. The value `anchor=` of the last row is near
+   1.1 when the latent has the shape of the anchor. Without the anchor it is 20 to 61.
+2. `own_*`: the line `rule G1` ends with `pass=True`.
+3. `align_*`: the two lines `position read median (m)`. Compare `rotation_k...` and `rotation`
+   with `ridge` and `native`. Without the anchor: rotation 0.42 m, ridge 0.07 to 0.10 m.
+4. `swap_*`: the line `search:`. Compare `rotation_k...` with `ridge`, `whitened`, and `native`.
+
+In experiment C, a step name with `side_gripper` is the pair with the own camera. A step name
+with `gripper` alone is the pair with the shared camera. A name that ends with `_first` is the
+control with the first weights.
+
 ## 6. Open points for the authors
 
 - Logan has not yet seen the gate result or agreed to a new direction.
-- The side camera variant of the second pilot was added on the judgment of the assistant. Munish
-  has not confirmed it.
+- The side camera variant of the second pilot was added on the judgment of the assistant. On
+  2026-12-09 Munish asked for the code of both camera settings (experiment C). The authors have
+  not yet said which setting the paper uses.
 - Two small flaws from the independent check of the gate are not fixed (line 22 of
   `results/gate/deviations.md`). No rule depends on them.
 - Deadlines: ICML 2027 abstract 2027-01-14, full paper 2027-01-22 (anywhere on Earth).
