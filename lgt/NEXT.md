@@ -58,6 +58,9 @@ State on 2026-12-10, 07:45: the test of section 4.8 (`explore/run_small.sh`) run
 machine. Its state is in `explore/runs_small/r<R>_w<W>/logs/status` and, at the end,
 `explore/runs_small/job_status`. The second machine has finished weight 0.005 of experiment C
 (section 4.7.1) and runs weight 0.
+State on 2026-12-10, 11:25: the second machine has finished weight 0 of experiment C (section
+4.7.2). The test of section 4.8 has finished rank 4 with both weights (sections 4.8.1 and 4.8.2)
+and runs rank 8 with weight 0.005. Rank 8 with weight 0 follows.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -672,6 +675,68 @@ the family of the map is not the limit. The two latents share no content that a 
 (0 shared directions). The oracle of G to P reaches 0.503 only, so the pusher uses even an exact goal
 latent badly at this rank. The control at weight 0 decides between two causes: the anchor, or the
 size of the latent. This is one seed and no claim.
+
+#### 4.8.2 Result: rank 4, weight 0, seed 0 (ended 2026-12-10, 11:20)
+
+Arm on. Files: `explore/runs_small/r4_w0/` (`summary_machine1.txt` and the JSON files). One rule
+failed: P2 for the pusher (participation 1.95, threshold 2). Section 4.8 names this risk. Each robot
+passes rule G1. The job continues after a rule failure, so all steps of this part ran.
+
+Training. No anchor acts at weight 0. The anchor term is measured only and ends at 27.4 (pusher) and
+25.0 (gripper). Participation is 1.95 and 2.19 of 4. With the anchor it was 3.98 and 3.95.
+
+| Measure | Pusher | Gripper |
+|---|---|---|
+| Own task, search | 0.919 [0.905, 0.932] | 0.893 [0.878, 0.909] |
+| Own task, policy mean | 0.505 | 0.999 |
+| Position read of its own latent, median (m) | 0.171 | 0.074 |
+
+The search of the gripper is below its policy mean (0.893 against 0.999). With the anchor at this rank
+the two were equal (0.992 and 0.993).
+
+Shared directions: 2 paired, 0 reverse.
+
+Position read through the map, median (m). P to G: rotation 0.638, ridge 0.175, map without information
+1.268. G to P: rotation 0.519, ridge 0.091, map without information 1.270.
+
+Swap, search success on the report seeds. The rows below the first two repeat earlier results of seed
+0, arm on, for comparison (section 4.8.1 and section 4.3.1).
+
+| Run | Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|---|
+| rank 4, weight 0 | P to G | 0.285 (k = 2) | 0.801 | 0.802 | 0.893 | 0.893 | 0.32 | 0.90 |
+| rank 4, weight 0 | G to P | 0.715 (k = 2) | 0.950 | 0.947 | 0.956 | 0.919 | 0.78 | 1.03 |
+| rank 4, weight 0.005 | P to G | 0.278 | 0.262 | 0.261 | 0.960 | 0.992 | 0.28 | 0.26 |
+| rank 4, weight 0.005 | G to P | 0.393 | 0.381 | 0.422 | 0.503 | 0.771 | 0.51 | 0.49 |
+| 31 directions, weight 0 (gate) | P to G | 0.354 | 0.986 | 0.987 | 1.000 | 0.999 | 0.35 | 0.99 |
+| 31 directions, weight 0 (gate) | G to P | 0.544 | 0.908 | 0.902 | 0.940 | 0.939 | 0.58 | 0.97 |
+| 31 directions, weight 0.005 | P to G | 0.303 | 0.769 | 0.766 | 0.992 | 0.986 | 0.31 | 0.78 |
+| 31 directions, weight 0.005 | G to P | 0.303 | 0.633 | 0.635 | 0.837 | 0.846 | 0.36 | 0.75 |
+
+Controls of this run (P to G, G to P): identity 0.022 and 0.008, random 0.062 and 0.141, shuffled 0.091
+and 0.176, mean 0.071 and 0.132.
+
+Answers to the questions of section 4.8:
+
+- S1: each robot passes rule G1 (0.919 and 0.893). Rule P2 fails for the pusher at weight 0.
+- S2: stays no (section 4.8.1).
+- S3: the anchor, not the size. At rank 4 with no anchor, ridge keeps 0.90 and 1.03 of the native
+  success, and `whitened` is equal to ridge. With the anchor at the same rank they keep 0.26 and 0.49.
+  The rotation is not higher with the anchor: 0.28 and 0.51 against 0.32 and 0.78.
+- S4: open until rank 8 ends. At weight 0 the rotation keeps 0.32 and 0.78 at rank 4 and 0.35 and 0.58
+  with 31 directions. Only G to P is higher at rank 4.
+
+Reading.
+
+- The anchor is the cause of the loss at rank 4. The trend is the one of 31 directions (ridge keeps
+  0.99 and 0.97 with no anchor, 0.78 and 0.75 with the anchor), and it is stronger on the small latent.
+- With no anchor, the small latent keeps the linear handover. The two latents share 2 directions, and
+  each latent uses about 2 of its 4 directions.
+- The small size does not make the rotation work from P to G (0.32). From G to P the rotation keeps
+  0.78, against 0.58 in the gate. Rank 8 at weight 0 and more seeds can show if this holds.
+- The small latent with no anchor has a cost. Rule P2 fails for the pusher, and the search of the
+  gripper is 0.11 below its policy mean.
+- This is one seed and no claim.
 
 ### 4.9 Novelty check of the anchor finding (2026-12-10)
 

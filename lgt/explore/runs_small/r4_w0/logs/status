@@ -1,0 +1,9 @@
+2026-12-10 10:16:26 train_pusher_dinov2_on_s0 exit 2
+2026-12-10 10:18:45 own_pusher_dinov2_on_s0 exit 0
+2026-12-10 10:21:51 train_gripper_siglip_on_s0 exit 0
+2026-12-10 10:23:15 own_gripper_siglip_on_s0 exit 0
+2026-12-10 10:23:26 pairs_on_s0 exit 0
+2026-12-10 10:23:51 align_on_s0 exit 0
+2026-12-10 11:02:34 swap_on_s0_ab exit 0
+2026-12-10 11:20:45 swap_on_s0_ba exit 0
+2026-12-10 11:20:45 all done; rule failures: train_pusher_dinov2_on_s0 
