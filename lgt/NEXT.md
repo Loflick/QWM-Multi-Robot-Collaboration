@@ -930,6 +930,80 @@ Reading, written before the start. It uses the retention of `PLAN.md` and its li
 The direction P to G gets the same table and no rule (seed 0: 0.34 and 0.12). A result that repeats
 is three seeds of a test outside the plan. It is no claim. The authors decide what follows.
 
+#### 4.8.6 Result: seed 1 at rank 8, both weights (ended 2026-12-10, 18:36)
+
+Arm on. Files: `explore/runs_small/r8_w0.005/` and `explore/runs_small/r8_w0/`, names with `_s1`. No
+rule failed. Seed 2 started at 18:36.
+
+Training. With the anchor, the anchor term ends at 1.89 (pusher) and 1.76 (gripper); the floor on the
+sphere is 1.56. Participation at the best step is 7.47 and 6.86 of 8. With no anchor it is 5.35 and
+2.31, and the anchor term (measured only) ends at 8.7 and 36.3.
+
+| Anchor weight | Pusher, search | Pusher, policy mean | Gripper, search | Gripper, policy mean |
+|---|---|---|---|---|
+| 0.005 | 0.958 [0.947, 0.967] | 0.681 | 0.988 [0.982, 0.993] | 0.989 |
+| 0 | 0.945 [0.934, 0.956] | 0.611 | 0.999 [0.998, 1.000] | 0.999 |
+
+Shared directions: 2 paired, 0 reverse, with each weight.
+
+Position read, median (m), `rotation_k4` and ridge. With the anchor: P to G 0.544 and 0.175, G to P
+0.608 and 0.327 (own read 0.092 gripper, 0.106 pusher). With no anchor: P to G 0.664 and 0.154, G to P
+0.855 and 0.156 (own read 0.069 and 0.124).
+
+Swap of seed 1, search success on the report seeds (1536 episodes for each value). "Kept" is the
+success as a part of native. "Retention" is the measure of `PLAN.md`.
+
+| Anchor weight | Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept, rotation | kept, ridge | retention, rotation | retention, ridge |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.005 | P to G | 0.435 (k = 2) | 0.833 | 0.832 | 0.985 | 0.988 | 0.44 | 0.84 | 0.39 | 0.83 |
+| 0.005 | G to P | 0.543 (k = 4) | 0.745 | 0.742 | 0.920 | 0.958 | 0.57 | 0.78 | 0.51 | 0.75 |
+| 0 | P to G | 0.204 (k = 2) | 0.952 | 0.952 | 1.000 | 0.999 | 0.20 | 0.95 | 0.14 | 0.95 |
+| 0 | G to P | 0.430 (k = 2) | 0.947 | 0.939 | 0.961 | 0.945 | 0.46 | 1.00 | 0.38 | 1.00 |
+
+Controls (P to G, G to P). With the anchor: identity 0.003 and 0.133, random 0.086 and 0.088, shuffled
+0.093 and 0.117, mean 0.081 and 0.111. With no anchor: identity 0.071 and 0.014, random 0.074 and
+0.114, shuffled 0.100 and 0.164, mean 0.074 and 0.117.
+
+The rotation against k with the anchor, search success:
+
+| Direction | k = 2 | k = 3 | k = 4 | k = 6 | k = 8 | k = 16 | k = 31 |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.435 | 0.444 | 0.428 | 0.309 | 0.246 | 0.242 | 0.242 |
+| G to P | 0.423 | 0.490 | 0.543 | 0.387 | 0.289 | 0.290 | 0.287 |
+
+Seeds 0 and 1 together, retention of `rotation_k` as `PLAN.md` defines it:
+
+| Seed | Anchor weight | P to G | G to P |
+|---|---|---|---|
+| 0 | 0.005 | 0.34 | 0.84 |
+| 0 | 0 | 0.12 | 0.25 |
+| 1 | 0.005 | 0.39 | 0.51 |
+| 1 | 0 | 0.14 | 0.38 |
+
+Reading by the rule of section 4.8.5 (G to P).
+
+- The outcome "the result of seed 0 repeats" is not possible any more. Seed 1 has 0.51 with the anchor,
+  and the rule needs at least 0.7.
+- Seed 1 is not below 0.5, so the outcome is "mixed" if seed 2 has at least 0.5 with the anchor, and
+  "does not repeat" if seed 2 is below 0.5.
+
+Other facts of the two seeds.
+
+- The rotation is higher with the anchor in all four comparisons. From P to G the difference is 0.22
+  and 0.25. From G to P it is 0.60 and 0.13.
+- With the anchor the best cut is k = 2 to 4, and the rotation of all directions is low (0.24 to 0.39).
+  With no anchor the success is about flat over k.
+- Ridge is lower with the anchor in three of the four comparisons, by 0.12 to 0.46 of retention. It is
+  about equal in the fourth (seed 0, G to P).
+- The rotation with the anchor (retention 0.34 to 0.84) stays below ridge with no anchor (0.92 to
+  1.00) in every case.
+- No claim. Seed 2 is the last part of this test.
+
+Note on the source record. The record of 10 of the 14 files of seed 1 has `dirty: true`. The
+cause is the job itself: it appends to the files `logs/status`, and git tracks these two files since
+the result commits of seed 0. The commit and the hash of each code file are equal in all 14 files of
+seed 1, with and without the mark. The same holds for seed 2.
+
 ### 4.9 Novelty check of the anchor finding (2026-12-10)
 
 The finding: an isotropic Gaussian anchor on the world latent lowers the linear agreement
