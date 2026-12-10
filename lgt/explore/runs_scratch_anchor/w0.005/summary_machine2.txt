@@ -1,0 +1,41 @@
+== status (last 4 lines)
+2026-12-10 01:34:08 pairs_side_gripper_scratch_on_s0 exit 0
+2026-12-10 01:34:49 align_side_gripper_scratch_on_s0 exit 0
+2026-12-10 01:34:49 swap of pusher_scratch_on_s0 and side_gripper_scratch_on_s0 left out: a run failed rule G1
+2026-12-10 01:34:49 arm on done
+== train_gripper_scratch_off_s0
+
+== train_gripper_scratch_on_s0
+step=3000 anchor=2.21 eval_success=0.09375 participation=22.18 
+done: best eval success 0.109 at step 1500, participation 27.44, encoder drift 1.037, peak GPU memory 1.49 GiB, 3600 s; pass=True
+== train_pusher_scratch_off_s0
+
+== train_pusher_scratch_on_s0
+step=12000 anchor=1.648 eval_success=0.007812 participation=25.11 
+done: best eval success 0.020 at step 8000, participation 24.90, encoder drift 1.031, peak GPU memory 1.49 GiB, 9115 s; pass=True
+== train_side_gripper_scratch_on_s0
+step=3000 anchor=2.114 eval_success=0.04688 participation=20.88 
+done: best eval success 0.098 at step 1500, participation 24.24, encoder drift 1.195, peak GPU memory 1.64 GiB, 3052 s; pass=True
+== own_gripper_scratch_on_s0
+mean: success 0.070 [0.057, 0.083] on 1536 episodes
+sample: success 0.123 [0.107, 0.140] on 1536 episodes
+search: success 0.044 [0.035, 0.055] on 1536 episodes
+rule G1 (search success at least 0.7): pass=False
+== own_pusher_scratch_on_s0
+mean: success 0.019 [0.012, 0.026] on 1536 episodes
+sample: success 0.006 [0.003, 0.010] on 1536 episodes
+search: success 0.008 [0.004, 0.012] on 1536 episodes
+rule G1 (search success at least 0.7): pass=False
+== own_side_gripper_scratch_on_s0
+mean: success 0.092 [0.078, 0.107] on 1536 episodes
+sample: success 0.098 [0.084, 0.113] on 1536 episodes
+search: success 0.010 [0.005, 0.015] on 1536 episodes
+rule G1 (search success at least 0.7): pass=False
+== align_gripper_scratch_on_s0
+body: shared directions 0 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 1.262, rotation 1.400, ridge 1.275, mean 1.276, native 0.918
+b_to_a: position read median (m): rotation_k4 1.254, rotation 1.378, ridge 1.282, mean 1.283, native 1.111
+== align_side_gripper_scratch_on_s0
+body: shared directions 0 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 1.346, rotation 1.623, ridge 1.375, mean 1.375, native 0.864
+b_to_a: position read median (m): rotation_k4 1.240, rotation 1.388, ridge 1.283, mean 1.283, native 1.111
