@@ -740,6 +740,63 @@ Not covered: KataGo playout cap, MuZero Reanalyse, EfficientZero, Thinker, Ponde
 of event camera models; velocity heads on LiDAR; the models VideoJev and VLX-Decide; one AAAI 2025 paper
 that refused the fetch. No experiment runs for this section. The decision belongs to Munish and Logan.
 
+#### 4.10.2 Third round: the points that the first two rounds did not cover (2026-12-10)
+
+Munish asked for a review of the points "not covered" of section 4.10.1 before any claim about idea 2.
+Four agents searched (planning papers, perception prior work, the System One models with video, the other
+image models of the list), and four full reads followed (GMOS, Jeveration, SEER, ReSOAR with CLWPO). Most
+reads stop before the end of the page, and the statements "not found" rest on abstracts and excerpts.
+
+Idea 2: what changed.
+
+- A segmentation model of the class exists. Jeveration (arXiv 2611.24738, 2026-11-18) gives a semantic class
+  for each pixel (13 classes, NYUv2), depth, and normals in about 78 ms on one H200. It has no instance, no
+  video, no motion, and no measure of calibration. Size 5.2B parameters; training about four days on four
+  GPUs. GUI-Decisions-31B gives a mask for one referred object (a polygon from 24 rays). So "the first
+  segmentation model of this kind" is not a claim.
+- No model of the class gives an optical flow, a motion estimate, or a velocity. About 45 models are read
+  on their own pages. Two models (OmniJev 4B, GEV-26B-Decide) give a discrete motion command for a robot,
+  which is an action and not an estimate.
+- Objev states the limit itself, by the excerpt of the agent: it "does not generate, refine or propagate
+  masks and tracks", and its token "carries no motion". Check the words in the paper.
+- GMOS (arXiv 2605.30352) is the nearest work in function: a mask and a motion state for each object from
+  RGB video. The motion state is binary (moving or static), not a velocity. It needs 0.26 to 0.38 s for one
+  frame on an RTX A6000. It measures no calibration and has no robot.
+- Event cameras: EV-IMO (arXiv 1903.07520) gives a velocity for each object; Un-EVIMO (arXiv 2312.00114)
+  runs in 6.57 ms and gives a mask only. No confidence on the velocity.
+- Velocity heads: CenterPoint (arXiv 2006.11275, 11 to 16 frames in one second), BEVDet4D (arXiv
+  2203.17054, its velocity is not relative to the sensor).
+- Calibration: Query2Uncertainty (arXiv 2605.05328) calibrates the 3D boxes of a camera detector; its
+  abstract does not name the velocity. MOT-CUP (arXiv 2303.14346) uses conformal prediction in a tracker.
+  A calibrated confidence on the velocity of each object from a camera stays "not found".
+- Stale messages in a team: robot soccer (Roth, Vail, Veloso, IROS 2003; no velocity, not learned),
+  arXiv 2402.09382 (state of near robots from data and its age; no world model), arXiv 2604.03785 (a
+  learned predictor of future observations; a policy without a planner; not robots). SEER (arXiv
+  2611.30310, NeurIPS 2026) has one model and one memory for all robots, no forward move of a stale
+  message, no velocity, and no planner. It does not align models that train apart, so it does not overlap
+  with H1 of `PLAN.md`.
+
+Idea 2: state of the claim.
+
+- Not a claim: the velocity of an object; segmentation by a model of this class.
+- Not found after three rounds: (a) a model of this class in real time with a velocity for each object;
+  (b) a calibrated confidence on that velocity from a camera; (c) a robot team that moves a stale message
+  forward with such a model in a planner with a latent world model.
+- Risk: four papers of the class are from the last four weeks, and Jeveration expects the method "to
+  extend to further visual tasks and modalities".
+
+Idea 1: the gap of section 4.10.1 holds. MuZero Reanalyse and EfficientZero keep the amount of search
+fixed. KataGo sets it by a fixed random rule. Thinker plans a fixed number of steps. PonderNet has no
+search. Dec-MCTS has no follow-up that learns when a robot searches. "Learning Robot Metareasoning"
+(arXiv 2610.23662) learns the time of the planner for one robot. ReSOAR (arXiv 2612.02952) uses Jev for
+the reflexes of one humanoid robot with a split made by hand. CLWPO (AAAI 2025) has a latent world model
+and a rollout length for each agent of a team; only its abstract is read.
+
+Still not read: JevVLA (a decision model that scores and corrects robot actions, named in Jeveration),
+the full text of CLWPO, seven entries of the list (Bonsai-JEV, THX-02, Karpo, FRIDA V2, d1 omni,
+basal-omni, Surogate Rune), the end of the survey arXiv 2610.20442, RigidMask, and the event camera work
+of 2025 and 2026. Read these and the primary text of each cited work before a claim goes into a paper.
+
 ## 5. Second machine
 
 For Logan: a machine with one RTX 5090, set up from git alone. The first machine can become
