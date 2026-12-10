@@ -63,6 +63,8 @@ State on 2026-12-10, 11:25: the second machine has finished weight 0 of experime
 and runs rank 8 with weight 0.005. Rank 8 with weight 0 follows.
 State on 2026-12-10, 13:15: rank 8 with weight 0.005 has ended (section 4.8.3). Rank 8 with weight 0
 runs and is the last part of the job.
+State on 2026-12-10, 15:00: the job of section 4.8 ended at 14:53 with the line `job done` (section
+4.8.4 holds the last part and the four parts together). No GPU job runs on this machine.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -818,6 +820,85 @@ Reading.
 - The position rule of the registered test does not hold here: the read through `rotation_k` is 2.5
   times (G to P) and 9.5 times (P to G) the native read, and the limit is 2 times.
 - This is one seed, one direction, and no claim.
+
+#### 4.8.4 Result: rank 8, weight 0, seed 0 (ended 2026-12-10, 14:53), and the four parts together
+
+Arm on. Files: `explore/runs_small/r8_w0/` (`summary_machine1.txt` and the JSON files). No rule failed.
+The job ended with the line `job done`.
+
+Training. No anchor acts at weight 0. The anchor term is measured only and ends at 13.2 (pusher) and
+38.6 (gripper). Participation is 5.05 and 2.32 of 8. With the anchor it was 7.16 and 7.78.
+
+| Measure | Pusher | Gripper |
+|---|---|---|
+| Own task, search | 0.980 [0.973, 0.986] | 1.000 [1.000, 1.000] |
+| Own task, policy mean | 0.808 | 1.000 |
+| Position read of its own latent, median (m) | 0.108 | 0.065 |
+
+Shared directions: 2 paired, 0 reverse.
+
+Position read through the map, median (m). P to G: `rotation_k4` 0.751, full rotation 0.858, ridge
+0.139, map without information 1.266. G to P: `rotation_k4` 0.922, full rotation 0.913, ridge 0.207,
+map without information 1.290.
+
+Swap, search success on the report seeds (1536 episodes for each value):
+
+| Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.185 (k = 2) | 0.982 | 0.984 | 1.000 | 1.000 | 0.19 | 0.98 |
+| G to P | 0.329 (k = 31) | 0.910 | 0.926 | 0.971 | 0.980 | 0.34 | 0.93 |
+
+Controls (P to G, G to P): identity 0.021 and 0.072, random 0.072 and 0.092, shuffled 0.091 and 0.127,
+mean 0.073 and 0.118.
+
+The rotation against k, search success:
+
+| Direction | k = 2 | k = 3 | k = 4 | k = 6 | k = 8 | k = 16 | k = 31 |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.185 | 0.185 | 0.182 | 0.150 | 0.141 | 0.140 | 0.141 |
+| G to P | 0.309 | 0.323 | 0.330 | 0.322 | 0.323 | 0.326 | 0.329 |
+
+Retention as `PLAN.md` defines it: `rotation_k` 0.12 (P to G) and 0.25 (G to P), ridge 0.98 and 0.92.
+
+The four parts together, with the two runs of 31 directions (section 4.3.1). Seed 0, arm on. Each
+value is the search success through the map as a part of the native search success.
+
+| Free directions | Anchor weight | Rotation, P to G | Rotation, G to P | Ridge, P to G | Ridge, G to P | Shared directions | Participation, P and G |
+|---|---|---|---|---|---|---|---|
+| 4 | 0 | 0.32 | 0.78 | 0.90 | 1.03 | 2 | 1.95 and 2.19 |
+| 4 | 0.005 | 0.28 | 0.51 | 0.26 | 0.49 | 0 | 3.98 and 3.95 |
+| 8 | 0 | 0.19 | 0.34 | 0.98 | 0.93 | 2 | 5.05 and 2.32 |
+| 8 | 0.005 | 0.38 | 0.86 | 0.55 | 0.95 | 2 | 7.16 and 7.78 |
+| 31 | 0 (gate) | 0.35 | 0.58 | 0.99 | 0.97 | 3 | about 6 and 2.5 (section 1) |
+| 31 | 0.005 | 0.31 | 0.36 | 0.78 | 0.75 | 2 | about 28 |
+
+Answers to the questions of section 4.8:
+
+- S1: yes at rank 8, with and with no anchor. At rank 4 rule G1 passes, and rule P2 fails for the
+  pusher with no anchor.
+- S2: no at rank 4. At rank 8 the rotation keeps 0.86 from G to P and 0.38 from P to G.
+- S3: at rank 4 the anchor lowers the rotation and ridge. At rank 8 the anchor raises the rotation in
+  both directions (0.19 to 0.38, and 0.34 to 0.86).
+- S4: no steady trend over the number of free directions, at either weight.
+
+Reading.
+
+- Rank 8 is the first setting in which the anchor raises the registered rotation. From G to P the
+  rise is from 0.34 to 0.86.
+- The effect is not steady. At rank 4 and with 31 directions the anchor lowers the rotation or leaves
+  it equal.
+- The runs with no anchor differ much from each other from G to P: 0.78, 0.34, and 0.58. Each cell is
+  one training run. So two runs that differ only in the size can differ as much as the two runs of
+  rank 8 differ. One seed cannot separate an effect of the anchor from the difference between runs.
+- The anchor lowers ridge in five of the six comparisons. The exception is G to P at rank 8 (0.93 to
+  0.95).
+- The prediction of section 4.8 fails at rank 4, the rank that it named. It holds in one direction at
+  rank 8.
+- A guess, not a test: at rank 4 the sphere is far from a Gaussian shape (floor 5.0), and at rank 8 it
+  is nearer (floor 1.56, against 0.64 with 31 directions). The anchor then asks for less distortion.
+- The run that decides: seeds 1 and 2 of rank 8 with both weights (four runs of about 1 h 47 min).
+  Without them the value 0.86 supports nothing.
+- This is one seed and no claim.
 
 ### 4.9 Novelty check of the anchor finding (2026-12-10)
 
