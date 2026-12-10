@@ -624,6 +624,57 @@ Their statements come from opened papers unless marked. Check each quotation bef
 - Not covered: Kornblith et al. 2021, arXiv 2605.30596, 2611.36054, 2311.04056, 2610.20286, the
   appendices of arXiv 2605.26379, and a full review of work on shared and private subspaces.
 
+### 4.10 Novelty check: decision models of the Jev kind (2026-12-10)
+
+Munish proposed two ideas for the time after the test of section 4.8 and after the jobs of the second
+machine. No experiment of this section runs, and nothing here changes `PLAN.md`.
+
+- Idea 1: use a fast decision model of the Jev kind to make training and action selection more efficient.
+- Idea 2: train a segmentation model of this kind that runs in real time and gives each object and the
+  relative velocity of each object, so that a robot reacts to a scene that changes.
+
+What a decision model is. Jev (TypeSafe AI, 2026) is the first "System One" model. It reads a state as text
+or JSON and returns a typed answer with a probability: a choice, a score, a probability, or one box. It
+does not write text. The vendor claims 70 to 500 ms for one decision. Jev is closed. Open models of the
+same kind exist (list: https://github.com/andyrewlee/awesome-system-one): NanoJev (MIT, 0.6B, training
+code public), GS1 (Apache-2.0, 0.8B to 9B, text only, 12.5 ms on an RTX 4090 as its publisher reports),
+Clef, d3-ultra, and Jev-Omni (Apache-2.0, 12B to 27B, text, images, and video). The disclosed part of the
+training method RLCD is a proper scoring rule as the training signal, which is established work
+(RLCR, arXiv 2507.16806, is earlier).
+
+Method of the check. Two agents worked apart, and both had the instruction to refute. One searched prior
+work (34 tool calls). One established what the models are and tested the fit to robots (27 tool calls).
+The agents read most sources through short excerpts, and most numbers are claims of the vendor or of a
+publisher. Check each source before a citation.
+
+Findings for idea 1.
+
+- The function is published. Learned action selection on a latent world model replaces the search, with
+  reported gains of 67 to 130 times (arXiv 2605.08732, arXiv 2608.18669; POPLIN, arXiv 1906.08649, is early).
+- Jev on robots is published. In arXiv 2610.01834 Jev scores the options and a coded physics simulation
+  gives the lookahead. The repository `embodied-jev` does this for a Franka arm with Jev or MiniCPM-2B.
+- Not found: a decision model that scores the options with a learned world model as the lookahead.
+- Speed. Jev gives 2 to 14 decisions in one second. This is the rate of a slow planner (Helix: 7 to 9 Hz),
+  not of a fast policy (Helix 200 Hz, GR00T N1 120 Hz, pi0 up to 50 Hz). Our networks are MLPs of width 256.
+  The smallest open decision model has 0.6B parameters. A gain in speed for our system is not probable.
+  We did not measure this.
+
+Findings for idea 2.
+
+- No model of this kind makes masks or gives a velocity. Objev (arXiv 2612.04416) scores masks, boxes, and
+  tracks that a different model makes. The Box output of Jev gives one box. The `track` output of d3 gives
+  the probability that the target is visible.
+- The function is published in robot perception: pose and velocity of an object in real time (ROFT,
+  arXiv 2111.03821), segmentation with scene flow (arXiv 1804.05195), grasp of a moving object at 59 ms
+  (SPGrasp, arXiv 2508.20547), object-centric dynamics for control (Slot-MPC, arXiv 2605.14937).
+- Not found: a decision model with a velocity output.
+
+Reading. Neither idea gives the paper its claim. Idea 1 has one narrow gap (a learned world model in the
+place of the coded simulation of arXiv 2610.01834), and the part that can carry over is a calibrated
+confidence on a plan or on a goal that passes between the robots. The prior work for that part is
+calibration research. Idea 2 is a perception model, and the Jev kind adds no part to it. The decision
+about these ideas is open and belongs to Munish and Logan.
+
 ## 5. Second machine
 
 For Logan: a machine with one RTX 5090, set up from git alone. The first machine can become
