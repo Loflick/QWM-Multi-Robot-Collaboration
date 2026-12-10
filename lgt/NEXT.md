@@ -591,6 +591,51 @@ the floor of the anchor term, a checkpoint does not load into `Nets` or into ano
 six step kinds in smoke mode through the launcher; a flow test of the job script (rule failure,
 failed lane, restart, lock, bad CONFIGS entry). No full GPU run exists before the start.
 
+#### 4.8.1 Result: rank 4, weight 0.005, seed 0 (ended 2026-12-10, 09:34)
+
+Arm on. Files: `explore/runs_small/r4_w0.005/` (`summary_machine1.txt` and the JSON files). No rule failed.
+
+Training. The anchor term ends at 5.94 (pusher) and 4.92 (gripper). Its floor for rank 4 is about 0.74.
+The anchor does not reach its shape at this weight, which is the limit that section 4.8 names (the
+LayerNorm holds the latent on a sphere). Participation is 3.98 and 3.95 of 4.
+
+| Measure | Pusher | Gripper |
+|---|---|---|
+| Own task, search | 0.771 [0.749, 0.792] | 0.992 [0.988, 0.996] |
+| Own task, policy mean | 0.318 | 0.993 |
+| Position read of its own latent, median (m) | 0.474 | 0.092 |
+
+Shared directions: 0 paired, 0 reverse.
+
+Position read through the map, median (m). P to G: rotation 0.681, ridge 0.804, map without information
+1.486. G to P: rotation 0.476, ridge 0.432, map without information 1.311.
+
+Swap, search success on the report seeds:
+
+| Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.278 (k = 4) | 0.262 | 0.261 | 0.960 | 0.992 | 0.28 | 0.26 |
+| G to P | 0.393 (k = 2) | 0.381 | 0.422 | 0.503 | 0.771 | 0.51 | 0.49 |
+
+Controls (P to G, G to P): identity 0.087 and 0.124, random 0.056 and 0.179, shuffled 0.101 and 0.102,
+mean 0.125 and 0.127.
+
+Answers to the questions of section 4.8:
+
+- S1: yes. Each robot passes rule G1. The pusher is near the limit: 0.771 with the search and 0.318
+  with the policy mean. Its latent reads the box position at 0.47 m only.
+- S2: no. `rotation_k` keeps 0.28 and 0.51 of the native success. The rotation is equal to ridge and
+  to `whitened` now, but ridge fell to the level of the rotation. The rotation did not rise. With 31
+  free directions and this weight, ridge kept 0.71 to 0.82 (section 4.3.1).
+- S3 and S4: open. Weight 0 at rank 4 runs now. Rank 8 follows.
+
+Reading. The prediction of section 4.8 (the rotation works on a latent with no room for content of
+one robot only) does not hold at rank 4 with the anchor. No linear map hands the goal over well, so
+the family of the map is not the limit. The two latents share no content that a linear map reads
+(0 shared directions). The oracle of G to P reaches 0.503 only, so the pusher uses even an exact goal
+latent badly at this rank. The control at weight 0 decides between two causes: the anchor, or the
+size of the latent. This is one seed and no claim.
+
 ### 4.9 Novelty check of the anchor finding (2026-12-10)
 
 The finding: an isotropic Gaussian anchor on the world latent lowers the linear agreement
