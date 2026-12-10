@@ -1025,6 +1025,20 @@ the full text of CLWPO, seven entries of the list (Bonsai-JEV, THX-02, Karpo, FR
 basal-omni, Surogate Rune), the end of the survey arXiv 2610.20442, RigidMask, and the event camera work
 of 2025 and 2026. Read these and the primary text of each cited work before a claim goes into a paper.
 
+#### 4.10.3 Design for idea 2: branch `jev` (2026-12-10)
+
+Munish asked for a design of idea 2 with hypotheses, controls, and experiments, and for a wider
+literature review with baselines. The work holds no code. It is on the branch `jev`, in the folder
+`jev/`:
+
+- `jev/DESIGN.md`: the problem, the position against prior work, the hypotheses J0 to J4, the
+  environment, the experiments E0a to E6, the controls, the baselines, the measures, and the open
+  decisions for Munish and Logan (its section 15).
+- `jev/LITERATURE.md` and `jev/literature/`: the review. A mark shows how each source was read.
+
+The branch starts from commit `bcf669e` of `Munish` and changes no file of `lgt/`. Idea 2 is a pivot
+for the time after the present work. No part of it is a claim.
+
 ## 5. Second machine
 
 For Logan: a machine with one RTX 5090, set up from git alone. The first machine can become
