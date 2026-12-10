@@ -11,7 +11,12 @@ Status on 2026-12-10: design and literature review only. No code. No experiment 
 | File | Content |
 |---|---|
 | `DESIGN.md` | Problem, hypotheses J0 to J4, environment, the form of the model, experiments E0 to E6 with expected and hoped findings, controls, failure modes, open decisions |
-| `LITERATURE.md` | The literature that supports each decision, and the baselines to compare against, with a read mark for each source |
+| `LITERATURE.md` | The synthesis: what the literature decides for the design, the baselines to compare against, the nearest prior work for each part of the claim, the points that are not verified, and the reading list |
+| `literature/part_A_class_and_calibration.md` | 44 entries: the System One class, open training recipes, robot uses, calibration of a continuous output |
+| `literature/part_B_perception.md` | 63 entries: perception methods with speed and licence, data sets, metrics, uncertainty for motion |
+| `literature/part_C_teams_and_world_models.md` | 42 entries: delay in teams, multi-agent world models, classical estimation, calibration and decisions, benchmarks |
+
+Each entry of a part file has a read mark. No work was read in full.
 
 ## Where this came from
 

@@ -25,7 +25,15 @@ Three rounds of checks gave this state (`lgt/NEXT.md` section 4.10.2):
 | Velocity of an object in real time | Published in robot and driving perception | Not a claim. It is the baseline family. |
 | A model of the class that estimates motion or velocity | Not found | Claim part (a) |
 | A calibrated confidence on the velocity of each object from a camera | Not found | Claim part (b) |
-| A robot team that moves stale messages forward with such a model in a planner with a latent world model | Not found | Claim part (c), the main one |
+| A robot team that moves stale messages forward with such a model in a planner with a latent world model | Not found with a learned model. A classical form exists. | Claim part (c), the main one |
+
+The classical form of part (c): robot soccer teams move a stale estimate forward with a Kalman filter,
+and one team uses teammate data only when its own estimate is less certain (`LITERATURE.md` section 6.2).
+Learned methods compensate a delay without a confidence (`LITERATURE.md` section 6.1). So the idea
+"move a stale estimate forward and trust it by its uncertainty" is not new. What the checks did not
+find is the join: a learned perception with a calibrated spread, a planner with a learned world model,
+a decentralized team, and controls that show the calibration as a cause. The classical form is a
+baseline in every team experiment.
 
 The candidate message of a paper, in one sentence: a calibrated velocity for each object keeps stale
 messages useful for a decentralized team that plans with a learned world model, and the calibration is
@@ -179,19 +187,24 @@ relative velocity of each object.
 - Object record: pool the patch distributions over the mask of one object. Read the mean and the spread.
 - Loss: the log score on every head. It is a proper scoring rule. An optional step fits one
   temperature for each head on held-out data.
-- Why bins: the class treats a dense output as a Choice at each position (Jeveration). Bins give a full
-  distribution, not one number. The ablations of section 9 test this choice against a Gaussian head and
-  against plain regression.
+- Why bins: the class treats a dense output as a Choice at each position (Jeveration) and reads a
+  scalar as bins (MJev-Spatial, GUI-Decisions). Bins give a full distribution, not one number. The
+  target follows HL-Gauss ("Stop Regressing"). The ablations of section 9 test this choice against a
+  Gaussian head and against plain regression. `LITERATURE.md` section 2 holds the sources.
 
-OPEN: the base of the model.
+OPEN: the base of the model. `LITERATURE.md` section 3.3 holds the recipes.
 
 1. A small model on frozen features (proposal). It fits two RTX 5090 cards, it runs in real time, and
-   it reuses the feature path of `lgt`.
-2. A fine-tune of an open model of the class. Jeveration has 5.2B parameters and trained for about
-   four days on four GPUs (its own report). That is too slow for our iteration and for a robot.
+   it reuses the feature path of `lgt`. A reviewer can say that the model is not of the class.
+2. A fine-tune of a small open model of the class (0.8B, the recipes of PlayJev or OneJev). Training
+   needs about 17 GB by the report of PlayJev, so it fits one card. Its authors report 31 to 43 ms for
+   one input on an H200. It is of the class without doubt. It is slower, and its speed on our card is
+   not known.
+3. A fine-tune of a 4B model (the recipe of Jeveration: about four days on four GPUs, inference code
+   only). Too slow for our iteration and for a robot.
 
-With option 1 a reviewer can say that the model is not of the class. Section 2 states why the claim
-does not depend on the label.
+Proposal: option 1 as the main model and option 2 as one more row in E2. Then the paper shows the
+result with and without the label. Section 2 states why the claim does not depend on the label.
 
 ## 8. Experiments
 
@@ -213,8 +226,9 @@ the stop rule. "Expected" is what we think is most probable. "Hoped" is the resu
 ### E0b. Headroom with the oracle velocity (J0)
 
 - Focus: does an exact velocity raise team success? Conditions: lag 1, 2, 4, 8; variants `2d`,
-  `2d_momentum`, movers slow, movers fast; forward move by hold, by the present QWM roll, by P1, by
-  P1 and P2, by P1 and P2 and P3 with the exact spread.
+  `2d_momentum`, movers slow, movers fast; forward move by hold, by the present QWM roll, by the
+  present QWM roll trained at the lag of the test, by P1, by P1 and P2, by P1 and P2 and P3 with the
+  exact spread. The headroom is measured against the better of the two QWM rolls.
 - Expected: no gain in `2d`. A gain with movers that grows with the lag and with the mover speed.
 - Hoped: 10 points or more at lag 4 with fast movers, and a clear dose response: the gain rises with
   speed times lag.
@@ -298,8 +312,9 @@ the stop rule. "Expected" is what we think is most probable. "Hoped" is the resu
 | Noise in the added columns | The content. The count of parameters holds. | Is the gain from capacity? |
 | Plain regression head, same backbone | Bins and the log score | What does the form of the class add? |
 | Gaussian head, ensemble, dropout, post-hoc scale, conformal | Our way to get a spread | Is our calibration better than the standard ways? |
-| Modular pipeline with a Kalman filter | The end-to-end model | Does a classical system do the same? |
-| Learned message predictor | The perception. The predictor learns from messages alone. | Does a learned predictor do the same? |
+| Modular pipeline with a Kalman filter and an uncertainty gate | The end-to-end model | Does the classical system of robot soccer do the same? |
+| Learned delay compensation | The perception. The method learns from messages alone. | Does a learned compensation do the same? |
+| Training at the lag of the test | The lag mismatch. QWM trains at lag 1. | Does the staleness loss come from the mismatch alone? |
 
 ### 9.2 Conditions of E4
 
@@ -313,23 +328,32 @@ the stop rule. "Expected" is what we think is most probable. "Hoped" is the resu
 | C5 | oracle with noise at the error of the model | exact | P1, P2, P3 |
 | C6 | velocity model | shuffled | P1, P2, P3 |
 | C7 | shuffled | velocity model | P1, P2, P3 |
-| C8 | modular pipeline with a Kalman filter | filter covariance | P1, P2, P3 |
-| C9 | learned message predictor | none | P2 |
+| C8 | modular pipeline with a Kalman filter | filter covariance, with an uncertainty gate | P1, P2, P3 |
+| C9 | learned delay compensation (a feature with its time derivative) | none | P2 |
+| C10 | none (present QWM roll), trained at the lag of the test | none | none |
 
 The main comparison is C3 against C0, as a share of C4 against C0. C3 against C6 tests the cause.
-C3 against C5 separates error from calibration. C3 against C8 tests the classical system.
+C3 against C5 separates error from calibration. C3 against C8 tests the classical system. C10 shows
+how much of the staleness loss a training at the test lag removes without any perception. If C10
+removes most of the loss, the headroom of E0b must be measured against C10, not against C0.
 
 ## 10. Baselines
 
-`LITERATURE.md` section 5 holds the list with sources, speed, and code. The families:
+`LITERATURE.md` section 5 holds the list with sources, speed, licence, and code. The names are
+proposals.
 
-- Perception: a modular pipeline (segmentation and tracking, then depth or the known scale, then a
-  Kalman filter), optical flow pooled over a mask, a point tracker, and an end-to-end head in the
-  style of CenterTrack trained on our data.
-- Uncertainty: Gaussian head, deep ensemble, dropout, post-hoc scale, conformal prediction, and the
-  covariance of the Kalman filter.
-- Team: the present QWM roll, hold, a classical filter for each teammate and object, a learned
-  message predictor, and motion compensation in the style of CoBEVFlow.
+- Perception (PB1 to PB6): a fast instance segmenter trained on our data with a Kalman filter
+  (RTMDet-Ins-tiny or YOLO26n-seg), SAM 2.1 tiny or EdgeTAM with the same filter, optical flow pooled
+  over the mask (NeuFlow v2 or SEA-RAFT S), a point tracker pooled over the mask (Online TAPIR), an
+  offset head in the style of CenterTrack on our backbone, and ROFT for Stage B.
+- Uncertainty (UB1 to UB7): Gaussian head, deep ensemble, evidential regression, dropout,
+  recalibration after training, conformalized quantile regression, and the covariance of the Kalman
+  filter.
+- Team (TB0 to TB7): the present QWM roll, hold, a Kalman filter for each object and teammate with an
+  uncertainty gate, one learned compensation, and a training at the lag of the test. CoBEVFlow and
+  CDCMA are named in the related work and are not run, because a port to our team is new work.
+
+In Stage A the scale of the image is known, so the perception baselines need no depth model.
 
 ## 11. Measures and statistics
 
@@ -339,8 +363,15 @@ C3 against C5 separates error from calibration. C3 against C8 tests the classica
 - Primary endpoint: the recovered share `R = (S_C3 - S_C0) / (S_C4 - S_C0)` at lag 4 with fast movers.
 - Perception: end-point error in m/s for each speed range, direction error, visible AUROC, mask IoU
   on the patch grid, time for one frame with the hardware named, backbone included.
-- Calibration: coverage of the 50 and 90 percent intervals, the calibration error of the regression,
-  the log score, CRPS, the mean spread, and the risk against coverage.
+- Calibration: coverage of the 50 and 90 percent intervals, the calibration error of the regression
+  (Kuleshov and others 2018), the error against the spread in bins of the spread (Levi and others
+  2019), the log score, CRPS, the mean spread, and the risk against coverage with its area (AURC).
+  AUSE is reported for comparison with flow papers; it measures the ranking only. The covariance of a
+  Kalman filter is checked with NEES.
+- A threshold on the spread is set on a separate split with a risk control method, not by a point
+  estimate (`LITERATURE.md` section 2).
+- External check of the perception part (OPEN): the MOVi data of Kubric, which gives the velocity of
+  each object.
 
 ## 12. Failure modes and the meaning of each result
 
@@ -354,12 +385,16 @@ C3 against C5 separates error from calibration. C3 against C8 tests the classica
 | The spread never matters in E1 | The calibration is not a cause. | Remove it from the message. Decide on velocity alone. |
 | The spread fails under shift | The calibration does not hold outside training. | Conformal wrapper. Report both. |
 | The modular pipeline (C8) equals C3 | The end-to-end model is not needed. | The paper is about the team and the calibration, with a classical perception. |
+| Training at the test lag (C10) removes the staleness loss | The loss came from the lag mismatch, not from missing information. | No headroom for a velocity. Stop, as for J0. |
 | A mover option changes a result at `num_movers = 0` | A defect. | Fix it before any run. A test must hold the old numbers. |
 
 Risks outside the experiments:
 
 - The class moves fast. Four papers of the class are from the four weeks before this design. Part (a)
   can be published by another group. Parts (b) and (c) are slower to copy.
+- The idea of part (c) has a classical form in robot soccer. A reviewer who knows it asks what is
+  new. The answer is the join of section 2 and the test of the cause, and the classical form runs as
+  a baseline.
 - Stage A uses a top-down image. A reviewer can ask for a real camera. Stage B answers this.
 - Most sources of the novelty checks were read in part only. Read each cited work in full before a
   claim enters a paper.
@@ -398,3 +433,5 @@ Steps 1 to 3 need no perception model. They decide if the direction is worth the
 | 6 | The venue and the date. ICML 2027 is six weeks away and the present paper has the priority. | Decide after E0b |
 | 7 | One paper with `lgt`, or a paper apart | A paper apart |
 | 8 | Idea 1 (a decision model in front of the search) | Out of this design. `lgt/NEXT.md` section 4.10.1 holds its state. |
+| 9 | Public data beside our simulator: MOVi for the perception part, and a public delay benchmark for the team part | MOVi yes. A team benchmark only if a reviewer asks, because none has images and transport. |
+| 10 | The list of baselines of `LITERATURE.md` section 5 | The proposal of that section |
