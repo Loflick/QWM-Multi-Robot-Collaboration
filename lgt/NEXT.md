@@ -51,9 +51,10 @@ How to read the state:
 - Exit code 2 of a step is a rule failure (P2 or G1). The job records it and continues.
 - A second start of a job script continues after the finished steps.
 
-State on 2026-12-09, 23:35: both pilots ended with no failure (sections 3.1 and 3.2).
-Experiment A of the pivot ended at 23:28 with no job failure (sections 4.3.1 and 4.3.2).
-Experiment B runs on the CPU for the new pairs files (section 4.5).
+State on 2026-12-09, 23:45: both pilots ended with no failure (sections 3.1 and 3.2).
+The pivot job ended at 23:42 with the line `pivot done` and no job failure. Experiment A is in
+sections 4.3.1 and 4.3.2. Experiment B on the new pairs files is at the end of section 4.4.
+No job of ours runs on this machine now.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -381,6 +382,29 @@ Note for experiment A: this result is a reason to expect that the anchor helps t
 whitening during training. The risk is the unshared content: an anchor on all 31 free dimensions
 makes it as large as the shared content. If the rotation then fails, the next variant is an
 anchor on a latent with few dimensions, not a larger weight.
+
+Second result (2026-12-09, 23:42): experiment B on the four pairs files of experiment A (seed 0,
+weights 0.005 and 0.05, arms on and off). Tables: `explore/out/noise_key/w0.005/` and
+`explore/out/noise_key/w0.05/`.
+
+Median error of the box position on the report scenes, pusher to gripper / gripper to pusher:
+
+| Pairs | ridge | registered `whitened` | whitening and rotation, 8 dimensions | noise key, 8 dimensions | native | no information |
+|---|---|---|---|---|---|---|
+| gate, arm on | 0.11 / 0.10 | 0.10 / 0.10 | 0.17 / 0.14 | 0.41 / 0.38 | 0.06 / 0.08 | 1.27 / 1.28 |
+| anchor 0.005, arm on | 0.26 / 0.27 | 0.25 / 0.27 | 0.81 / 0.65 | 1.06 / 0.81 | 0.09 / 0.12 | 1.28 / 1.28 |
+| anchor 0.005, arm off | 0.28 / 0.26 | 0.27 / 0.26 | 0.69 / 0.53 | 0.76 / 0.66 | 0.13 / 0.15 | 1.27 / 1.28 |
+| anchor 0.05, arm on | 0.92 / 0.58 | 0.92 / 0.58 | 1.02 / 0.84 | 1.07 / 0.92 | 0.11 / 0.16 | 1.26 / 1.30 |
+| anchor 0.05, arm off | 0.65 / 0.46 | 0.64 / 0.46 | 0.83 / 0.66 | 0.87 / 0.74 | 0.11 / 0.20 | 1.28 / 1.29 |
+
+- On the anchor latents the noise key is close to the map without information. It is worse than
+  the ridge map in every row, and it is not better than the whitening without the flow.
+- The largest directions of an anchor latent hold little shared content. The three largest
+  singular values of the whitened cross covariance (8 dimensions) are 1.04, 0.99, 0.90 in the
+  gate. They are 0.71, 0.54, 0.23 at weight 0.005 and 0.55, 0.45, 0.21 at weight 0.05 (arm on).
+- So the anchor in training does not prepare the latents for the noise key. Both halves of the
+  pivot give no support on this seed: the anchor in training (experiment A) and the anchor
+  after training (experiment B).
 
 ### 4.5 Deployment
 
