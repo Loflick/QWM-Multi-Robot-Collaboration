@@ -1,0 +1,57 @@
+== status (last 4 lines)
+2026-12-09 20:47:12 align_off_s0 exit 0
+2026-12-09 21:26:02 swap_off_s0_ab exit 0
+2026-12-09 21:46:51 swap_off_s0_ba exit 0
+2026-12-09 21:46:51 all done; rule failures: none
+== train_gripper_siglip_off_s0
+step=12000 anchor=0.7505 eval_success=0.9336 participation=28.47 
+done: best eval success 0.945 at step 11500, participation 28.22, peak GPU memory 4.39 GiB, 2563 s; pass=True
+== train_gripper_siglip_on_s0
+step=12000 anchor=0.8649 eval_success=0.9805 participation=28.25 
+done: best eval success 0.988 at step 8500, participation 27.78, peak GPU memory 4.39 GiB, 3141 s; pass=True
+== train_pusher_dinov2_off_s0
+step=12000 anchor=1.166 eval_success=0.3945 participation=28.38 
+done: best eval success 0.395 at step 12000, participation 28.38, peak GPU memory 3.75 GiB, 2555 s; pass=True
+== train_pusher_dinov2_on_s0
+step=12000 anchor=0.9884 eval_success=0.4141 participation=28.53 
+done: best eval success 0.438 at step 10500, participation 28.38, peak GPU memory 3.75 GiB, 2480 s; pass=True
+== own_gripper_siglip_off_s0
+mean: success 0.943 [0.931, 0.954] on 1536 episodes
+sample: success 0.946 [0.934, 0.957] on 1536 episodes
+search: success 0.914 [0.900, 0.928] on 1536 episodes
+rule G1 (search success at least 0.7): pass=True
+== own_gripper_siglip_on_s0
+mean: success 0.985 [0.979, 0.991] on 1536 episodes
+sample: success 0.988 [0.982, 0.993] on 1536 episodes
+search: success 0.986 [0.979, 0.992] on 1536 episodes
+rule G1 (search success at least 0.7): pass=True
+== own_pusher_dinov2_off_s0
+mean: success 0.425 [0.401, 0.450] on 1536 episodes
+sample: success 0.752 [0.730, 0.773] on 1536 episodes
+search: success 0.891 [0.876, 0.907] on 1536 episodes
+rule G1 (search success at least 0.7): pass=True
+== own_pusher_dinov2_on_s0
+mean: success 0.413 [0.389, 0.438] on 1536 episodes
+sample: success 0.766 [0.745, 0.788] on 1536 episodes
+search: success 0.846 [0.828, 0.865] on 1536 episodes
+rule G1 (search success at least 0.7): pass=True
+== align_off_s0
+body: shared directions 2 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 0.483, rotation 0.684, ridge 0.275, mean 1.276, native 0.132
+b_to_a: position read median (m): rotation_k4 0.391, rotation 0.534, ridge 0.262, mean 1.286, native 0.147
+== align_on_s0
+body: shared directions 2 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 0.522, rotation 0.822, ridge 0.258, mean 1.275, native 0.090
+b_to_a: position read median (m): rotation_k4 0.320, rotation 0.452, ridge 0.264, mean 1.274, native 0.119
+== swap_off_s0_ab
+search: rotation_k8 0.322, rotation_k31 0.253, ridge 0.650, whitened 0.665, identity 0.000, random 0.102, shuffled_k8 0.089, mean 0.090, oracle 0.867, native 0.914, rotation_k2 0.288, rotation_k3 0.282, rotation_k4 0.288, rotation_k6 0.296, rotation_k16 0.307
+mean: rotation_k8 0.336, rotation_k31 0.253, ridge 0.765, whitened 0.771, identity 0.000, random 0.094, shuffled_k8 0.090, mean 0.087, oracle 0.980, native 0.943
+== swap_off_s0_ba
+search: rotation_k8 0.410, rotation_k31 0.344, ridge 0.727, whitened 0.729, identity 0.000, random 0.080, shuffled_k8 0.101, mean 0.110, oracle 0.908, native 0.891, rotation_k2 0.392, rotation_k3 0.386, rotation_k4 0.383, rotation_k6 0.400, rotation_k16 0.391
+mean: rotation_k8 0.349, rotation_k31 0.297, ridge 0.467, whitened 0.468, identity 0.027, random 0.107, shuffled_k8 0.150, mean 0.158, oracle 0.512, native 0.425
+== swap_on_s0_ab
+search: rotation_k8 0.303, rotation_k31 0.191, ridge 0.769, whitened 0.766, identity 0.000, random 0.097, shuffled_k8 0.078, mean 0.079, oracle 0.992, native 0.986, rotation_k2 0.277, rotation_k3 0.288, rotation_k4 0.288, rotation_k6 0.301, rotation_k16 0.299
+mean: rotation_k8 0.281, rotation_k31 0.177, ridge 0.726, whitened 0.725, identity 0.000, random 0.083, shuffled_k8 0.070, mean 0.077, oracle 0.984, native 0.985
+== swap_on_s0_ba
+search: rotation_k16 0.303, rotation_k31 0.265, ridge 0.633, whitened 0.635, identity 0.014, random 0.102, shuffled_k16 0.070, mean 0.092, oracle 0.837, native 0.846, rotation_k2 0.282, rotation_k3 0.295, rotation_k4 0.289, rotation_k6 0.303, rotation_k8 0.307
+mean: rotation_k16 0.300, rotation_k31 0.270, ridge 0.402, whitened 0.416, identity 0.043, random 0.135, shuffled_k16 0.113, mean 0.146, oracle 0.467, native 0.413
