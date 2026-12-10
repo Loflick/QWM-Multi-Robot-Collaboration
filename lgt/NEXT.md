@@ -65,6 +65,8 @@ State on 2026-12-10, 13:15: rank 8 with weight 0.005 has ended (section 4.8.3). 
 runs and is the last part of the job.
 State on 2026-12-10, 15:00: the job of section 4.8 ended at 14:53 with the line `job done` (section
 4.8.4 holds the last part and the four parts together). No GPU job runs on this machine.
+State on 2026-12-10, 15:04: seeds 1 and 2 of rank 8 run on this machine (section 4.8.5). Do not
+start another GPU job on this machine while they run.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -899,6 +901,34 @@ Reading.
 - The run that decides: seeds 1 and 2 of rank 8 with both weights (four runs of about 1 h 47 min).
   Without them the value 0.86 supports nothing.
 - This is one seed and no claim.
+
+#### 4.8.5 Seeds 1 and 2 at rank 8 (started 2026-12-10, 15:04)
+
+Reason. On seed 0 the anchor raises the registered rotation at rank 8 (section 4.8.4). One seed cannot
+separate this from the difference between two training runs.
+
+Design.
+
+- The job of section 4.8 with `CONFIGS="8:0.005 8:0"` and `ARMS=on`. It runs first with `SEEDS=1` and
+  then with `SEEDS=2`. So the two weights of seed 1 end first, after about 3 h 35 min. The whole job
+  takes about 7 h 10 min.
+- Nothing else changes: frozen backbones, the train arguments of the gate, selection seeds 2000 to
+  2005, report seeds 3000 to 3005. No file of the repository changes.
+- Files: `explore/runs_small/r8_w0.005/` and `explore/runs_small/r8_w0/`, with `_s1` and `_s2` in the
+  names. Each status file gets one more `all done` line for each seed. `explore/runs_small/job_status`
+  gets one `job done` line for each seed.
+- To stop the job: `kill -- -$(cat explore/runs_small/job.pid)`. The next seed then does not start.
+
+Reading, written before the start. It uses the retention of `PLAN.md` and its limits 0.7 and 0.5, for
+`rotation_k` from G to P. On seed 0 the retention is 0.84 with the anchor and 0.25 with no anchor.
+
+- The result of seed 0 repeats if, on seed 1 and on seed 2, the retention is at least 0.7 with the
+  anchor and below 0.5 with no anchor.
+- It does not repeat if the retention with the anchor is below 0.5 on seed 1 or on seed 2.
+- Each other outcome is mixed.
+
+The direction P to G gets the same table and no rule (seed 0: 0.34 and 0.12). A result that repeats
+is three seeds of a test outside the plan. It is no claim. The authors decide what follows.
 
 ### 4.9 Novelty check of the anchor finding (2026-12-10)
 
