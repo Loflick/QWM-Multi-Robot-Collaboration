@@ -54,7 +54,10 @@ How to read the state:
 State on 2026-12-09, 23:45: both pilots ended with no failure (sections 3.1 and 3.2).
 The pivot job ended at 23:42 with the line `pivot done` and no job failure. Experiment A is in
 sections 4.3.1 and 4.3.2. Experiment B on the new pairs files is at the end of section 4.4.
-No job of ours runs on this machine now.
+State on 2026-12-10, 07:45: the test of section 4.8 (`explore/run_small.sh`) runs on this
+machine. Its state is in `explore/runs_small/r<R>_w<W>/logs/status` and, at the end,
+`explore/runs_small/job_status`. The second machine has finished weight 0.005 of experiment C
+(section 4.7.1) and runs weight 0.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -517,6 +520,109 @@ text. No full run on a GPU exists yet. The first minutes of the first training o
 machine are that test.
 
 Limits: one seed. The limit of section 4.3 on Adam holds here too.
+
+#### 4.7.1 Result: weight 0.005, seed 0, second machine (ended 2026-12-10, 04:02)
+
+No job failure. All six runs fail rule G1, so the job makes no swap. Tables:
+`explore/runs_scratch_anchor/w0.005/summary_machine2.txt`.
+
+- Own task, search success: 0.008 to 0.044 in all six runs. Without the anchor the same runs
+  give 0.90 to 1.00 (section 3.1, and weight 0 of this job).
+- The anchor term ends at 1.6 to 3.6 and does not reach its floor of about 0.63. The
+  participation ratio is 18 to 25 (2.1 to 6.3 at weight 0).
+- Position read, median error: each robot reads the box from its own latent at 0.86 to 1.24 m. A
+  map without information gives 1.26 to 1.41 m. At the first weights the own read is 0.12 to
+  0.24 m. So the training with the anchor removes the box position that the encoder holds at its
+  first weights.
+- The pairs share 0 directions after the training (3 and 2 at the first weights).
+- Question C2: no. Questions C1, C3, and C4 have no answer at this weight.
+- Limit: the weight 0.005 comes from a measurement with frozen backbones (section 4.3). For an
+  encoder that trains it is too strong. No lower weight is tested.
+
+Weight 0 of the same job, arm on (done 2026-12-10, 07:00), repeats section 3.1 on a second
+machine. Swap, search success, pusher to gripper and gripper to pusher: `rotation_k` 0.317 and
+0.601 with the shared camera, 0.326 and 0.547 with the own camera; ridge 0.992 and 0.902, 0.981
+and 0.893. Own task: 1.000, 0.895, 0.998. Arm off runs.
+
+### 4.8 Test: the anchor on a latent with few free directions (`explore/small.py`)
+
+Reason. Sections 4.3.1, 4.3.2, and 4.7.1 show one trend: the stronger the anchor, the less the
+two robots agree. The reading: the anchor fills about 28 directions with variance, the robots
+share 3 of them, and content that only one robot holds takes the other directions. This test
+checks a prediction of that reading. If z_w has only as many free directions as the shared
+content, the anchor has no room for other content, and the registered rotation works.
+
+Design.
+
+- `SmallNets` is `Nets` with one change. E_w and f_w end in R outputs, and a fixed matrix places
+  them in a subspace of the 32 dimensions. z_w keeps its size and its LayerNorm, so own_task,
+  pairs, align, and swap run unchanged. The subspace is the same fixed one for every run and
+  holds no information about a robot.
+- The anchor term of section 4.3 reads the R coordinates, so "isotropic" means isotropic inside
+  the subspace.
+- All else as experiment A: frozen backbones, the train arguments of the gate, seed 0. Arm on only.
+- Configurations, in this order: R = 4 with weight 0.005, R = 4 with weight 0, R = 8 with weight
+  0.005, R = 8 with weight 0. Why 4: the robots share 3 directions in the gate, and z_w lies on a
+  sphere, so 4 linear directions give 3 free ones. Why weight 0: it separates the effect of the
+  size from the effect of the anchor.
+- Job `explore/run_small.sh`, launcher `explore/run_small.py`, files
+  `explore/runs_small/r<R>_w<W>/`. No file of `scripts/` or `src/` changes, so a pull does not
+  change a job of the second machine.
+- Read a result with `bash explore/summary.sh explore/runs_small/r4_w0.005`.
+
+Questions.
+
+- S1: does each robot pass rule G1 with R free directions?
+- S2: with the anchor and R = 4, does `rotation_k` keep the native success, as ridge does in the gate?
+- S3: is that from the anchor or from the size? Weight 0 at the same R answers it.
+- S4: does the kept part fall from R = 4 to R = 8 to 31? With 31 it is 0.31 to 0.46 (section 4.3.1).
+
+Limits.
+
+- The LayerNorm keeps z_w on a sphere. With R = 4 that sphere has 3 dimensions, and a Gaussian
+  shape in 4 directions cannot be reached. The anchor then pushes the latent to cover the sphere.
+- The weight 0.005 comes from the measurement with 31 free directions.
+- Two robots that each spread the same content over a sphere can differ by more than a
+  rotation. No source of section 4.9 says which outcome to expect.
+- Seed 0 only. Rule P2 (participation at least 2) can fail at weight 0.
+
+Checks done before the start, all on the CPU: unit checks of `SmallNets` (subspace, rank, norm,
+the floor of the anchor term, a checkpoint does not load into `Nets` or into another rank); the
+six step kinds in smoke mode through the launcher; a flow test of the job script (rule failure,
+failed lane, restart, lock, bad CONFIGS entry). No full GPU run exists before the start.
+
+### 4.9 Novelty check of the anchor finding (2026-12-10)
+
+The finding: an isotropic Gaussian anchor on the world latent lowers the linear agreement
+between two robots that train apart, in step with its weight (shared directions 3, 2, 0), and
+at a high weight, or with an encoder that trains, the robot loses its own task.
+
+Two agents searched the literature with different lenses and did not see each other's result.
+One had the order to refute the novelty. One placed the finding against the published theory.
+Their statements come from opened papers unless marked. Check each quotation before a citation.
+
+- Not found as a whole. No paper measures how SIGReg, VICReg, whitening, or a uniformity loss
+  changes the linear agreement between agents that train apart. No prior work was found for the
+  fall of the shared directions with the weight, for the worse ridge handover, for two robots of
+  different form, or for the cause across agents (content of one robot crowds out the shared content).
+- Published in parts, inside one model. The encoder can satisfy SIGReg with content that the
+  task does not need (arXiv 2611.06901, 2609.04264, 2606.20104). A full isotropic prior is too
+  strong when the latents lie on a manifold of few dimensions (arXiv 2605.09241, abstract only;
+  it is close to section 4.8, so read it before any claim). A high weight collapses the
+  representation (arXiv 2605.26379 and 2603.19312, both at weight 0.5).
+- The theory leaves the finding open. arXiv 2605.26379 gives a latent up to an orthogonal map
+  only for Gaussian true variables, noisy linear transitions, a latent size equal to the number
+  of true variables, and one model. Our setting meets none of these.
+- A caution for our own result. arXiv 2603.19312 states that a final LayerNorm keeps SIGReg from
+  working well, and it uses a BatchNorm projector. Our z_w ends in a LayerNorm. Our term is
+  centered and scaled, which answers the mean and the size, not this point. A reviewer will ask.
+- Contrary evidence: arXiv 2602.19373 reports only benefits of SIGReg in deep RL (abstract only).
+- The closest work without a regularizer: arXiv 2603.02263 (world models with different
+  viewpoints, trained apart, agree up to a near isometry; arXiv marks it as withdrawn).
+- No source predicts that a rotation works when the latent size equals the shared content. So
+  section 4.8 is a test without a theory for either outcome.
+- Not covered: Kornblith et al. 2021, arXiv 2605.30596, 2611.36054, 2311.04056, 2610.20286, the
+  appendices of arXiv 2605.26379, and a full review of work on shared and private subspaces.
 
 ## 5. Second machine
 
