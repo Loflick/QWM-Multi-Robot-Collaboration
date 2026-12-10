@@ -1,41 +1,77 @@
 == status (last 4 lines)
-2026-12-10 01:34:08 pairs_side_gripper_scratch_on_s0 exit 0
-2026-12-10 01:34:49 align_side_gripper_scratch_on_s0 exit 0
-2026-12-10 01:34:49 swap of pusher_scratch_on_s0 and side_gripper_scratch_on_s0 left out: a run failed rule G1
-2026-12-10 01:34:49 arm on done
+2026-12-10 04:00:59 align_gripper_scratch_on_s0_first exit 0
+2026-12-10 04:01:07 pairs_side_gripper_scratch_on_s0_first exit 0
+2026-12-10 04:01:50 align_side_gripper_scratch_on_s0_first exit 0
+2026-12-10 04:01:50 all done; rule failures: own_gripper_scratch_off_s0 own_gripper_scratch_on_s0 own_pusher_scratch_off_s0 own_pusher_scratch_on_s0 own_side_gripper_scratch_off_s0 own_side_gripper_scratch_on_s0 
 == train_gripper_scratch_off_s0
-
+step=3000 anchor=2.374 eval_success=0.1289 participation=20.28 
+done: best eval success 0.129 at step 3000, participation 20.28, encoder drift 1.067, peak GPU memory 1.49 GiB, 3021 s; pass=True
 == train_gripper_scratch_on_s0
 step=3000 anchor=2.21 eval_success=0.09375 participation=22.18 
 done: best eval success 0.109 at step 1500, participation 27.44, encoder drift 1.037, peak GPU memory 1.49 GiB, 3600 s; pass=True
 == train_pusher_scratch_off_s0
-
+step=12000 anchor=2.525 eval_success=0.01172 participation=18.3 
+done: best eval success 0.027 at step 8000, participation 19.29, encoder drift 1.291, peak GPU memory 1.49 GiB, 8558 s; pass=True
 == train_pusher_scratch_on_s0
 step=12000 anchor=1.648 eval_success=0.007812 participation=25.11 
 done: best eval success 0.020 at step 8000, participation 24.90, encoder drift 1.031, peak GPU memory 1.49 GiB, 9115 s; pass=True
+== train_side_gripper_scratch_off_s0
+step=3000 anchor=3.601 eval_success=0.1289 participation=18.76 
+done: best eval success 0.129 at step 3000, participation 18.76, encoder drift 1.192, peak GPU memory 1.64 GiB, 3060 s; pass=True
 == train_side_gripper_scratch_on_s0
 step=3000 anchor=2.114 eval_success=0.04688 participation=20.88 
 done: best eval success 0.098 at step 1500, participation 24.24, encoder drift 1.195, peak GPU memory 1.64 GiB, 3052 s; pass=True
+== own_gripper_scratch_off_s0
+mean: success 0.093 [0.079, 0.108] on 1536 episodes
+sample: success 0.137 [0.120, 0.154] on 1536 episodes
+search: success 0.029 [0.021, 0.038] on 1536 episodes
+rule G1 (search success at least 0.7): pass=False
 == own_gripper_scratch_on_s0
 mean: success 0.070 [0.057, 0.083] on 1536 episodes
 sample: success 0.123 [0.107, 0.140] on 1536 episodes
 search: success 0.044 [0.035, 0.055] on 1536 episodes
+rule G1 (search success at least 0.7): pass=False
+== own_pusher_scratch_off_s0
+mean: success 0.026 [0.018, 0.035] on 1536 episodes
+sample: success 0.012 [0.007, 0.018] on 1536 episodes
+search: success 0.017 [0.011, 0.023] on 1536 episodes
 rule G1 (search success at least 0.7): pass=False
 == own_pusher_scratch_on_s0
 mean: success 0.019 [0.012, 0.026] on 1536 episodes
 sample: success 0.006 [0.003, 0.010] on 1536 episodes
 search: success 0.008 [0.004, 0.012] on 1536 episodes
 rule G1 (search success at least 0.7): pass=False
+== own_side_gripper_scratch_off_s0
+mean: success 0.103 [0.088, 0.118] on 1536 episodes
+sample: success 0.103 [0.088, 0.118] on 1536 episodes
+search: success 0.038 [0.029, 0.048] on 1536 episodes
+rule G1 (search success at least 0.7): pass=False
 == own_side_gripper_scratch_on_s0
 mean: success 0.092 [0.078, 0.107] on 1536 episodes
 sample: success 0.098 [0.084, 0.113] on 1536 episodes
 search: success 0.010 [0.005, 0.015] on 1536 episodes
 rule G1 (search success at least 0.7): pass=False
+== align_gripper_scratch_off_s0
+body: shared directions 0 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 1.277, rotation 1.415, ridge 1.268, mean 1.269, native 1.019
+b_to_a: position read median (m): rotation_k4 1.280, rotation 1.565, ridge 1.255, mean 1.256, native 1.243
 == align_gripper_scratch_on_s0
 body: shared directions 0 paired, 0 reverse
 a_to_b: position read median (m): rotation_k4 1.262, rotation 1.400, ridge 1.275, mean 1.276, native 0.918
 b_to_a: position read median (m): rotation_k4 1.254, rotation 1.378, ridge 1.282, mean 1.283, native 1.111
+== align_gripper_scratch_on_s0_first
+body: shared directions 3 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 0.394, rotation 0.241, ridge 0.185, mean 1.280, native 0.136
+b_to_a: position read median (m): rotation_k4 0.382, rotation 0.269, ridge 0.192, mean 1.277, native 0.122
+== align_side_gripper_scratch_off_s0
+body: shared directions 0 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 1.418, rotation 1.483, ridge 1.414, mean 1.414, native 1.154
+b_to_a: position read median (m): rotation_k4 1.301, rotation 1.531, ridge 1.256, mean 1.256, native 1.243
 == align_side_gripper_scratch_on_s0
 body: shared directions 0 paired, 0 reverse
 a_to_b: position read median (m): rotation_k4 1.346, rotation 1.623, ridge 1.375, mean 1.375, native 0.864
 b_to_a: position read median (m): rotation_k4 1.240, rotation 1.388, ridge 1.283, mean 1.283, native 1.111
+== align_side_gripper_scratch_on_s0_first
+body: shared directions 2 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 0.413, rotation 0.420, ridge 0.253, mean 1.290, native 0.236
+b_to_a: position read median (m): rotation_k4 0.465, rotation 0.443, ridge 0.322, mean 1.277, native 0.122
