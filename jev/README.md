@@ -25,8 +25,15 @@ Munish proposed the idea on 2026-12-10. Three rounds of novelty checks followed.
 
 ## State of the git work
 
-This folder lives in a git working tree apart from the main checkout, so that it does not touch the
-tree of the jobs that run. The working tree becomes the branch `jev` when the present experiments end.
+The branch `jev` holds this folder. It starts from commit `bcf669e` of the branch `Munish`.
+
+- First push: 2026-12-10, while the last part of the small latent test of `lgt/NEXT.md` section 4.8
+  still runs.
+- Second push: when that part ends. It merges the branch `Munish` of that time, so `jev` then holds
+  the final results of `lgt/`.
+
+On the first machine this folder lives in a git working tree apart from the main checkout, so that
+it does not touch the tree of the jobs that run.
 
 ## Rules
 
