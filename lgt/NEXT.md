@@ -51,8 +51,9 @@ How to read the state:
 - Exit code 2 of a step is a rule failure (P2 or G1). The job records it and continues.
 - A second start of a job script continues after the finished steps.
 
-State on 2026-12-09, 18:10: both pilots ended with no failure (sections 3.1 and 3.2).
-Experiment A of the pivot runs on this machine (section 4.5).
+State on 2026-12-09, 22:40: both pilots ended with no failure (sections 3.1 and 3.2).
+Experiment A of the pivot runs on this machine (section 4.5). Its weight 0.005 ended at 21:46
+(section 4.3.1). Its weight 0.05 runs, and the pusher of arm on failed rule G1 there.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -241,6 +242,56 @@ linear map works". The result that would carry a paper is experiment C (section 
 anchor on the encoder from random weights, where one robot has a camera of its own and the pixel
 controls fail under a rotation. On 2026-12-09 Munish asked for its code for the second machine,
 so experiment C does not wait for questions 1 and 2.
+
+#### 4.3.1 Result: weight 0.005, seed 0 (ended 2026-12-09, 21:46)
+
+No job failure. All four runs pass rule G1. Tables: `explore/runs_anchor/w0.005/summary_machine1.txt`.
+
+Own task, search success (gate, seed 0, in brackets): pusher on 0.846 (0.939), pusher off 0.891
+(0.933), gripper on 0.986 (0.999), gripper off 0.914 (0.998). The anchor term ends at 0.75 to
+1.17 (floor about 0.63), and the participation ratio in the training log is about 28.
+
+Swap, search success. P is the pusher and G is the gripper.
+
+| Arm | Direction | Run | `rotation_k` | ridge | `whitened` | oracle | native |
+|---|---|---|---|---|---|---|---|
+| on | P to G | gate | 0.354 | 0.986 | 0.987 | 1.000 | 0.999 |
+| on | P to G | anchor 0.005 | 0.303 | 0.769 | 0.766 | 0.992 | 0.986 |
+| on | G to P | gate | 0.544 | 0.908 | 0.902 | 0.940 | 0.939 |
+| on | G to P | anchor 0.005 | 0.303 | 0.633 | 0.635 | 0.837 | 0.846 |
+| off | P to G | gate | 0.295 | 0.988 | 0.988 | 0.997 | 0.998 |
+| off | P to G | anchor 0.005 | 0.322 | 0.650 | 0.665 | 0.867 | 0.914 |
+| off | G to P | gate | 0.596 | 0.927 | 0.936 | 0.944 | 0.933 |
+| off | G to P | anchor 0.005 | 0.410 | 0.727 | 0.729 | 0.908 | 0.891 |
+
+Position read, median error in m, P to G / G to P:
+
+| Arm | Run | `rotation_k4` | ridge | native | Shared directions |
+|---|---|---|---|---|---|
+| on | gate | 0.455 / 0.376 | 0.106 / 0.097 | 0.062 / 0.078 | 3 |
+| on | anchor 0.005 | 0.522 / 0.320 | 0.258 / 0.264 | 0.090 / 0.119 | 2 |
+| off | anchor 0.005 | 0.483 / 0.391 | 0.275 / 0.262 | 0.132 / 0.147 | 2 |
+
+Answers to the questions of section 4.3, for this weight and this one seed:
+
+- Question 1: no. `rotation_k` keeps 0.31 to 0.46 of the native success. The anchor does not
+  make the registered rotation work.
+- The anchor does flatten each latent. On the pair scenes the ratio of the largest to the 28th
+  eigenvalue is 6 and 8, against 511 and 22,734 in the gate. So the shape was not the missing
+  part.
+- The linear maps get worse. Ridge and `whitened` keep 0.71 to 0.82 of the native success. In
+  the gate they keep 0.96 to 1.00.
+- Question 2: yes at this weight, with a cost. The pusher and the gripper of arm off lose 0.04
+  to 0.09 of own task success against the gate.
+- Question 3: no steady difference between the arms. Under `rotation_k`, arm off is equal or
+  higher (0.322 and 0.410 against 0.303 and 0.303). This is the reverse of the two pilots.
+- A reading, not a test: the anchor fills about 28 directions with variance, and the two robots
+  share 2 of them. The note at the end of section 4.4 names this risk. Its next variant is an
+  anchor on a latent with few dimensions. No such run is planned yet.
+
+Weight 0.05, state at 22:40: the pusher of arm on fails rule G1 (search success 0.299, limit
+0.7). The job then makes the pairs and the maps of arm on and leaves out its swaps, as in the
+gate. The trainings of the gripper (arm on) and of the pusher (arm off) run.
 
 ### 4.4 Experiment B: the anchor after training (`explore/noise_key.py`)
 

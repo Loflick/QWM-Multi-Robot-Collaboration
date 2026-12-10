@@ -1,0 +1,19 @@
+2026-12-09 18:03:17 train_gripper_siglip_on_s0 exit 1
+2026-12-09 18:03:17 failed: the gripper lane of weight 0.005; the other lane goes on; read the last log in explore/runs_anchor/w0.005/logs
+2026-12-09 18:48:34 train_pusher_dinov2_on_s0 exit 0
+2026-12-09 18:51:05 own_pusher_dinov2_on_s0 exit 0
+2026-12-09 18:59:36 train_gripper_siglip_on_s0 exit 0
+2026-12-09 19:01:33 own_gripper_siglip_on_s0 exit 0
+2026-12-09 19:33:45 train_pusher_dinov2_off_s0 exit 0
+2026-12-09 19:36:14 own_pusher_dinov2_off_s0 exit 0
+2026-12-09 19:44:22 train_gripper_siglip_off_s0 exit 0
+2026-12-09 19:46:00 own_gripper_siglip_off_s0 exit 0
+2026-12-09 19:46:11 pairs_on_s0 exit 0
+2026-12-09 19:46:35 align_on_s0 exit 0
+2026-12-09 20:24:56 swap_on_s0_ab exit 0
+2026-12-09 20:46:36 swap_on_s0_ba exit 0
+2026-12-09 20:46:48 pairs_off_s0 exit 0
+2026-12-09 20:47:12 align_off_s0 exit 0
+2026-12-09 21:26:02 swap_off_s0_ab exit 0
+2026-12-09 21:46:51 swap_off_s0_ba exit 0
+2026-12-09 21:46:51 all done; rule failures: none
