@@ -675,6 +675,71 @@ confidence on a plan or on a goal that passes between the robots. The prior work
 calibration research. Idea 2 is a perception model, and the Jev kind adds no part to it. The decision
 about these ideas is open and belongs to Munish and Logan.
 
+#### 4.10.1 Second round: the two ideas as pivots, in the QWM team setting (2026-12-10)
+
+Correction of section 4.10. The first round had two faults. It gave the agents the two robot goal transfer
+of `lgt/`, but the ideas refer to QWM: a team of robots of different form, each with a belief from stale
+teammate messages and a tree search over a learned latent world model (`docs/design.md` section 7). The
+reading of section 4.10 also judged the fit to the present paper. The ideas are pivots for the time after
+the test of section 4.8 and after the jobs of the second machine, and the question was novelty. Two more
+agents checked the ideas in the QWM setting, each told to refute (29 and 26 tool calls). They read
+abstracts and short excerpts. Check each source before a citation.
+
+How much is the model class applied to robots: very little. The class is about three months old. Found:
+arXiv 2610.01834, two hobby repositories (`embodied-jev`, `jev-drone`), and text agents. Not found: a use
+with a learned world model, a use in a robot team, a use for training.
+
+Idea 1 in QWM terms. The search of QWM gives about 18 points over the policy, and its cost grows with the
+candidates, the depth, and the robots. `qwm/search.py` holds a hand-made gate that decides at each step
+whether a robot searches. The idea puts a learned decision with a calibrated probability in this place,
+and uses the results of the search as training targets.
+
+- Published, when to plan: Adaptive Online Planning (arXiv 1912.01188; a value ensemble decides when to
+  plan; our hand-made gate is close to it, so do not claim the gate), "When to Plan" (arXiv 2607.16421),
+  "Think Fast!" (AAMAS 2026). All are for one agent.
+- Published, a search as the teacher of a policy: MAZero (arXiv 2405.11778, central planning), Neural Tree
+  Expansion (arXiv 2104.09705, a robot team, decentralized), decentralized MCTS with teammate models
+  (arXiv 2003.08727).
+- Published, a decision model that prices the slow path: "The Value of Thinking" (arXiv 2611.16961),
+  without robots and without a search.
+- Close for a team: DWM-RO (arXiv 2511.05972) has a world model for each agent and a gate from an
+  uncertainty, but the gate starts coordination at the edge, not a search.
+- Not found: a calibrated decision model that, for each robot of a decentralized team of different form,
+  selects between an action at once and a search (and the depth), where the search runs on a learned
+  latent world model that imagines the teammates, and where the outcomes of the search train the gate.
+- Open: arXiv 2610.20442 ("Towards Agentic Robots") is a survey. Its abstract names no decision model.
+  The full text is not read.
+
+Idea 2 in QWM terms. A robot of the team gets each object and its velocity relative to the robot, in real
+time, with a calibrated confidence. One use: a robot moves a stale teammate message forward in time with
+the velocity.
+
+- Published, objects with velocity in real time: StreamPETR (arXiv 2303.11926, 31.7 frames in one second,
+  driving), CenterTrack (arXiv 2004.01177, 22 frames in one second), ROFT (arXiv 2111.03821, RGB-D).
+- Published, motion that corrects stale messages: CoBEVFlow (arXiv 2309.16940) aligns delayed messages
+  between vehicles. This is the nearest prior work for the use in a team. In multi-agent learning:
+  arXiv 2605.26286, without images.
+- Published, velocity as the input of a world model: AHEAD (arXiv 2606.02486), for each patch and not for
+  each object.
+- Not found: a System One model with a mask, a motion, or a velocity output. Three checks agree. Objev,
+  d3-ultra, Clef, Jev-Omni, MJev-Spatial, and PlayJev have none on their own pages.
+- Not found: a calibrated confidence on the velocity of each object from a camera. Two searches only.
+- Not found: a robot team that moves a stale message forward with such a model in a planner with a latent
+  world model.
+- Speed: open image models report 26 to 39 ms for one image on a large GPU. These are their own numbers.
+
+Reading (novelty only).
+
+- Idea 1: low to medium. Each part is published. The combination in a decentralized team is not found.
+  The risk: a reviewer reads it as a learned gate.
+- Idea 2: medium, and the stronger of the two. The claim cannot be the velocity of an object. The claim
+  is one model in real time with typed and calibrated object and velocity outputs, which a team uses to
+  keep stale messages of value. CoBEVFlow is the work to cite and to exceed.
+
+Not covered: KataGo playout cap, MuZero Reanalyse, EfficientZero, Thinker, PonderNet, Dec-MCTS; the rates
+of event camera models; velocity heads on LiDAR; the models VideoJev and VLX-Decide; one AAAI 2025 paper
+that refused the fetch. No experiment runs for this section. The decision belongs to Munish and Logan.
+
 ## 5. Second machine
 
 For Logan: a machine with one RTX 5090, set up from git alone. The first machine can become
