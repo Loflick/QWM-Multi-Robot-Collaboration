@@ -544,6 +544,43 @@ machine. Swap, search success, pusher to gripper and gripper to pusher: `rotatio
 0.601 with the shared camera, 0.326 and 0.547 with the own camera; ridge 0.992 and 0.902, 0.981
 and 0.893. Own task: 1.000, 0.895, 0.998. Arm off runs.
 
+#### 4.7.2 Result: weight 0, seed 0, second machine (ended 2026-12-10, 10:01)
+
+Experiment C with a trained encoder and no anchor. Files: `explore/runs_scratch_anchor/w0/`
+(`summary_machine2.txt` and the JSON files). No rule failed. This is the control of section 4.7.1.
+
+Own task, search success: gripper 1.000 (on) and 1.000 (off), pusher 0.895 (on) and 0.781 (off), side
+gripper 0.998 (on) and 0.997 (off).
+
+Swap, search success on the report seeds. "Shared" is the pair pusher and gripper with one camera.
+"Own" is the pair pusher and side gripper, each with its own camera.
+
+| Arm | Camera | Direction | `rotation_k` | ridge | `whitened` | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|---|
+| on | shared | P to G | 0.317 | 0.992 | 0.992 | 1.000 | 0.32 | 0.99 |
+| on | shared | G to P | 0.601 | 0.902 | 0.900 | 0.895 | 0.67 | 1.01 |
+| on | own | P to G | 0.326 | 0.981 | 0.981 | 0.998 | 0.33 | 0.98 |
+| on | own | G to P | 0.547 | 0.893 | 0.890 | 0.895 | 0.61 | 1.00 |
+| off | shared | P to G | 0.255 | 0.984 | 0.985 | 1.000 | 0.26 | 0.98 |
+| off | shared | G to P | 0.396 | 0.781 | 0.774 | 0.781 | 0.51 | 1.00 |
+| off | own | P to G | 0.273 | 0.988 | 0.988 | 0.997 | 0.27 | 0.99 |
+| off | own | G to P | 0.393 | 0.785 | 0.762 | 0.781 | 0.50 | 1.01 |
+
+Shared directions: 3 to 4 paired in every pair. Position read through ridge: 0.08 to 0.12 m, close to
+the read of the own latent (0.04 to 0.10 m).
+
+Reading.
+
+- With a trained encoder and no anchor, a linear map (ridge, `whitened`) keeps the full native success
+  in all eight cases. The plain rotation keeps 0.26 to 0.67.
+- The own camera does not lower the result against the shared camera.
+- Arm on is above arm off for the plain rotation in all four comparisons: 0.32 against 0.26, 0.67
+  against 0.51, 0.33 against 0.27, 0.61 against 0.50 (share of native). This is in the direction of the
+  narrow form of H2 (prediction helps the plain rotation). It is one seed and no claim.
+- Experiment C as a whole: the anchor at weight 0.005 removes the task itself when the encoder trains
+  (section 4.7.1: all six runs fail rule G1). Without the anchor the task and the linear handover
+  are whole.
+
 ### 4.8 Test: the anchor on a latent with few free directions (`explore/small.py`)
 
 Reason. Sections 4.3.1, 4.3.2, and 4.7.1 show one trend: the stronger the anchor, the less the
