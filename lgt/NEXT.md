@@ -51,9 +51,9 @@ How to read the state:
 - Exit code 2 of a step is a rule failure (P2 or G1). The job records it and continues.
 - A second start of a job script continues after the finished steps.
 
-State on 2026-12-09, 22:40: both pilots ended with no failure (sections 3.1 and 3.2).
-Experiment A of the pivot runs on this machine (section 4.5). Its weight 0.005 ended at 21:46
-(section 4.3.1). Its weight 0.05 runs, and the pusher of arm on failed rule G1 there.
+State on 2026-12-09, 23:35: both pilots ended with no failure (sections 3.1 and 3.2).
+Experiment A of the pivot ended at 23:28 with no job failure (sections 4.3.1 and 4.3.2).
+Experiment B runs on the CPU for the new pairs files (section 4.5).
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -289,9 +289,35 @@ Answers to the questions of section 4.3, for this weight and this one seed:
   share 2 of them. The note at the end of section 4.4 names this risk. Its next variant is an
   anchor on a latent with few dimensions. No such run is planned yet.
 
-Weight 0.05, state at 22:40: the pusher of arm on fails rule G1 (search success 0.299, limit
-0.7). The job then makes the pairs and the maps of arm on and leaves out its swaps, as in the
-gate. The trainings of the gripper (arm on) and of the pusher (arm off) run.
+#### 4.3.2 Result: weight 0.05, seed 0 (ended 2026-12-09, 23:28)
+
+No job failure. The pusher fails rule G1 in both arms, so the job makes no swap at this weight,
+as in the gate. Tables: `explore/runs_anchor/w0.05/summary_machine1.txt`.
+
+Own task, search success (gate, seed 0, in brackets): pusher on 0.299 (0.939), pusher off 0.520
+(0.933), gripper on 0.967 (0.999), gripper off 0.993 (0.998). The limit of rule G1 is 0.7. The
+anchor term ends at 0.66 to 0.82, and the participation ratio in the training log is about 29.
+
+Position read, median error in m, P to G / G to P:
+
+| Arm | `rotation_k4` | ridge | mean (no information) | native | Shared directions |
+|---|---|---|---|---|---|
+| on | 0.986 / 0.609 | 0.915 / 0.578 | 1.267 / 1.306 | 0.112 / 0.160 | 0 |
+| off | 0.720 / 0.581 | 0.647 / 0.472 | 1.278 / 1.286 | 0.114 / 0.203 | 0 |
+
+- Question 2: no at this weight. The pusher loses its own task in both arms.
+- The maps get much worse. The ridge map reads the box at 0.47 to 0.92 m. It gives 0.26 m at
+  weight 0.005 and 0.10 m in the gate. Each robot still reads the box from its own latent
+  (0.11 to 0.20 m).
+- The two latents share no direction by the rule of the align step (2 at weight 0.005, 3 in the
+  gate).
+- So a stronger anchor moves the two latents apart. The trend with the weight has the wrong
+  direction for question 1. A larger weight is not a variant to try.
+
+Experiment A on seed 0, both weights: the anchor on the full latent in training does not lead
+to the registered rotation, and it costs the linear maps and the own task of the pusher. Seed 1
+runs on the second machine (section 5.2). The open variant is the anchor on a latent with few
+dimensions (end of section 4.4). No such run is planned yet.
 
 ### 4.4 Experiment B: the anchor after training (`explore/noise_key.py`)
 

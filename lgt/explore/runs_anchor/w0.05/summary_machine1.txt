@@ -1,0 +1,45 @@
+== status (last 4 lines)
+2026-12-09 23:27:37 pairs_off_s0 exit 0
+2026-12-09 23:28:02 align_off_s0 exit 0
+2026-12-09 23:28:02 swap of pusher_dinov2_off_s0 and gripper_siglip_off_s0 left out: a run failed rule G1
+2026-12-09 23:28:02 all done; rule failures: own_pusher_dinov2_off_s0 own_pusher_dinov2_on_s0 
+== train_gripper_siglip_off_s0
+step=12000 anchor=0.7864 eval_success=0.9922 participation=28.68 
+done: best eval success 1.000 at step 9000, participation 28.53, peak GPU memory 4.39 GiB, 2567 s; pass=True
+== train_gripper_siglip_on_s0
+step=12000 anchor=0.7289 eval_success=0.9922 participation=28.74 
+done: best eval success 1.000 at step 11000, participation 28.67, peak GPU memory 4.39 GiB, 3219 s; pass=True
+== train_pusher_dinov2_off_s0
+step=12000 anchor=0.6565 eval_success=0.2891 participation=29.46 
+done: best eval success 0.289 at step 12000, participation 29.46, peak GPU memory 3.75 GiB, 2549 s; pass=True
+== train_pusher_dinov2_on_s0
+step=12000 anchor=0.822 eval_success=0.2461 participation=29.68 
+done: best eval success 0.262 at step 10500, participation 29.72, peak GPU memory 3.75 GiB, 2484 s; pass=True
+== own_gripper_siglip_off_s0
+mean: success 0.995 [0.992, 0.999] on 1536 episodes
+sample: success 0.995 [0.991, 0.998] on 1536 episodes
+search: success 0.993 [0.988, 0.997] on 1536 episodes
+rule G1 (search success at least 0.7): pass=True
+== own_gripper_siglip_on_s0
+mean: success 0.997 [0.993, 0.999] on 1536 episodes
+sample: success 0.998 [0.995, 1.000] on 1536 episodes
+search: success 0.967 [0.958, 0.975] on 1536 episodes
+rule G1 (search success at least 0.7): pass=True
+== own_pusher_dinov2_off_s0
+mean: success 0.301 [0.279, 0.325] on 1536 episodes
+sample: success 0.415 [0.390, 0.439] on 1536 episodes
+search: success 0.520 [0.495, 0.545] on 1536 episodes
+rule G1 (search success at least 0.7): pass=False
+== own_pusher_dinov2_on_s0
+mean: success 0.247 [0.225, 0.268] on 1536 episodes
+sample: success 0.370 [0.346, 0.395] on 1536 episodes
+search: success 0.299 [0.275, 0.322] on 1536 episodes
+rule G1 (search success at least 0.7): pass=False
+== align_off_s0
+body: shared directions 0 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 0.720, rotation 0.952, ridge 0.647, mean 1.278, native 0.114
+b_to_a: position read median (m): rotation_k4 0.581, rotation 0.602, ridge 0.472, mean 1.286, native 0.203
+== align_on_s0
+body: shared directions 0 paired, 0 reverse
+a_to_b: position read median (m): rotation_k4 0.986, rotation 1.090, ridge 0.915, mean 1.267, native 0.112
+b_to_a: position read median (m): rotation_k4 0.609, rotation 0.796, ridge 0.578, mean 1.306, native 0.160
