@@ -51,9 +51,16 @@ How to read the state:
 - Exit code 2 of a step is a rule failure (P2 or G1). The job records it and continues.
 - A second start of a job script continues after the finished steps.
 
-State on 2026-12-09, 22:40: both pilots ended with no failure (sections 3.1 and 3.2).
-Experiment A of the pivot runs on this machine (section 4.5). Its weight 0.005 ended at 21:46
-(section 4.3.1). Its weight 0.05 runs, and the pusher of arm on failed rule G1 there.
+State on 2026-12-09, 23:45: both pilots ended with no failure (sections 3.1 and 3.2).
+The pivot job ended at 23:42 with the line `pivot done` and no job failure. Experiment A is in
+sections 4.3.1 and 4.3.2. Experiment B on the new pairs files is at the end of section 4.4.
+State on 2026-12-10, 07:45: the test of section 4.8 (`explore/run_small.sh`) runs on this
+machine. Its state is in `explore/runs_small/r<R>_w<W>/logs/status` and, at the end,
+`explore/runs_small/job_status`. The second machine has finished weight 0.005 of experiment C
+(section 4.7.1) and runs weight 0.
+State on 2026-12-10, 11:25: the second machine has finished weight 0 of experiment C (section
+4.7.2). The test of section 4.8 has finished rank 4 with both weights (sections 4.8.1 and 4.8.2)
+and runs rank 8 with weight 0.005. Rank 8 with weight 0 follows.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -289,9 +296,35 @@ Answers to the questions of section 4.3, for this weight and this one seed:
   share 2 of them. The note at the end of section 4.4 names this risk. Its next variant is an
   anchor on a latent with few dimensions. No such run is planned yet.
 
-Weight 0.05, state at 22:40: the pusher of arm on fails rule G1 (search success 0.299, limit
-0.7). The job then makes the pairs and the maps of arm on and leaves out its swaps, as in the
-gate. The trainings of the gripper (arm on) and of the pusher (arm off) run.
+#### 4.3.2 Result: weight 0.05, seed 0 (ended 2026-12-09, 23:28)
+
+No job failure. The pusher fails rule G1 in both arms, so the job makes no swap at this weight,
+as in the gate. Tables: `explore/runs_anchor/w0.05/summary_machine1.txt`.
+
+Own task, search success (gate, seed 0, in brackets): pusher on 0.299 (0.939), pusher off 0.520
+(0.933), gripper on 0.967 (0.999), gripper off 0.993 (0.998). The limit of rule G1 is 0.7. The
+anchor term ends at 0.66 to 0.82, and the participation ratio in the training log is about 29.
+
+Position read, median error in m, P to G / G to P:
+
+| Arm | `rotation_k4` | ridge | mean (no information) | native | Shared directions |
+|---|---|---|---|---|---|
+| on | 0.986 / 0.609 | 0.915 / 0.578 | 1.267 / 1.306 | 0.112 / 0.160 | 0 |
+| off | 0.720 / 0.581 | 0.647 / 0.472 | 1.278 / 1.286 | 0.114 / 0.203 | 0 |
+
+- Question 2: no at this weight. The pusher loses its own task in both arms.
+- The maps get much worse. The ridge map reads the box at 0.47 to 0.92 m. It gives 0.26 m at
+  weight 0.005 and 0.10 m in the gate. Each robot still reads the box from its own latent
+  (0.11 to 0.20 m).
+- The two latents share no direction by the rule of the align step (2 at weight 0.005, 3 in the
+  gate).
+- So a stronger anchor moves the two latents apart. The trend with the weight has the wrong
+  direction for question 1. A larger weight is not a variant to try.
+
+Experiment A on seed 0, both weights: the anchor on the full latent in training does not lead
+to the registered rotation, and it costs the linear maps and the own task of the pusher. Seed 1
+runs on the second machine (section 5.2). The open variant is the anchor on a latent with few
+dimensions (end of section 4.4). No such run is planned yet.
 
 ### 4.4 Experiment B: the anchor after training (`explore/noise_key.py`)
 
@@ -355,6 +388,29 @@ Note for experiment A: this result is a reason to expect that the anchor helps t
 whitening during training. The risk is the unshared content: an anchor on all 31 free dimensions
 makes it as large as the shared content. If the rotation then fails, the next variant is an
 anchor on a latent with few dimensions, not a larger weight.
+
+Second result (2026-12-09, 23:42): experiment B on the four pairs files of experiment A (seed 0,
+weights 0.005 and 0.05, arms on and off). Tables: `explore/out/noise_key/w0.005/` and
+`explore/out/noise_key/w0.05/`.
+
+Median error of the box position on the report scenes, pusher to gripper / gripper to pusher:
+
+| Pairs | ridge | registered `whitened` | whitening and rotation, 8 dimensions | noise key, 8 dimensions | native | no information |
+|---|---|---|---|---|---|---|
+| gate, arm on | 0.11 / 0.10 | 0.10 / 0.10 | 0.17 / 0.14 | 0.41 / 0.38 | 0.06 / 0.08 | 1.27 / 1.28 |
+| anchor 0.005, arm on | 0.26 / 0.27 | 0.25 / 0.27 | 0.81 / 0.65 | 1.06 / 0.81 | 0.09 / 0.12 | 1.28 / 1.28 |
+| anchor 0.005, arm off | 0.28 / 0.26 | 0.27 / 0.26 | 0.69 / 0.53 | 0.76 / 0.66 | 0.13 / 0.15 | 1.27 / 1.28 |
+| anchor 0.05, arm on | 0.92 / 0.58 | 0.92 / 0.58 | 1.02 / 0.84 | 1.07 / 0.92 | 0.11 / 0.16 | 1.26 / 1.30 |
+| anchor 0.05, arm off | 0.65 / 0.46 | 0.64 / 0.46 | 0.83 / 0.66 | 0.87 / 0.74 | 0.11 / 0.20 | 1.28 / 1.29 |
+
+- On the anchor latents the noise key is close to the map without information. It is worse than
+  the ridge map in every row, and it is not better than the whitening without the flow.
+- The largest directions of an anchor latent hold little shared content. The three largest
+  singular values of the whitened cross covariance (8 dimensions) are 1.04, 0.99, 0.90 in the
+  gate. They are 0.71, 0.54, 0.23 at weight 0.005 and 0.55, 0.45, 0.21 at weight 0.05 (arm on).
+- So the anchor in training does not prepare the latents for the noise key. Both halves of the
+  pivot give no support on this seed: the anchor in training (experiment A) and the anchor
+  after training (experiment B).
 
 ### 4.5 Deployment
 
@@ -467,6 +523,426 @@ text. No full run on a GPU exists yet. The first minutes of the first training o
 machine are that test.
 
 Limits: one seed. The limit of section 4.3 on Adam holds here too.
+
+#### 4.7.1 Result: weight 0.005, seed 0, second machine (ended 2026-12-10, 04:02)
+
+No job failure. All six runs fail rule G1, so the job makes no swap. Tables:
+`explore/runs_scratch_anchor/w0.005/summary_machine2.txt`.
+
+- Own task, search success: 0.008 to 0.044 in all six runs. Without the anchor the same runs
+  give 0.90 to 1.00 (section 3.1, and weight 0 of this job).
+- The anchor term ends at 1.6 to 3.6 and does not reach its floor of about 0.63. The
+  participation ratio is 18 to 25 (2.1 to 6.3 at weight 0).
+- Position read, median error: each robot reads the box from its own latent at 0.86 to 1.24 m. A
+  map without information gives 1.26 to 1.41 m. At the first weights the own read is 0.12 to
+  0.24 m. So the training with the anchor removes the box position that the encoder holds at its
+  first weights.
+- The pairs share 0 directions after the training (3 and 2 at the first weights).
+- Question C2: no. Questions C1, C3, and C4 have no answer at this weight.
+- Limit: the weight 0.005 comes from a measurement with frozen backbones (section 4.3). For an
+  encoder that trains it is too strong. No lower weight is tested.
+
+Weight 0 of the same job, arm on (done 2026-12-10, 07:00), repeats section 3.1 on a second
+machine. Swap, search success, pusher to gripper and gripper to pusher: `rotation_k` 0.317 and
+0.601 with the shared camera, 0.326 and 0.547 with the own camera; ridge 0.992 and 0.902, 0.981
+and 0.893. Own task: 1.000, 0.895, 0.998. Arm off runs.
+
+#### 4.7.2 Result: weight 0, seed 0, second machine (ended 2026-12-10, 10:01)
+
+Experiment C with a trained encoder and no anchor. Files: `explore/runs_scratch_anchor/w0/`
+(`summary_machine2.txt` and the JSON files). No rule failed. This is the control of section 4.7.1.
+
+Own task, search success: gripper 1.000 (on) and 1.000 (off), pusher 0.895 (on) and 0.781 (off), side
+gripper 0.998 (on) and 0.997 (off).
+
+Swap, search success on the report seeds. "Shared" is the pair pusher and gripper with one camera.
+"Own" is the pair pusher and side gripper, each with its own camera.
+
+| Arm | Camera | Direction | `rotation_k` | ridge | `whitened` | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|---|
+| on | shared | P to G | 0.317 | 0.992 | 0.992 | 1.000 | 0.32 | 0.99 |
+| on | shared | G to P | 0.601 | 0.902 | 0.900 | 0.895 | 0.67 | 1.01 |
+| on | own | P to G | 0.326 | 0.981 | 0.981 | 0.998 | 0.33 | 0.98 |
+| on | own | G to P | 0.547 | 0.893 | 0.890 | 0.895 | 0.61 | 1.00 |
+| off | shared | P to G | 0.255 | 0.984 | 0.985 | 1.000 | 0.26 | 0.98 |
+| off | shared | G to P | 0.396 | 0.781 | 0.774 | 0.781 | 0.51 | 1.00 |
+| off | own | P to G | 0.273 | 0.988 | 0.988 | 0.997 | 0.27 | 0.99 |
+| off | own | G to P | 0.393 | 0.785 | 0.762 | 0.781 | 0.50 | 1.01 |
+
+Shared directions: 3 to 4 paired in every pair. Position read through ridge: 0.08 to 0.12 m, close to
+the read of the own latent (0.04 to 0.10 m).
+
+Reading.
+
+- With a trained encoder and no anchor, a linear map (ridge, `whitened`) keeps the full native success
+  in all eight cases. The plain rotation keeps 0.26 to 0.67.
+- The own camera does not lower the result against the shared camera.
+- Arm on is above arm off for the plain rotation in all four comparisons: 0.32 against 0.26, 0.67
+  against 0.51, 0.33 against 0.27, 0.61 against 0.50 (share of native). This is in the direction of the
+  narrow form of H2 (prediction helps the plain rotation). It is one seed and no claim.
+- Experiment C as a whole: the anchor at weight 0.005 removes the task itself when the encoder trains
+  (section 4.7.1: all six runs fail rule G1). Without the anchor the task and the linear handover
+  are whole.
+
+### 4.8 Test: the anchor on a latent with few free directions (`explore/small.py`)
+
+Reason. Sections 4.3.1, 4.3.2, and 4.7.1 show one trend: the stronger the anchor, the less the
+two robots agree. The reading: the anchor fills about 28 directions with variance, the robots
+share 3 of them, and content that only one robot holds takes the other directions. This test
+checks a prediction of that reading. If z_w has only as many free directions as the shared
+content, the anchor has no room for other content, and the registered rotation works.
+
+Design.
+
+- `SmallNets` is `Nets` with one change. E_w and f_w end in R outputs, and a fixed matrix places
+  them in a subspace of the 32 dimensions. z_w keeps its size and its LayerNorm, so own_task,
+  pairs, align, and swap run unchanged. The subspace is the same fixed one for every run and
+  holds no information about a robot.
+- The anchor term of section 4.3 reads the R coordinates, so "isotropic" means isotropic inside
+  the subspace.
+- All else as experiment A: frozen backbones, the train arguments of the gate, seed 0. Arm on only.
+- Configurations, in this order: R = 4 with weight 0.005, R = 4 with weight 0, R = 8 with weight
+  0.005, R = 8 with weight 0. Why 4: the robots share 3 directions in the gate, and z_w lies on a
+  sphere, so 4 linear directions give 3 free ones. Why weight 0: it separates the effect of the
+  size from the effect of the anchor.
+- Job `explore/run_small.sh`, launcher `explore/run_small.py`, files
+  `explore/runs_small/r<R>_w<W>/`. No file of `scripts/` or `src/` changes, so a pull does not
+  change a job of the second machine.
+- Read a result with `bash explore/summary.sh explore/runs_small/r4_w0.005`.
+
+Questions.
+
+- S1: does each robot pass rule G1 with R free directions?
+- S2: with the anchor and R = 4, does `rotation_k` keep the native success, as ridge does in the gate?
+- S3: is that from the anchor or from the size? Weight 0 at the same R answers it.
+- S4: does the kept part fall from R = 4 to R = 8 to 31? With 31 it is 0.31 to 0.46 (section 4.3.1).
+
+Limits.
+
+- The LayerNorm keeps z_w on a sphere. With R = 4 that sphere has 3 dimensions, and a Gaussian
+  shape in 4 directions cannot be reached. The anchor then pushes the latent to cover the sphere.
+- The weight 0.005 comes from the measurement with 31 free directions.
+- Two robots that each spread the same content over a sphere can differ by more than a
+  rotation. No source of section 4.9 says which outcome to expect.
+- Seed 0 only. Rule P2 (participation at least 2) can fail at weight 0.
+
+Checks done before the start, all on the CPU: unit checks of `SmallNets` (subspace, rank, norm,
+the floor of the anchor term, a checkpoint does not load into `Nets` or into another rank); the
+six step kinds in smoke mode through the launcher; a flow test of the job script (rule failure,
+failed lane, restart, lock, bad CONFIGS entry). No full GPU run exists before the start.
+
+#### 4.8.1 Result: rank 4, weight 0.005, seed 0 (ended 2026-12-10, 09:34)
+
+Arm on. Files: `explore/runs_small/r4_w0.005/` (`summary_machine1.txt` and the JSON files). No rule failed.
+
+Training. The anchor term ends at 5.94 (pusher) and 4.92 (gripper). Its floor for rank 4 is about 0.74.
+The anchor does not reach its shape at this weight, which is the limit that section 4.8 names (the
+LayerNorm holds the latent on a sphere). Participation is 3.98 and 3.95 of 4.
+
+| Measure | Pusher | Gripper |
+|---|---|---|
+| Own task, search | 0.771 [0.749, 0.792] | 0.992 [0.988, 0.996] |
+| Own task, policy mean | 0.318 | 0.993 |
+| Position read of its own latent, median (m) | 0.474 | 0.092 |
+
+Shared directions: 0 paired, 0 reverse.
+
+Position read through the map, median (m). P to G: rotation 0.681, ridge 0.804, map without information
+1.486. G to P: rotation 0.476, ridge 0.432, map without information 1.311.
+
+Swap, search success on the report seeds:
+
+| Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.278 (k = 4) | 0.262 | 0.261 | 0.960 | 0.992 | 0.28 | 0.26 |
+| G to P | 0.393 (k = 2) | 0.381 | 0.422 | 0.503 | 0.771 | 0.51 | 0.49 |
+
+Controls (P to G, G to P): identity 0.087 and 0.124, random 0.056 and 0.179, shuffled 0.101 and 0.102,
+mean 0.125 and 0.127.
+
+Answers to the questions of section 4.8:
+
+- S1: yes. Each robot passes rule G1. The pusher is near the limit: 0.771 with the search and 0.318
+  with the policy mean. Its latent reads the box position at 0.47 m only.
+- S2: no. `rotation_k` keeps 0.28 and 0.51 of the native success. The rotation is equal to ridge and
+  to `whitened` now, but ridge fell to the level of the rotation. The rotation did not rise. With 31
+  free directions and this weight, ridge kept 0.71 to 0.82 (section 4.3.1).
+- S3 and S4: open. Weight 0 at rank 4 runs now. Rank 8 follows.
+
+Reading. The prediction of section 4.8 (the rotation works on a latent with no room for content of
+one robot only) does not hold at rank 4 with the anchor. No linear map hands the goal over well, so
+the family of the map is not the limit. The two latents share no content that a linear map reads
+(0 shared directions). The oracle of G to P reaches 0.503 only, so the pusher uses even an exact goal
+latent badly at this rank. The control at weight 0 decides between two causes: the anchor, or the
+size of the latent. This is one seed and no claim.
+
+#### 4.8.2 Result: rank 4, weight 0, seed 0 (ended 2026-12-10, 11:20)
+
+Arm on. Files: `explore/runs_small/r4_w0/` (`summary_machine1.txt` and the JSON files). One rule
+failed: P2 for the pusher (participation 1.95, threshold 2). Section 4.8 names this risk. Each robot
+passes rule G1. The job continues after a rule failure, so all steps of this part ran.
+
+Training. No anchor acts at weight 0. The anchor term is measured only and ends at 27.4 (pusher) and
+25.0 (gripper). Participation is 1.95 and 2.19 of 4. With the anchor it was 3.98 and 3.95.
+
+| Measure | Pusher | Gripper |
+|---|---|---|
+| Own task, search | 0.919 [0.905, 0.932] | 0.893 [0.878, 0.909] |
+| Own task, policy mean | 0.505 | 0.999 |
+| Position read of its own latent, median (m) | 0.171 | 0.074 |
+
+The search of the gripper is below its policy mean (0.893 against 0.999). With the anchor at this rank
+the two were equal (0.992 and 0.993).
+
+Shared directions: 2 paired, 0 reverse.
+
+Position read through the map, median (m). P to G: rotation 0.638, ridge 0.175, map without information
+1.268. G to P: rotation 0.519, ridge 0.091, map without information 1.270.
+
+Swap, search success on the report seeds. The rows below the first two repeat earlier results of seed
+0, arm on, for comparison (section 4.8.1 and section 4.3.1).
+
+| Run | Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|---|
+| rank 4, weight 0 | P to G | 0.285 (k = 2) | 0.801 | 0.802 | 0.893 | 0.893 | 0.32 | 0.90 |
+| rank 4, weight 0 | G to P | 0.715 (k = 2) | 0.950 | 0.947 | 0.956 | 0.919 | 0.78 | 1.03 |
+| rank 4, weight 0.005 | P to G | 0.278 | 0.262 | 0.261 | 0.960 | 0.992 | 0.28 | 0.26 |
+| rank 4, weight 0.005 | G to P | 0.393 | 0.381 | 0.422 | 0.503 | 0.771 | 0.51 | 0.49 |
+| 31 directions, weight 0 (gate) | P to G | 0.354 | 0.986 | 0.987 | 1.000 | 0.999 | 0.35 | 0.99 |
+| 31 directions, weight 0 (gate) | G to P | 0.544 | 0.908 | 0.902 | 0.940 | 0.939 | 0.58 | 0.97 |
+| 31 directions, weight 0.005 | P to G | 0.303 | 0.769 | 0.766 | 0.992 | 0.986 | 0.31 | 0.78 |
+| 31 directions, weight 0.005 | G to P | 0.303 | 0.633 | 0.635 | 0.837 | 0.846 | 0.36 | 0.75 |
+
+Controls of this run (P to G, G to P): identity 0.022 and 0.008, random 0.062 and 0.141, shuffled 0.091
+and 0.176, mean 0.071 and 0.132.
+
+Answers to the questions of section 4.8:
+
+- S1: each robot passes rule G1 (0.919 and 0.893). Rule P2 fails for the pusher at weight 0.
+- S2: stays no (section 4.8.1).
+- S3: the anchor, not the size. At rank 4 with no anchor, ridge keeps 0.90 and 1.03 of the native
+  success, and `whitened` is equal to ridge. With the anchor at the same rank they keep 0.26 and 0.49.
+  The rotation is not higher with the anchor: 0.28 and 0.51 against 0.32 and 0.78.
+- S4: open until rank 8 ends. At weight 0 the rotation keeps 0.32 and 0.78 at rank 4 and 0.35 and 0.58
+  with 31 directions. Only G to P is higher at rank 4.
+
+Reading.
+
+- The anchor is the cause of the loss at rank 4. The trend is the one of 31 directions (ridge keeps
+  0.99 and 0.97 with no anchor, 0.78 and 0.75 with the anchor), and it is stronger on the small latent.
+- With no anchor, the small latent keeps the linear handover. The two latents share 2 directions, and
+  each latent uses about 2 of its 4 directions.
+- The small size does not make the rotation work from P to G (0.32). From G to P the rotation keeps
+  0.78, against 0.58 in the gate. Rank 8 at weight 0 and more seeds can show if this holds.
+- The small latent with no anchor has a cost. Rule P2 fails for the pusher, and the search of the
+  gripper is 0.11 below its policy mean.
+- This is one seed and no claim.
+
+### 4.9 Novelty check of the anchor finding (2026-12-10)
+
+The finding: an isotropic Gaussian anchor on the world latent lowers the linear agreement
+between two robots that train apart, in step with its weight (shared directions 3, 2, 0), and
+at a high weight, or with an encoder that trains, the robot loses its own task.
+
+Two agents searched the literature with different lenses and did not see each other's result.
+One had the order to refute the novelty. One placed the finding against the published theory.
+Their statements come from opened papers unless marked. Check each quotation before a citation.
+
+- Not found as a whole. No paper measures how SIGReg, VICReg, whitening, or a uniformity loss
+  changes the linear agreement between agents that train apart. No prior work was found for the
+  fall of the shared directions with the weight, for the worse ridge handover, for two robots of
+  different form, or for the cause across agents (content of one robot crowds out the shared content).
+- Published in parts, inside one model. The encoder can satisfy SIGReg with content that the
+  task does not need (arXiv 2611.06901, 2609.04264, 2606.20104). A full isotropic prior is too
+  strong when the latents lie on a manifold of few dimensions (arXiv 2605.09241, abstract only;
+  it is close to section 4.8, so read it before any claim). A high weight collapses the
+  representation (arXiv 2605.26379 and 2603.19312, both at weight 0.5).
+- The theory leaves the finding open. arXiv 2605.26379 gives a latent up to an orthogonal map
+  only for Gaussian true variables, noisy linear transitions, a latent size equal to the number
+  of true variables, and one model. Our setting meets none of these.
+- A caution for our own result. arXiv 2603.19312 states that a final LayerNorm keeps SIGReg from
+  working well, and it uses a BatchNorm projector. Our z_w ends in a LayerNorm. Our term is
+  centered and scaled, which answers the mean and the size, not this point. A reviewer will ask.
+- Contrary evidence: arXiv 2602.19373 reports only benefits of SIGReg in deep RL (abstract only).
+- The closest work without a regularizer: arXiv 2603.02263 (world models with different
+  viewpoints, trained apart, agree up to a near isometry; arXiv marks it as withdrawn).
+- No source predicts that a rotation works when the latent size equals the shared content. So
+  section 4.8 is a test without a theory for either outcome.
+- Not covered: Kornblith et al. 2021, arXiv 2605.30596, 2611.36054, 2311.04056, 2610.20286, the
+  appendices of arXiv 2605.26379, and a full review of work on shared and private subspaces.
+
+### 4.10 Novelty check: decision models of the Jev kind (2026-12-10)
+
+Munish proposed two ideas for the time after the test of section 4.8 and after the jobs of the second
+machine. No experiment of this section runs, and nothing here changes `PLAN.md`.
+
+- Idea 1: use a fast decision model of the Jev kind to make training and action selection more efficient.
+- Idea 2: train a segmentation model of this kind that runs in real time and gives each object and the
+  relative velocity of each object, so that a robot reacts to a scene that changes.
+
+What a decision model is. Jev (TypeSafe AI, 2026) is the first "System One" model. It reads a state as text
+or JSON and returns a typed answer with a probability: a choice, a score, a probability, or one box. It
+does not write text. The vendor claims 70 to 500 ms for one decision. Jev is closed. Open models of the
+same kind exist (list: https://github.com/andyrewlee/awesome-system-one): NanoJev (MIT, 0.6B, training
+code public), GS1 (Apache-2.0, 0.8B to 9B, text only, 12.5 ms on an RTX 4090 as its publisher reports),
+Clef, d3-ultra, and Jev-Omni (Apache-2.0, 12B to 27B, text, images, and video). The disclosed part of the
+training method RLCD is a proper scoring rule as the training signal, which is established work
+(RLCR, arXiv 2507.16806, is earlier).
+
+Method of the check. Two agents worked apart, and both had the instruction to refute. One searched prior
+work (34 tool calls). One established what the models are and tested the fit to robots (27 tool calls).
+The agents read most sources through short excerpts, and most numbers are claims of the vendor or of a
+publisher. Check each source before a citation.
+
+Findings for idea 1.
+
+- The function is published. Learned action selection on a latent world model replaces the search, with
+  reported gains of 67 to 130 times (arXiv 2605.08732, arXiv 2608.18669; POPLIN, arXiv 1906.08649, is early).
+- Jev on robots is published. In arXiv 2610.01834 Jev scores the options and a coded physics simulation
+  gives the lookahead. The repository `embodied-jev` does this for a Franka arm with Jev or MiniCPM-2B.
+- Not found: a decision model that scores the options with a learned world model as the lookahead.
+- Speed. Jev gives 2 to 14 decisions in one second. This is the rate of a slow planner (Helix: 7 to 9 Hz),
+  not of a fast policy (Helix 200 Hz, GR00T N1 120 Hz, pi0 up to 50 Hz). Our networks are MLPs of width 256.
+  The smallest open decision model has 0.6B parameters. A gain in speed for our system is not probable.
+  We did not measure this.
+
+Findings for idea 2.
+
+- No model of this kind makes masks or gives a velocity. Objev (arXiv 2612.04416) scores masks, boxes, and
+  tracks that a different model makes. The Box output of Jev gives one box. The `track` output of d3 gives
+  the probability that the target is visible.
+- The function is published in robot perception: pose and velocity of an object in real time (ROFT,
+  arXiv 2111.03821), segmentation with scene flow (arXiv 1804.05195), grasp of a moving object at 59 ms
+  (SPGrasp, arXiv 2508.20547), object-centric dynamics for control (Slot-MPC, arXiv 2605.14937).
+- Not found: a decision model with a velocity output.
+
+Reading. Neither idea gives the paper its claim. Idea 1 has one narrow gap (a learned world model in the
+place of the coded simulation of arXiv 2610.01834), and the part that can carry over is a calibrated
+confidence on a plan or on a goal that passes between the robots. The prior work for that part is
+calibration research. Idea 2 is a perception model, and the Jev kind adds no part to it. The decision
+about these ideas is open and belongs to Munish and Logan.
+
+#### 4.10.1 Second round: the two ideas as pivots, in the QWM team setting (2026-12-10)
+
+Correction of section 4.10. The first round had two faults. It gave the agents the two robot goal transfer
+of `lgt/`, but the ideas refer to QWM: a team of robots of different form, each with a belief from stale
+teammate messages and a tree search over a learned latent world model (`docs/design.md` section 7). The
+reading of section 4.10 also judged the fit to the present paper. The ideas are pivots for the time after
+the test of section 4.8 and after the jobs of the second machine, and the question was novelty. Two more
+agents checked the ideas in the QWM setting, each told to refute (29 and 26 tool calls). They read
+abstracts and short excerpts. Check each source before a citation.
+
+How much is the model class applied to robots: very little. The class is about three months old. Found:
+arXiv 2610.01834, two hobby repositories (`embodied-jev`, `jev-drone`), and text agents. Not found: a use
+with a learned world model, a use in a robot team, a use for training.
+
+Idea 1 in QWM terms. The search of QWM gives about 18 points over the policy, and its cost grows with the
+candidates, the depth, and the robots. `qwm/search.py` holds a hand-made gate that decides at each step
+whether a robot searches. The idea puts a learned decision with a calibrated probability in this place,
+and uses the results of the search as training targets.
+
+- Published, when to plan: Adaptive Online Planning (arXiv 1912.01188; a value ensemble decides when to
+  plan; our hand-made gate is close to it, so do not claim the gate), "When to Plan" (arXiv 2607.16421),
+  "Think Fast!" (AAMAS 2026). All are for one agent.
+- Published, a search as the teacher of a policy: MAZero (arXiv 2405.11778, central planning), Neural Tree
+  Expansion (arXiv 2104.09705, a robot team, decentralized), decentralized MCTS with teammate models
+  (arXiv 2003.08727).
+- Published, a decision model that prices the slow path: "The Value of Thinking" (arXiv 2611.16961),
+  without robots and without a search.
+- Close for a team: DWM-RO (arXiv 2511.05972) has a world model for each agent and a gate from an
+  uncertainty, but the gate starts coordination at the edge, not a search.
+- Not found: a calibrated decision model that, for each robot of a decentralized team of different form,
+  selects between an action at once and a search (and the depth), where the search runs on a learned
+  latent world model that imagines the teammates, and where the outcomes of the search train the gate.
+- Open: arXiv 2610.20442 ("Towards Agentic Robots") is a survey. Its abstract names no decision model.
+  The full text is not read.
+
+Idea 2 in QWM terms. A robot of the team gets each object and its velocity relative to the robot, in real
+time, with a calibrated confidence. One use: a robot moves a stale teammate message forward in time with
+the velocity.
+
+- Published, objects with velocity in real time: StreamPETR (arXiv 2303.11926, 31.7 frames in one second,
+  driving), CenterTrack (arXiv 2004.01177, 22 frames in one second), ROFT (arXiv 2111.03821, RGB-D).
+- Published, motion that corrects stale messages: CoBEVFlow (arXiv 2309.16940) aligns delayed messages
+  between vehicles. This is the nearest prior work for the use in a team. In multi-agent learning:
+  arXiv 2605.26286, without images.
+- Published, velocity as the input of a world model: AHEAD (arXiv 2606.02486), for each patch and not for
+  each object.
+- Not found: a System One model with a mask, a motion, or a velocity output. Three checks agree. Objev,
+  d3-ultra, Clef, Jev-Omni, MJev-Spatial, and PlayJev have none on their own pages.
+- Not found: a calibrated confidence on the velocity of each object from a camera. Two searches only.
+- Not found: a robot team that moves a stale message forward with such a model in a planner with a latent
+  world model.
+- Speed: open image models report 26 to 39 ms for one image on a large GPU. These are their own numbers.
+
+Reading (novelty only).
+
+- Idea 1: low to medium. Each part is published. The combination in a decentralized team is not found.
+  The risk: a reviewer reads it as a learned gate.
+- Idea 2: medium, and the stronger of the two. The claim cannot be the velocity of an object. The claim
+  is one model in real time with typed and calibrated object and velocity outputs, which a team uses to
+  keep stale messages of value. CoBEVFlow is the work to cite and to exceed.
+
+Not covered: KataGo playout cap, MuZero Reanalyse, EfficientZero, Thinker, PonderNet, Dec-MCTS; the rates
+of event camera models; velocity heads on LiDAR; the models VideoJev and VLX-Decide; one AAAI 2025 paper
+that refused the fetch. No experiment runs for this section. The decision belongs to Munish and Logan.
+
+#### 4.10.2 Third round: the points that the first two rounds did not cover (2026-12-10)
+
+Munish asked for a review of the points "not covered" of section 4.10.1 before any claim about idea 2.
+Four agents searched (planning papers, perception prior work, the System One models with video, the other
+image models of the list), and four full reads followed (GMOS, Jeveration, SEER, ReSOAR with CLWPO). Most
+reads stop before the end of the page, and the statements "not found" rest on abstracts and excerpts.
+
+Idea 2: what changed.
+
+- A segmentation model of the class exists. Jeveration (arXiv 2611.24738, 2026-11-18) gives a semantic class
+  for each pixel (13 classes, NYUv2), depth, and normals in about 78 ms on one H200. It has no instance, no
+  video, no motion, and no measure of calibration. Size 5.2B parameters; training about four days on four
+  GPUs. GUI-Decisions-31B gives a mask for one referred object (a polygon from 24 rays). So "the first
+  segmentation model of this kind" is not a claim.
+- No model of the class gives an optical flow, a motion estimate, or a velocity. About 45 models are read
+  on their own pages. Two models (OmniJev 4B, GEV-26B-Decide) give a discrete motion command for a robot,
+  which is an action and not an estimate.
+- Objev states the limit itself, by the excerpt of the agent: it "does not generate, refine or propagate
+  masks and tracks", and its token "carries no motion". Check the words in the paper.
+- GMOS (arXiv 2605.30352) is the nearest work in function: a mask and a motion state for each object from
+  RGB video. The motion state is binary (moving or static), not a velocity. It needs 0.26 to 0.38 s for one
+  frame on an RTX A6000. It measures no calibration and has no robot.
+- Event cameras: EV-IMO (arXiv 1903.07520) gives a velocity for each object; Un-EVIMO (arXiv 2312.00114)
+  runs in 6.57 ms and gives a mask only. No confidence on the velocity.
+- Velocity heads: CenterPoint (arXiv 2006.11275, 11 to 16 frames in one second), BEVDet4D (arXiv
+  2203.17054, its velocity is not relative to the sensor).
+- Calibration: Query2Uncertainty (arXiv 2605.05328) calibrates the 3D boxes of a camera detector; its
+  abstract does not name the velocity. MOT-CUP (arXiv 2303.14346) uses conformal prediction in a tracker.
+  A calibrated confidence on the velocity of each object from a camera stays "not found".
+- Stale messages in a team: robot soccer (Roth, Vail, Veloso, IROS 2003; no velocity, not learned),
+  arXiv 2402.09382 (state of near robots from data and its age; no world model), arXiv 2604.03785 (a
+  learned predictor of future observations; a policy without a planner; not robots). SEER (arXiv
+  2611.30310, NeurIPS 2026) has one model and one memory for all robots, no forward move of a stale
+  message, no velocity, and no planner. It does not align models that train apart, so it does not overlap
+  with H1 of `PLAN.md`.
+
+Idea 2: state of the claim.
+
+- Not a claim: the velocity of an object; segmentation by a model of this class.
+- Not found after three rounds: (a) a model of this class in real time with a velocity for each object;
+  (b) a calibrated confidence on that velocity from a camera; (c) a robot team that moves a stale message
+  forward with such a model in a planner with a latent world model.
+- Risk: four papers of the class are from the last four weeks, and Jeveration expects the method "to
+  extend to further visual tasks and modalities".
+
+Idea 1: the gap of section 4.10.1 holds. MuZero Reanalyse and EfficientZero keep the amount of search
+fixed. KataGo sets it by a fixed random rule. Thinker plans a fixed number of steps. PonderNet has no
+search. Dec-MCTS has no follow-up that learns when a robot searches. "Learning Robot Metareasoning"
+(arXiv 2610.23662) learns the time of the planner for one robot. ReSOAR (arXiv 2612.02952) uses Jev for
+the reflexes of one humanoid robot with a split made by hand. CLWPO (AAAI 2025) has a latent world model
+and a rollout length for each agent of a team; only its abstract is read.
+
+Still not read: JevVLA (a decision model that scores and corrects robot actions, named in Jeveration),
+the full text of CLWPO, seven entries of the list (Bonsai-JEV, THX-02, Karpo, FRIDA V2, d1 omni,
+basal-omni, Surogate Rune), the end of the survey arXiv 2610.20442, RigidMask, and the event camera work
+of 2025 and 2026. Read these and the primary text of each cited work before a claim goes into a paper.
 
 ## 5. Second machine
 

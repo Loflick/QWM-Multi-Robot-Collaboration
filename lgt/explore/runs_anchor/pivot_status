@@ -1,0 +1,30 @@
+2026-12-09 01:48:03 pivot starts: commit 8c200ec, code hash 19c7470df024058b
+2026-12-09 01:48:03 waits: the unfrozen backbone pilot runs
+2026-12-09 02:05:35 pivot starts: commit 8767927, code hash c5ff6b7df85ebe9b
+2026-12-09 02:05:35 waits: the unfrozen backbone pilot runs
+2026-12-09 02:57:06 pivot starts: commit 1b331e7, code hash 1496d0a66229d8a7
+2026-12-09 02:57:06 waits: the unfrozen backbone pilot runs
+2026-12-09 03:57:06 waits: the unfrozen backbone pilot runs
+2026-12-09 04:57:07 waits: the unfrozen backbone pilot runs
+2026-12-09 05:57:08 waits: the unfrozen backbone pilot runs
+2026-12-09 06:57:09 waits: the unfrozen backbone pilot runs
+2026-12-09 07:57:09 waits: the unfrozen backbone pilot runs
+2026-12-09 08:57:10 waits: the unfrozen backbone pilot runs
+2026-12-09 09:57:11 waits: the unfrozen backbone pilot runs
+2026-12-09 10:57:11 waits: the unfrozen backbone pilot runs
+2026-12-09 11:57:12 waits: the unfrozen backbone pilot runs
+2026-12-09 12:57:13 waits: the unfrozen backbone pilot runs
+2026-12-09 13:57:13 waits: the unfrozen backbone pilot runs
+2026-12-09 14:57:14 waits: the unfrozen backbone pilot runs
+2026-12-09 15:57:15 waits: the unfrozen backbone pilot runs
+2026-12-09 16:57:15 waits: the unfrozen backbone pilot runs
+2026-12-09 17:57:16 waits: the unfrozen backbone pilot runs
+2026-12-09 18:03:16 pilots ended and memory is free; experiment A starts
+2026-12-09 18:07:09 pivot starts: commit 60884cd, code hash 56cd0ec9fa0fa00a
+2026-12-09 18:07:09 pilots ended and memory is free; experiment A starts
+2026-12-09 23:28:02 experiment A: run_anchor.sh exit 0
+2026-12-09 23:31:44 experiment B: w0.005 pusher_dinov2_off_s0__gripper_siglip_off_s0 exit 0
+2026-12-09 23:35:22 experiment B: w0.005 pusher_dinov2_on_s0__gripper_siglip_on_s0 exit 0
+2026-12-09 23:38:59 experiment B: w0.05 pusher_dinov2_off_s0__gripper_siglip_off_s0 exit 0
+2026-12-09 23:42:34 experiment B: w0.05 pusher_dinov2_on_s0__gripper_siglip_on_s0 exit 0
+2026-12-09 23:42:34 pivot done
