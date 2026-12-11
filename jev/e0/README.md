@@ -177,6 +177,14 @@ The step-aside rule, fast movers, cost rule on. The first rule is the one that `
 
 The value with no step aside is 0.896 in each row.
 
+Longer lags, because robot teams in the literature name delays of 0.5 to 2 s (fast movers, cost rule
+on, short range R2; hold / forward):
+
+| Rule | none | exact | lag 8 (0.8 s) | lag 16 (1.6 s) | lag 32 (3.2 s) |
+|---|---|---|---|---|---|
+| A | 0.896 | 0.904 | 0.883 / 0.910 | 0.873 / 0.909 | 0.899 / 0.913 |
+| C | 0.896 | 0.937 | 0.926 / 0.923 | 0.890 / 0.908 | 0.897 / 0.918 |
+
 ### Facts
 
 1. A mover that only blocks costs the scripted team 0.5 to 2 points. With the cost rule it costs 9 to
@@ -189,8 +197,11 @@ The value with no step aside is 0.896 in each row.
 4. With the present ranges (R1) the lag has no effect, as `MOVERS.md` expected.
 5. With the short range (R2) the lag has a small effect. "forward" against "hold" is 0 to 1.4 points at
    lag 4 and 0 to 2.7 points at lag 8. The largest value is in variant A.
-6. The variants were chosen after the first result, on the same episodes. They are a look at the
-   design of the task, not a test.
+6. A longer lag does not make the knowledge worth more. "forward" against "hold" is at most 3.6
+   points (rule A, lag 16). An old message that is not moved forward becomes useless, not harmful: at
+   lag 32 "hold" is equal to no rule.
+7. The variants and the longer lags were chosen after the first result, on the same episodes. They are
+   a look at the design of the task, not a test.
 
 ### What it means
 

@@ -83,7 +83,7 @@ def step_aside(actions, robot_pos, mover_pos, mover_vel, known, cfg: EnvConfig, 
 
 @torch.no_grad()
 def run(cfg: EnvConfig, belief: str, lag: int, envs: int, seed: int, noise: float, margin: float, look: int, dev: str,
-        who: str = "all", let_go: bool = True) -> dict:
+        who: str = "all", let_go: bool = True, keep: int = max(LAGS)) -> dict:
     env = TransportEnv(envs, device=dev, cfg=cfg, seed=seed)
     torch.manual_seed(seed)
     controller = ScriptedController(env, noise=noise)
@@ -119,7 +119,7 @@ def run(cfg: EnvConfig, belief: str, lag: int, envs: int, seed: int, noise: floa
             asides += int((danger & ~done[:, None]).sum())
         if m:
             past.append((env.mover_pos.clone(), env.mover_vel.clone(), env._seen_movers().any(1)))
-            past = past[-max(LAGS):]
+            past = past[-keep:]
         _, _, terminated, truncated, info = env.step(actions)
         live = ~done
         hits += int((info["mover_hit"] & live[:, None]).sum())
@@ -147,6 +147,7 @@ def main() -> None:
     p.add_argument("--who", default="all", choices=["all", "free"], help="free: only a robot that does not work on the payload steps aside")
     p.add_argument("--keep-control", action="store_true", help="a robot that steps aside does not let go")
     p.add_argument("--quick", action="store_true", help="fast movers and lags 4 and 8 only")
+    p.add_argument("--lags", type=int, nargs="+", default=None, help="message ages in steps; one step is 0.1 s")
     p.add_argument("--dynamics", default="quasistatic", choices=["quasistatic", "momentum"])
     p.add_argument("--device", default="cpu")
     p.add_argument("--out", default="results/scripted_headroom.json")
@@ -157,9 +158,14 @@ def main() -> None:
     if args.movers < 1:
         sys.exit("--movers must be at least 1. This test is about movers.")
 
+    lags = tuple(args.lags) if args.lags else ((4, 8) if args.quick else LAGS)
+    if min(lags) < 1:
+        sys.exit(f"A lag must be at least 1, got {lags}.")
+
     def pooled(cfg: EnvConfig, belief: str, lag: int) -> dict:
         rows = [
-            run(cfg, belief, lag, args.envs, s, args.noise, args.margin, args.look, args.device, args.who, not args.keep_control)
+            run(cfg, belief, lag, args.envs, s, args.noise, args.margin, args.look, args.device, args.who,
+                not args.keep_control, max(lags))
             for s in args.seeds
         ]
         n = sum(r["episodes"] for r in rows)
@@ -176,7 +182,6 @@ def main() -> None:
     result["rows"].append({"speed": "no movers", "range": "", "stun": 0, "belief": "none", "lag": 0, **reference})
     print(f"no movers: success {reference['success']:.3f} (se {reference['se']:.3f})")
     speeds = {"fast": SPEEDS["fast"]} if args.quick else SPEEDS
-    lags = (4, 8) if args.quick else LAGS
     for speed_name, speed in speeds.items():
         for stun in (0, args.stun):
             for range_name, mover_range in RANGES.items():
