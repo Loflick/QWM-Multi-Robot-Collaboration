@@ -1,0 +1,314 @@
+{
+ "record": {
+  "env": {
+   "python": "3.13.13",
+   "platform": "Windows-11-10.0.26300-SP0",
+   "numpy": "2.5.3",
+   "pytest": "9.1.1",
+   "timm": "1.0.31",
+   "torch": "2.9.0+cu128",
+   "torchvision": "0.24.0+cu128",
+   "torch_build": "2.9.0+cu128",
+   "cuda_build": "12.8",
+   "cuda_available": true,
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "cudnn": 91002
+  },
+  "source": {
+   "commit": "0197c40f3d3cc075cdbfa14b09cfe674e254d96f",
+   "dirty": true,
+   "files": {
+    "scripts\\align.py": "33f35bd869214a7f",
+    "scripts\\collect.py": "5cffdd11e6df9c0d",
+    "scripts\\own_task.py": "0c5a899006cbb987",
+    "scripts\\pairs.py": "6bff7ecd05251256",
+    "scripts\\report.py": "518d7a8f84d465ec",
+    "scripts\\step0_probe.py": "b1da06448db69dca",
+    "scripts\\step1_controls.py": "8099c2e0e37624c0",
+    "scripts\\swap.py": "5691175acb4f14f3",
+    "scripts\\train.py": "e9153cd35ebb5ad0",
+    "src\\lgt\\__init__.py": "5acd462a46470336",
+    "src\\lgt\\align.py": "65926a4e8640a534",
+    "src\\lgt\\backbone.py": "1ad1747afb5f69e2",
+    "src\\lgt\\buffer.py": "5ae86367a35d9f4e",
+    "src\\lgt\\evaluate.py": "a0887e99665918e6",
+    "src\\lgt\\learner.py": "22b77bfdad34bf28",
+    "src\\lgt\\lock.py": "7092a655b239c418",
+    "src\\lgt\\nets.py": "4d49543b586637d6",
+    "src\\lgt\\probe.py": "7ba8ae5e41ce7265",
+    "src\\lgt\\record.py": "fe83be0e989b8611",
+    "src\\lgt\\render.py": "ab4427237550c865",
+    "src\\lgt\\runs.py": "17c16edc1a60c398",
+    "src\\lgt\\search.py": "ae2cc56b623499e8",
+    "src\\lgt\\sim.py": "308276d97d4c77e8",
+    "src\\lgt\\stats.py": "406a4c26f3fbdc8e",
+    "src\\lgt\\task.py": "19057900064b40e8",
+    "src\\lgt\\verdict.py": "bed2d25f346e355a"
+   }
+  },
+  "sim": {
+   "arena_half": 3.0,
+   "box_hx": 0.8,
+   "box_hy": 0.4,
+   "robot_radius": 0.2,
+   "contact_gap": 0.05,
+   "dt": 0.1,
+   "horizon": 200,
+   "robot_speed": 1.5,
+   "box_speed": 0.5,
+   "pos_tol": 0.3,
+   "goal_dist_min": 1.0,
+   "goal_dist_max": 2.5,
+   "start_clear": 1.3,
+   "spawn_limit": 1.6
+  },
+  "donor": "pusher_dinov2_on_s1",
+  "recipient": "gripper_siglip_on_s1",
+  "direction": "a_to_b",
+  "align": "C:\\Users\\Logan\\Documents\\GitHub\\qwm_robotics\\lgt\\explore\\runs_anchor\\w0.005\\align\\pusher_dinov2_on_s1__gripper_siglip_on_s1.pt",
+  "select_seeds": [
+   2000,
+   2001,
+   2002,
+   2003,
+   2004,
+   2005
+  ],
+  "report_seeds": [
+   3000,
+   3001,
+   3002,
+   3003,
+   3004,
+   3005
+  ],
+  "envs": 256,
+  "ks": [
+   2,
+   3,
+   4,
+   6,
+   8,
+   16,
+   31
+  ],
+  "maps": [
+   "rotation_k",
+   "rotation",
+   "ridge",
+   "whitened",
+   "identity",
+   "random",
+   "shuffled",
+   "mean",
+   "oracle",
+   "native"
+  ],
+  "donor_pose_offset": 5555555,
+  "smoke": false
+ },
+ "chosen_k": 16,
+ "alias": {
+  "rotation_k": "rotation_k16",
+  "rotation": "rotation_k31",
+  "shuffled": "shuffled_k16"
+ },
+ "select_success_by_k": {
+  "2": 0.26171875,
+  "3": 0.2740885317325592,
+  "4": 0.2727864682674408,
+  "6": 0.2779947817325592,
+  "8": 0.2766927182674408,
+  "16": 0.28125,
+  "31": 0.2135416716337204
+ },
+ "scale": 0.6362454581817786,
+ "report": {
+  "search": {
+   "rotation_k16": {
+    "success": 0.287109375,
+    "episodes": 1536,
+    "final_dist_median": 0.5953351855278015,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k31": {
+    "success": 0.232421875,
+    "episodes": 1536,
+    "final_dist_median": 0.8269859552383423,
+    "first_dist_median": 1.5657869577407837
+   },
+   "ridge": {
+    "success": 0.82421875,
+    "episodes": 1536,
+    "final_dist_median": 0.2887255847454071,
+    "first_dist_median": 1.5657869577407837
+   },
+   "whitened": {
+    "success": 0.8274739384651184,
+    "episodes": 1536,
+    "final_dist_median": 0.2885705232620239,
+    "first_dist_median": 1.5657869577407837
+   },
+   "identity": {
+    "success": 0.0,
+    "episodes": 1536,
+    "final_dist_median": 1.5657869577407837,
+    "first_dist_median": 1.5657869577407837
+   },
+   "random": {
+    "success": 0.0924479141831398,
+    "episodes": 1536,
+    "final_dist_median": 1.3442269563674927,
+    "first_dist_median": 1.5657869577407837
+   },
+   "shuffled_k16": {
+    "success": 0.0716145858168602,
+    "episodes": 1536,
+    "final_dist_median": 1.4361438751220703,
+    "first_dist_median": 1.5657869577407837
+   },
+   "mean": {
+    "success": 0.0833333358168602,
+    "episodes": 1536,
+    "final_dist_median": 1.148627758026123,
+    "first_dist_median": 1.5657869577407837
+   },
+   "oracle": {
+    "success": 0.9954426884651184,
+    "episodes": 1536,
+    "final_dist_median": 0.28209811449050903,
+    "first_dist_median": 1.5657869577407837
+   },
+   "native": {
+    "success": 0.9947916865348816,
+    "episodes": 1536,
+    "final_dist_median": 0.28080418705940247,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k2": {
+    "success": 0.2688802182674408,
+    "episodes": 1536,
+    "final_dist_median": 0.6134767532348633,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k3": {
+    "success": 0.283203125,
+    "episodes": 1536,
+    "final_dist_median": 0.6066811680793762,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k4": {
+    "success": 0.2858072817325592,
+    "episodes": 1536,
+    "final_dist_median": 0.5951704382896423,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k6": {
+    "success": 0.2819010317325592,
+    "episodes": 1536,
+    "final_dist_median": 0.5982535481452942,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k8": {
+    "success": 0.2760416567325592,
+    "episodes": 1536,
+    "final_dist_median": 0.5946638584136963,
+    "first_dist_median": 1.5657869577407837
+   }
+  },
+  "mean": {
+   "rotation_k16": {
+    "success": 0.2805989682674408,
+    "episodes": 1536,
+    "final_dist_median": 0.5984534025192261,
+    "first_dist_median": 1.5657869577407837
+   },
+   "rotation_k31": {
+    "success": 0.2311197966337204,
+    "episodes": 1536,
+    "final_dist_median": 0.8263982534408569,
+    "first_dist_median": 1.5657869577407837
+   },
+   "ridge": {
+    "success": 0.791015625,
+    "episodes": 1536,
+    "final_dist_median": 0.2883009612560272,
+    "first_dist_median": 1.5657869577407837
+   },
+   "whitened": {
+    "success": 0.7936198115348816,
+    "episodes": 1536,
+    "final_dist_median": 0.2883569896221161,
+    "first_dist_median": 1.5657869577407837
+   },
+   "identity": {
+    "success": 0.0,
+    "episodes": 1536,
+    "final_dist_median": 1.5657869577407837,
+    "first_dist_median": 1.5657869577407837
+   },
+   "random": {
+    "success": 0.095703125,
+    "episodes": 1536,
+    "final_dist_median": 1.3367893695831299,
+    "first_dist_median": 1.5657869577407837
+   },
+   "shuffled_k16": {
+    "success": 0.0651041641831398,
+    "episodes": 1536,
+    "final_dist_median": 1.4293373823165894,
+    "first_dist_median": 1.5657869577407837
+   },
+   "mean": {
+    "success": 0.078125,
+    "episodes": 1536,
+    "final_dist_median": 1.150746464729309,
+    "first_dist_median": 1.5657869577407837
+   },
+   "oracle": {
+    "success": 0.9811198115348816,
+    "episodes": 1536,
+    "final_dist_median": 0.28185492753982544,
+    "first_dist_median": 1.5657869577407837
+   },
+   "native": {
+    "success": 0.98828125,
+    "episodes": 1536,
+    "final_dist_median": 0.2807926535606384,
+    "first_dist_median": 1.5657869577407837
+   }
+  }
+ },
+ "retention": {
+  "search": {
+   "rotation_k16": 0.22357142158235835,
+   "rotation_k31": 0.1635714227267675,
+   "ridge": 0.8128571246283398,
+   "whitened": 0.8164285313333791,
+   "identity": -0.09142857240949356,
+   "random": 0.009999994359697721,
+   "shuffled_k16": -0.012857142611912323,
+   "mean": 0.0,
+   "oracle": 1.0007142421041224,
+   "native": 1.0,
+   "rotation_k2": 0.20357143286296292,
+   "rotation_k3": 0.2192857073783876,
+   "rotation_k4": 0.22214283928189993,
+   "rotation_k6": 0.21785712507792915,
+   "rotation_k8": 0.211428553771973
+  },
+  "mean": {
+   "rotation_k16": 0.2224606689977032,
+   "rotation_k31": 0.16809728728855117,
+   "ridge": 0.7832618025751072,
+   "whitened": 0.7861230547336038,
+   "identity": -0.08583690987124463,
+   "random": 0.019313304721030045,
+   "shuffled_k16": -0.014306154373889317,
+   "mean": 0.0,
+   "oracle": 0.992131638424591,
+   "native": 1.0
+  }
+ },
+ "variant": null
+}
