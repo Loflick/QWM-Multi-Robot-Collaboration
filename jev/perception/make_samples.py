@@ -66,7 +66,7 @@ def figure(path: str) -> None:
         ax.set_title(f"scene {e}, robot {k} ({kind})", fontsize=10)
         ax.set_xticks([])
         ax.set_yticks([])
-    fig.suptitle("Crops of the 2d env with 4 movers (0.9 to 1.5 m/s). Patch type, grid 16: "
+    fig.suptitle("Crops of the 2d env with 4 movers (0.9 to 1.5 m/s). Patch type, grid 16, rule cover: "
                  "white payload, cyan teammate, magenta mover. +y is up.", fontsize=11)
     fig.tight_layout()
     fig.savefig(path, dpi=80)

@@ -4,9 +4,9 @@ labels(scene, scene_prev, k, grid) -> dict. scene_prev is the scene one step (0.
 grid is 16 (DINOv2 ViT-S/14) or 14 (SigLIP B/16).
 
 Objects are ordered: payload, robots, movers. Positions and velocities are relative to robot k.
-The patch type comes from the same signed distances as the image (render.layers). Rule "centre"
-(the default, the spec): the object on top at the patch centre. Rule "cover": the object that covers
-the most of the patch. Robot k itself counts as none (type 0).
+The patch type comes from the same signed distances as the image (render.layers). Rule "cover"
+(the default): the object that covers the most of the patch. Rule "centre" (the first spec): the
+object on top at the patch centre. Robot k itself counts as none (type 0).
 """
 from __future__ import annotations
 
@@ -39,9 +39,11 @@ def top_owner(scene: dict, k: int, coords: Tensor, n_rob: int) -> Tensor:
 def patch_owner(scene: dict, k: int, grid: int, rule: str, n_rob: int) -> Tensor:
     """Owner of each patch [E, G*G], row major; -1 for none.
 
-    rule "centre": the top object at the patch centre (the spec, LOGAN.md section 3.3).
-    rule "cover": the object that covers the most of COVER_SAMPLES x COVER_SAMPLES points in the
-    patch; none only if no object covers a point. Small objects then keep a patch.
+    rule "cover" (the default, decided by Logan on 2026-12-11): the object that covers the most of
+    COVER_SAMPLES x COVER_SAMPLES points in the patch; none only if no object covers a point.
+    Small objects then keep a patch.
+    rule "centre": the top object at the patch centre (the first spec, LOGAN.md section 3.3). It
+    leaves 35 to 48 percent of the seen teammates without a patch (README.md, task 1).
     """
     dev = scene["payload"].device
     s = {"centre": 1, "cover": COVER_SAMPLES}.get(rule)
@@ -60,7 +62,7 @@ def patch_owner(scene: dict, k: int, grid: int, rule: str, n_rob: int) -> Tensor
     return torch.where(counts.amax(-1) > 0, best, torch.full_like(best, -1))
 
 
-def labels(scene: dict, scene_prev: dict, k: int, grid: int, rule: str = "centre") -> dict[str, Tensor]:
+def labels(scene: dict, scene_prev: dict, k: int, grid: int, rule: str = "cover") -> dict[str, Tensor]:
     pos, prev = positions(scene), positions(scene_prev)
     step = (pos - prev).norm(dim=-1)
     if (step > MAX_STEP).any():

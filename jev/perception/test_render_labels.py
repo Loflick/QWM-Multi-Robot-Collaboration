@@ -71,7 +71,7 @@ def test_own_entry_not_visible():
 def test_mover_patch_count_matches_area(grid, centre):
     r = 0.8
     a = scene(ROBOTS, mover_pos=[list(centre)], radius=r)
-    count = int((labels(a, a, 0, grid)["patch_type"] == MOVER).sum())
+    count = int((labels(a, a, 0, grid, rule="centre")["patch_type"] == MOVER).sum())
     patch_m = PIXELS / grid / SCALE_LOCAL
     area = math.pi * r * r / patch_m**2
     row = 2 * r / patch_m  # patches across the disc
@@ -154,8 +154,8 @@ def test_cover_rule_keeps_small_teammate():
     corner = [8 * step_m - 3 * step_m, 0.0]  # on a patch corner line, x between two centres
     a = scene([[0.0, 0.0], corner, [0.0, -4.0]], types=(0, 0, 2))
     a["robot_pos"][0, 1, 1] = 3 * step_m  # y on a patch edge too
-    centre = labels(a, a, 0, 16)["patch_type"]
-    cover = labels(a, a, 0, 16, rule="cover")["patch_type"]
+    centre = labels(a, a, 0, 16, rule="centre")["patch_type"]
+    cover = labels(a, a, 0, 16)["patch_type"]  # the default
     assert not (centre == TEAMMATE).any()
     assert 1 <= int((cover == TEAMMATE).sum()) <= 4
 
