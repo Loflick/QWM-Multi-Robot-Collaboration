@@ -425,8 +425,9 @@ run folder only (`results/e0b/depth2_lag4_hold.json`).
 - The result agrees with the scripted tests. Movers that only block leave little use for knowledge
   (`MOVERS.md` section 4.2a). The scripted tests found a use only under the payload rule "moving",
   which is not a variant of E0b (`ORACLE.md` section 5.6, decision D6).
-- The teams trained at lag 8 show if lag 8 has room. The queue now runs them before the velocity
-  conditions, so that the endpoint can be fixed before a velocity result exists.
+- The teams trained at lag 8 show if lag 8 has room. The queue ran them before the velocity
+  conditions, so that the endpoint can be fixed before a velocity result exists. The next section
+  holds them.
 
 ### Limits
 
@@ -436,3 +437,60 @@ run folder only (`results/e0b/depth2_lag4_hold.json`).
   order.
 - `train.py` takes the best checkpoint by the training evaluation, which runs at the lag of the
   training.
+
+## E0b: teams trained at lag 8, training seed 0 (2026-12-11)
+
+### Setting
+
+- One more training for each variant, at lag 8, from commit `c014745`. The learner code of this commit
+  is that of the present branch, and `tests/test_switches_off.py` shows that it equals the learner of
+  `9b8161b` when the new switches are off.
+- The evaluation is at lag 8, with the roll and with hold, on the same 2,048 episodes.
+
+### Result
+
+Team success of a team that is trained and tested at the same lag, with the present roll:
+
+| Variant | lag 1 | lag 4 | lag 8 | lag 8, hold | Best of lag 1 and lag 4, minus lag 8 |
+|---|---|---|---|---|---|
+| `2d` | 0.839 | 0.845 | 0.785 | 0.798 | 6.0 points |
+| `2d_momentum` | 0.557 | 0.568 | 0.571 | 0.626 | none |
+| movers slow | 0.849 | 0.771 | 0.717 | 0.741 | 13.2 points |
+| movers fast | 0.518 | 0.833 | 0.758 | 0.596 | 7.5 points |
+
+The lag 8 team minus the lag 1 team, both at lag 8, in points: +25.7 (+23.1 to +28.1) in `2d`, +25.3
+(+22.6 to +28.0) in `2d_momentum`, +16.2 (+13.7 to +18.9) with slow movers, +41.6 (+38.9 to +44.1) with
+fast movers.
+
+Source: `results/e0b_s0.json`. The hold values of the lag 8 teams are in the run folders only.
+
+### Facts
+
+1. The training at lag 8 removes most of the loss of the lag 1 team at lag 8, but not all of it. A
+   loss of 6.0, 13.2, and 7.5 points remains in `2d`, with slow movers, and with fast movers. In
+   `2d_momentum` no loss remains.
+2. With hold in place of the roll, the lag 8 team is better in three variants: by 1.3 points in `2d`,
+   by 5.5 in `2d_momentum`, and by 2.4 with slow movers. With hold the remaining loss is 4.7 points in
+   `2d` and 10.8 with slow movers.
+3. With fast movers the roll gives the lag 8 team 16.2 points over hold. This is the one cell in which
+   the present forward correction has a large use.
+4. Success falls with the lag in the two variants with the cleanest rows: `2d` has 0.839, 0.845, 0.785
+   and slow movers have 0.849, 0.771, 0.717 at lag 1, 4, 8.
+
+### What it means
+
+- Lag 8 has more room than lag 4: 5 to 13 points in three variants, against 8 points in one variant
+  at lag 4. Each number comes from one training seed, and two trainings of one variant differ by up
+  to 31 points. So the room at lag 8 is a sign, not a result.
+- The room is the most that a velocity can recover. J0 needs 5 points. In `2d` a velocity must
+  recover five of the six points, with fast movers two thirds, with slow movers 40 percent.
+- The better comparison for a velocity condition at lag 8 is the lag 8 team with hold or with the
+  roll, whichever is higher. `DESIGN.md` names only the two rolls.
+- The next trainings are a second seed of the base, lag 4, and lag 8 conditions. They measure the
+  noise between two trainings, which decides how to read each number above.
+
+### Limits
+
+- The limits of the lag 4 section hold here.
+- The message table caps the age at 8, so at lag 8 a late message and a message from a closed link
+  have the same age (fact 6 of E0a).
