@@ -4,9 +4,11 @@ Research design for one pivot idea: an image model that gives each robot, in rea
 each object relative to the robot with a calibrated confidence, and a QWM team that uses it to keep
 stale messages useful.
 
-Status on 2026-12-10, evening: Munish decided the open points of the design, and the target is ICML
-2027. The work on E0 starts on the first machine. Logan starts the perception side on the second
-machine. No experiment has run.
+Status on 2026-12-11, noon: the literature is read in full (`LITERATURE.md` section 1). E0a ran. The mover
+option, the oracle path P1, and the first form of P2 are built. E0b runs on the first machine
+(`e0/e0b_queue.sh`). Three tests without training show where a stale message matters
+(`e0/README.md`). A gap test refuted the first proposal for P2 and P3, and seven points wait for a
+decision (`e0/ORACLE.md` sections 5.6 and 5.7). Logan started the perception side (`perception/`).
 
 ## Files
 
@@ -19,7 +21,14 @@ machine. No experiment has run.
 | `literature/part_B_perception.md` | 63 entries: perception methods with speed and licence, data sets, metrics, uncertainty for motion |
 | `literature/part_C_teams_and_world_models.md` | 42 entries: delay in teams, multi-agent world models, classical estimation, calibration and decisions, benchmarks |
 
-Each entry of a part file has a read mark. No work was read in full.
+| `e0/README.md` | Results of E0a and of the tests without training |
+| `e0/MOVERS.md` | The mover option of the env: rules, tests, and the points to decide |
+| `e0/ORACLE.md` | The oracle path of E0b (P1, P2, P3): design, findings, the gap test, open decisions |
+| `e0/e0b_queue.sh`, `e0/e0b_table.py` | The trainings and evaluations of E0b, and the table of their results |
+| `e0/explore/` | Small scripts and logs behind the findings of `e0/ORACLE.md` section 5 |
+| `perception/` | The work of the second machine |
+
+Each entry of a part file has a read mark. `LITERATURE.md` section 1 holds the counts.
 
 ## Where this came from
 

@@ -141,6 +141,13 @@ So the recommendation "B with R2" is withdrawn. Option C, or another rule that m
 for seconds, is the candidate now. It needs the same test without training before any training.
 The decision stays with Munish and Logan.
 
+Result of that test (2026-12-11, `README.md` of this folder). Option C as the table states it fails: with
+"any touch ends the episode" the exact knowledge gives nothing (0.317 against 0.324 with fast movers),
+because the payload rests in most touches. A repaired form works: a touch counts only in a step in
+which the team moves the payload. Then a forward move of a message gains 4.8 points at lag 4 and 23.8
+points at lag 8 with fast movers. This form is not a variant of E0b yet. That needs a decision, a
+fixed list of variants, and a scripted controller that waits, for the offline data.
+
 ### 4.3 Proposal for the variants of E0b
 
 This proposal is from 2026-12-10, before the test of section 4.2a. It is not valid as written, because

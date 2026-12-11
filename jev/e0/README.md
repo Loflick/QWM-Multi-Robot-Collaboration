@@ -214,3 +214,79 @@ on, short range R2; hold / forward):
   slow (about 0.5 m/s). A rule that puts the payload at risk (option C of `MOVERS.md`) asks for this
   kind of knowledge. It is not tested yet.
 
+
+## The payload at risk, and the late view: two more tests without training (2026-12-11)
+
+Munish asked for all three options of the first test: a rule that puts the payload at risk (option 1),
+E0b as designed (option 2, `e0b_queue.sh`, in progress), and a change of where the delay enters (option 3).
+This section holds options 1 and 3. Scripts: `payload_risk.py` and `scripted_headroom.py --late`.
+
+Setup: `2d`, 4 movers, the scripted controller with a rule that waits for a gap, the exact velocity.
+Each value is the success of 3,072 first episodes (seeds 1000 to 1002). The margin and the look-ahead
+of each belief are selected on another seed (2000). The standard error of a value is 0.003 to 0.009.
+
+### Option 1, as `MOVERS.md` wrote it: any touch of the payload fails the episode
+
+| Movers | No avoidance | Exact knowledge |
+|---|---|---|
+| Slow | 0.631 | 0.628 |
+| Fast | 0.324 | 0.317 |
+
+Knowledge has no use here. The payload rests in about 3 of 4 touches, it is slower than a fast mover,
+and a wait does not take it out of a path. Source: `results/payload_risk_2d_any_limits.json`.
+
+### Option 1, repaired: a touch counts only in a step in which the team moves the payload
+
+The env reports the two facts (`payload_hit`, `payload_driven`). The script applies the rule.
+
+| Belief | Fast, 3 m range | Fast, 1 m range | Slow, 3 m range | Slow, 1 m range |
+|---|---|---|---|---|
+| No avoidance | 0.548 | 0.548 | 0.727 | 0.727 |
+| Own sensing only | 0.648 | 0.617 | 0.760 | 0.749 |
+| Exact knowledge | 0.973 | 0.973 | 0.954 | 0.954 |
+| Message of lag 4, as it is (hold) | 0.893 | 0.883 | 0.926 | 0.921 |
+| Message of lag 4, moved forward | 0.941 | 0.921 | 0.937 | 0.930 |
+| Message of lag 8, as it is | 0.680 | 0.680 | 0.856 | 0.854 |
+| Message of lag 8, moved forward | 0.918 | 0.878 | 0.924 | 0.912 |
+| Gain of the forward move, lag 4 | +4.8 | +3.8 | +1.1 | +0.9 |
+| Gain of the forward move, lag 8 | +23.8 | +19.8 | +6.8 | +5.8 |
+
+Sources: `results/payload_risk_2d_moving_fast.json`, `results/payload_risk_2d_moving_slow.json`.
+
+### Option 3: the own view of a robot is as old as a message
+
+Each robot knows a mover only as the team saw it L steps ago (`--late`). Fast movers, 3 m range.
+
+| Rule of the task | Lag | As it is | Moved forward | Gain |
+|---|---|---|---|---|
+| Payload rule | 1 | 0.948 | 0.950 | +0.2 |
+| Payload rule | 2 | 0.947 | 0.948 | +0.1 |
+| Payload rule | 4 | 0.904 | 0.935 | +3.1 |
+| Payload rule | 8 | 0.695 | 0.900 | +20.5 |
+| Stun rule (margin 0.5 m, 3 steps) | 4 | 0.908 | 0.922 | +1.4 |
+| Stun rule | 8 | 0.883 | 0.893 | +1.0 |
+
+Sources: `results/payload_risk_2d_late_fast.json`, `results/scripted_headroom_2d_late_C.json`.
+
+### Facts
+
+1. With the repaired rule the movers matter (43 points with fast movers), and knowledge decides.
+2. Own sensing gives 10 of these 43 points. A pusher or a gripper does not see 54 percent of the movers
+   near the payload (`explore/near_mover_sight.log`). The messages carry most of the knowledge.
+3. The gain of the forward move grows with speed times lag: 1.1, 4.8, 6.8, and 23.8 points for slow at
+   lag 4, fast at lag 4, slow at lag 8, and fast at lag 8.
+4. At lag 4 with fast movers the gain is 4.8 points with a standard error of about 0.8. It is at the
+   limit of J0 (5 points), not clearly above it.
+5. Option 3 gives no more headroom than option 1 (3.1 against 4.8 points at lag 4). With the stun rule
+   it gives 1.0 to 1.4 points. So the rule of the task matters, not where the delay enters.
+
+### Limits
+
+- A scripted rule, with a margin that is tuned for each belief. A trained agent can differ.
+- The velocity is exact. `ORACLE.md` section 5.6 holds a test with a noisy velocity and a spread.
+- A message exists if any robot saw the mover L steps ago. The range and the occlusion of a link are
+  not applied.
+- Each old message has the age L. In QWM 34 to 38 percent of the entries have the age 8 at each lag,
+  because a closed link keeps an entry of that age (`ORACLE.md` section 5.6).
+- The repaired rule and the margins came after the first results. If this rule becomes a variant of
+  E0b, the list of variants and the margins must be fixed before its first training.
