@@ -133,7 +133,14 @@ new episode, and `info["final_local"]` holds the last observation of the ended e
 and messages, and rough patches that raise the friction threshold. With sensing on, the local
 observation gains 6 columns (`local_dim = 22`). `obstacles.md` holds the rules and the experiment.
 
-### 3.8 Device
+### 3.8 Movers
+
+`EnvConfig.num_movers` (default 0) adds discs that move at a constant velocity and that the team does
+not cause. A mover blocks the payload, the robots, sight, and messages. With sensing on, the local
+observation gains 6 columns for the two nearest seen movers. `env.state()` gives the movers and what each
+robot sees. `jev/e0/MOVERS.md` holds the rules and the tests. The option exists on the 2D simulators only.
+
+### 3.9 Device
 
 `qwm.compute.pick_device()` returns `cuda`, then `mps`, then `cpu`. mjlab needs `cuda` or `cpu`.
 

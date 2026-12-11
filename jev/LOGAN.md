@@ -66,7 +66,9 @@ every simulator. `E` is the number of scenes, `K` the number of robots, `M` the 
 | `seen_robot` | `[E, K, K]` | True if robot i sees robot j | no |
 | `seen_mover` | `[E, K, M]` | True if robot k sees mover m | no |
 
-The first machine adds the missing keys to `env.state()` with the mover option. The env decides what a
+The first machine added the missing keys to `env.state()` with the mover option on 2026-12-11. Each key
+of the table exists now, also with `num_movers = 0` (then `M` is 0). Switch the movers on with
+`QWM_ENV_OPTS="num_movers=4,mover_speed=0.9:1.5"`. The env decides what a
 robot sees (range and occlusion), and it gives the three `seen` keys. Do not compute the sight rule
 again in your code. Draw an object only if its `seen` flag is true. Until the mover option exists, build
 scenes by hand in the tests.
@@ -184,7 +186,9 @@ Result: `jev/perception/movi.md` with the facts of steps 1 and 3, and the loader
   each seed, from the repository root, and push the JSON file:
   `QWM_SIM=mjlab .venv/bin/python jev/e0/e0a_forward_move.py --ckpt <run folder>/checkpoints/belief_best.pt --out jev/perception/e0a_mjlab_s<seed>.json`
   It takes about one minute on the 2D simulator. Run `--smoke` first.
-- The data sets of `DESIGN.md` section 6.5: when the mover option is in `jev`.
+- The data sets of `DESIGN.md` section 6.5: the base mover option is in `jev` now (`jev/e0/MOVERS.md`
+  section 3). Wait with a large data set until Munish decides the two points of `MOVERS.md` section 4,
+  because the cost rule changes how the robots move near a mover.
 - The training of RTMDet-Ins-tiny on our data: when the data sets exist.
 
 ## 7. Report
