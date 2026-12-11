@@ -7,3 +7,21 @@
 2026-12-10 14:34:41 swap_on_s0_ab exit 0
 2026-12-10 14:53:45 swap_on_s0_ba exit 0
 2026-12-10 14:53:45 all done; rule failures: none
+2026-12-10 17:30:36 train_pusher_dinov2_on_s1 exit 0
+2026-12-10 17:32:48 own_pusher_dinov2_on_s1 exit 0
+2026-12-10 17:36:07 train_gripper_siglip_on_s1 exit 0
+2026-12-10 17:37:20 own_gripper_siglip_on_s1 exit 0
+2026-12-10 17:37:31 pairs_on_s1 exit 0
+2026-12-10 17:37:56 align_on_s1 exit 0
+2026-12-10 18:17:02 swap_on_s1_ab exit 0
+2026-12-10 18:36:30 swap_on_s1_ba exit 0
+2026-12-10 18:36:30 all done; rule failures: none
+2026-12-10 21:04:47 train_pusher_dinov2_on_s2 exit 0
+2026-12-10 21:06:56 own_pusher_dinov2_on_s2 exit 0
+2026-12-10 21:10:02 train_gripper_siglip_on_s2 exit 0
+2026-12-10 21:11:13 own_gripper_siglip_on_s2 exit 0
+2026-12-10 21:11:24 pairs_on_s2 exit 0
+2026-12-10 21:11:50 align_on_s2 exit 0
+2026-12-10 21:51:02 swap_on_s2_ab exit 0
+2026-12-10 22:10:17 swap_on_s2_ba exit 0
+2026-12-10 22:10:17 all done; rule failures: none
