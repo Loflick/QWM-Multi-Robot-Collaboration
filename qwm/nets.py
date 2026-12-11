@@ -19,6 +19,7 @@ NUM_TYPES = 3
 LOCAL_DIM = 16
 ENC_IN = STACK * LOCAL_DIM + ACT_DIM
 FEAT_DIM = 1 + NUM_TYPES  # age, type one hot
+RECORD_FEAT = 9  # the message record: a seen flag and a position for the payload and two movers
 HIDDEN = 256
 LOG_STD_MIN = -5.0
 LOG_STD_MAX = 2.0
@@ -57,11 +58,11 @@ class Fusion(nn.Module):
     invariant over the estimates because attention weights depend on content only.
     """
 
-    def __init__(self, heads: int = 4) -> None:
+    def __init__(self, heads: int = 4, feat_dim: int = FEAT_DIM) -> None:
         super().__init__()
         self.heads = heads
         self.q = nn.Linear(LATENT, LATENT)
-        self.kv = nn.Linear(LATENT + FEAT_DIM, 2 * LATENT)
+        self.kv = nn.Linear(LATENT + feat_dim, 2 * LATENT)
         self.out = nn.Linear(LATENT, LATENT)
         self.norm1 = nn.LayerNorm(LATENT)
         self.norm2 = nn.LayerNorm(LATENT)
@@ -208,14 +209,16 @@ class Decoder(nn.Module):
 class Nets(nn.Module):
     """All learned modules in one container so checkpoints and optimizers stay simple."""
 
-    def __init__(self, num_critics: int = 10, enc_in: int = ENC_IN) -> None:
+    def __init__(self, num_critics: int = 10, enc_in: int = ENC_IN, feat_dim: int = FEAT_DIM) -> None:
         super().__init__()
+        # The layout that qwm.belief.record_features needs, or None without the message record.
+        self.record = None
         self.enc = TypeEncoders(enc_in)
-        self.fuse = Fusion()
+        self.fuse = Fusion(feat_dim=feat_dim)
         # Target copies of the representation for the bootstrap. Without them the target belief
         # drifts with the online one and the bootstrapped loss can drive the belief to a constant.
         self.enc_target = TypeEncoders(enc_in)
-        self.fuse_target = Fusion()
+        self.fuse_target = Fusion(feat_dim=feat_dim)
         self.enc_target.load_state_dict(self.enc.state_dict())
         self.fuse_target.load_state_dict(self.fuse.state_dict())
         for p in list(self.enc_target.parameters()) + list(self.fuse_target.parameters()):
@@ -242,4 +245,4 @@ class Nets(nn.Module):
     def target_view(self):
         """The modules the bootstrap belief uses: target encoders and fusion, live model and actor."""
         from types import SimpleNamespace
-        return SimpleNamespace(enc=self.enc_target, fuse=self.fuse_target, wm=self.wm, actor=self.actor)
+        return SimpleNamespace(enc=self.enc_target, fuse=self.fuse_target, wm=self.wm, actor=self.actor, record=self.record)

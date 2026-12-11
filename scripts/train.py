@@ -6,6 +6,7 @@ Usage: python scripts/train.py --obs belief --steps 12000 --out belief_seed0
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import sys
@@ -40,6 +41,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--team", default=None, help="team name or p<N>g<N>s<N>; default QWM_TEAM")
     p.add_argument("--out", default="belief")
+    p.add_argument("--message-record", action="store_true",
+                   help="the message carries the object record, moved forward by its age; needs QWM_ENV_OPTS=object_record=true")
     p.add_argument("--smoke", action="store_true")
     args = p.parse_args()
     if args.smoke:
@@ -53,6 +56,13 @@ def main() -> None:
     # rows per env, about one million transitions at 256 envs, as the design states.
     fd = env.full_dim if args.obs == "full" else 0
     cfg = RLPDConfig(utd=args.utd, obs_mode=args.obs, full_dim=fd, n_step=args.n_step, local_dim=env.local_dim)
+    if args.message_record:
+        if getattr(env, "record_col", -1) < 0:
+            raise ValueError("--message-record needs the object record in the observation. Set QWM_ENV_OPTS=object_record=true "
+                             "(with the other options of the run) and collect the offline data with the same options.")
+        ec = env.cfg
+        cfg = dataclasses.replace(cfg, message_record=True, mover_col=env.mover_col, record_col=env.record_col,
+                                  record_step=ec.v_max * ec.dt / ec.arena_half)
     agent = Agent(types, cfg, dev)
     online = Buffer(env.num_envs, min(args.steps + 1, 4096), types, dev, fd, env.local_dim)
     offline = None if args.no_offline else Buffer.load(args.offline, dev)

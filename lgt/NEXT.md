@@ -61,6 +61,10 @@ machine. Its state is in `explore/runs_small/r<R>_w<W>/logs/status` and, at the 
 State on 2026-12-10, 11:25: the second machine has finished weight 0 of experiment C (section
 4.7.2). The test of section 4.8 has finished rank 4 with both weights (sections 4.8.1 and 4.8.2)
 and runs rank 8 with weight 0.005. Rank 8 with weight 0 follows.
+State on 2026-12-10, 13:15: rank 8 with weight 0.005 has ended (section 4.8.3). Rank 8 with weight 0
+runs and is the last part of the job.
+State on 2026-12-10, 15:00: the job of section 4.8 ended at 14:53 with the line `job done` (section
+4.8.4 holds the last part and the four parts together). No GPU job runs on this machine.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -639,6 +643,12 @@ Training. The anchor term ends at 5.94 (pusher) and 4.92 (gripper). Its floor fo
 The anchor does not reach its shape at this weight, which is the limit that section 4.8 names (the
 LayerNorm holds the latent on a sphere). Participation is 3.98 and 3.95 of 4.
 
+Correction of 2026-12-10, 13:15. The value 0.74 is one draw of a Gaussian batch, and the latent
+cannot have that shape. The lowest value that the latent can reach is that of a uniform batch on the
+sphere. For the 512 rows of the anchor term it is 5.0 at rank 4 (sd 0.3 over 40 draws), 1.56 at rank
+8, and 0.64 with 31 directions. So the gripper is at this floor and the pusher is 0.9 above it. The
+anchor did reach the shape that the sphere allows. The answers below do not change.
+
 | Measure | Pusher | Gripper |
 |---|---|---|
 | Own task, search | 0.771 [0.749, 0.792] | 0.992 [0.988, 0.996] |
@@ -736,6 +746,158 @@ Reading.
   0.78, against 0.58 in the gate. Rank 8 at weight 0 and more seeds can show if this holds.
 - The small latent with no anchor has a cost. Rule P2 fails for the pusher, and the search of the
   gripper is 0.11 below its policy mean.
+- This is one seed and no claim.
+
+#### 4.8.3 Result: rank 8, weight 0.005, seed 0 (ended 2026-12-10, 13:06)
+
+Arm on. Files: `explore/runs_small/r8_w0.005/` (`summary_machine1.txt` and the JSON files). No rule failed.
+
+Training. The anchor term ends at 2.65 (pusher) and 1.52 (gripper). The floor on the sphere is 1.56 at
+rank 8 (see the correction in section 4.8.1), so the gripper is at the floor and the pusher is 1.1
+above it. Participation is 7.16 and 7.78 of 8.
+
+| Measure | Pusher | Gripper |
+|---|---|---|
+| Own task, search | 0.975 [0.967, 0.982] | 0.965 [0.955, 0.974] |
+| Own task, policy mean | 0.717 | 0.997 |
+| Position read of its own latent, median (m) | 0.136 | 0.078 |
+
+Shared directions: 2 paired, 0 reverse.
+
+Position read through the map, median (m). P to G: `rotation_k4` 0.739, full rotation 0.653, ridge
+0.529, map without information 1.298. G to P: `rotation_k4` 0.337, full rotation 0.534, ridge 0.285,
+map without information 1.268.
+
+Swap, search success on the report seeds (1536 episodes for each value):
+
+| Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.368 (k = 4) | 0.532 | 0.531 | 0.924 | 0.965 | 0.38 | 0.55 |
+| G to P | 0.838 (k = 4) | 0.923 | 0.920 | 0.980 | 0.975 | 0.86 | 0.95 |
+
+Controls (P to G, G to P): identity 0.111 and 0.111, random 0.073 and 0.106, shuffled 0.077 and 0.096,
+mean 0.066 and 0.112.
+
+The rotation against k, search success. The selection seeds chose k = 4 in both directions (0.372 and
+0.825 on the selection seeds).
+
+| Direction | k = 2 | k = 3 | k = 4 | k = 6 | k = 8 | k = 16 | k = 31 |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.292 | 0.334 | 0.368 | 0.361 | 0.326 | 0.326 | 0.326 |
+| G to P | 0.704 | 0.771 | 0.838 | 0.699 | 0.395 | 0.391 | 0.393 |
+
+Retention as `PLAN.md` defines it (success above the map `mean`, as a part of native above `mean`), for
+`rotation_k` and ridge, seed 0, arm on:
+
+| Run | P to G rotation | P to G ridge | G to P rotation | G to P ridge |
+|---|---|---|---|---|
+| rank 4, weight 0.005 | 0.18 | 0.16 | 0.41 | 0.39 |
+| rank 4, weight 0 | 0.26 | 0.89 | 0.74 | 1.04 |
+| rank 8, weight 0.005 | 0.34 | 0.52 | 0.84 | 0.94 |
+
+Answers to the questions of section 4.8:
+
+- S1: yes. Each robot passes rule G1 (0.975 and 0.965) and rule P2.
+- S2 at rank 8: in one direction. From G to P, `rotation_k` keeps 0.86 of the native success, and ridge
+  keeps 0.95. From P to G, `rotation_k` keeps 0.38 and ridge 0.55.
+- S3 at rank 8: open. Weight 0 at rank 8 runs now.
+- S4: no steady fall. With the anchor, the rotation keeps 0.28 and 0.51 at rank 4, 0.38 and 0.86 at rank
+  8, and 0.31 and 0.36 with 31 directions.
+
+Reading.
+
+- The value 0.838 from G to P is above every `rotation_k` value of section 4.3.1 (0.30 to 0.60), of
+  section 4.7.2 (0.26 to 0.60), and of section 4.8.2 (0.29 and 0.72). It needs the cut to k = 4: the
+  rotation of all directions keeps 0.40.
+- The rise at small k is one of the three signs of failure mode G of `PLAN.md` (the body in `z_w`). The
+  other two signs are absent in the align step: it finds 0 reverse directions.
+- The two directions differ. The pusher uses a goal of the gripper well, and the gripper uses a goal of
+  the pusher badly, also with ridge (0.55). The position read through the rotation is 0.34 m from G to P
+  and 0.74 m from P to G.
+- The G to P value is not from the anchor alone. With no anchor, rank 4 already keeps 0.78 from G to P
+  (section 4.8.2) and the gate keeps 0.58. The control at rank 8 with weight 0 separates the anchor from
+  the size.
+- The position rule of the registered test does not hold here: the read through `rotation_k` is 2.5
+  times (G to P) and 9.5 times (P to G) the native read, and the limit is 2 times.
+- This is one seed, one direction, and no claim.
+
+#### 4.8.4 Result: rank 8, weight 0, seed 0 (ended 2026-12-10, 14:53), and the four parts together
+
+Arm on. Files: `explore/runs_small/r8_w0/` (`summary_machine1.txt` and the JSON files). No rule failed.
+The job ended with the line `job done`.
+
+Training. No anchor acts at weight 0. The anchor term is measured only and ends at 13.2 (pusher) and
+38.6 (gripper). Participation is 5.05 and 2.32 of 8. With the anchor it was 7.16 and 7.78.
+
+| Measure | Pusher | Gripper |
+|---|---|---|
+| Own task, search | 0.980 [0.973, 0.986] | 1.000 [1.000, 1.000] |
+| Own task, policy mean | 0.808 | 1.000 |
+| Position read of its own latent, median (m) | 0.108 | 0.065 |
+
+Shared directions: 2 paired, 0 reverse.
+
+Position read through the map, median (m). P to G: `rotation_k4` 0.751, full rotation 0.858, ridge
+0.139, map without information 1.266. G to P: `rotation_k4` 0.922, full rotation 0.913, ridge 0.207,
+map without information 1.290.
+
+Swap, search success on the report seeds (1536 episodes for each value):
+
+| Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept by rotation | kept by ridge |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.185 (k = 2) | 0.982 | 0.984 | 1.000 | 1.000 | 0.19 | 0.98 |
+| G to P | 0.329 (k = 31) | 0.910 | 0.926 | 0.971 | 0.980 | 0.34 | 0.93 |
+
+Controls (P to G, G to P): identity 0.021 and 0.072, random 0.072 and 0.092, shuffled 0.091 and 0.127,
+mean 0.073 and 0.118.
+
+The rotation against k, search success:
+
+| Direction | k = 2 | k = 3 | k = 4 | k = 6 | k = 8 | k = 16 | k = 31 |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.185 | 0.185 | 0.182 | 0.150 | 0.141 | 0.140 | 0.141 |
+| G to P | 0.309 | 0.323 | 0.330 | 0.322 | 0.323 | 0.326 | 0.329 |
+
+Retention as `PLAN.md` defines it: `rotation_k` 0.12 (P to G) and 0.25 (G to P), ridge 0.98 and 0.92.
+
+The four parts together, with the two runs of 31 directions (section 4.3.1). Seed 0, arm on. Each
+value is the search success through the map as a part of the native search success.
+
+| Free directions | Anchor weight | Rotation, P to G | Rotation, G to P | Ridge, P to G | Ridge, G to P | Shared directions | Participation, P and G |
+|---|---|---|---|---|---|---|---|
+| 4 | 0 | 0.32 | 0.78 | 0.90 | 1.03 | 2 | 1.95 and 2.19 |
+| 4 | 0.005 | 0.28 | 0.51 | 0.26 | 0.49 | 0 | 3.98 and 3.95 |
+| 8 | 0 | 0.19 | 0.34 | 0.98 | 0.93 | 2 | 5.05 and 2.32 |
+| 8 | 0.005 | 0.38 | 0.86 | 0.55 | 0.95 | 2 | 7.16 and 7.78 |
+| 31 | 0 (gate) | 0.35 | 0.58 | 0.99 | 0.97 | 3 | about 6 and 2.5 (section 1) |
+| 31 | 0.005 | 0.31 | 0.36 | 0.78 | 0.75 | 2 | about 28 |
+
+Answers to the questions of section 4.8:
+
+- S1: yes at rank 8, with and with no anchor. At rank 4 rule G1 passes, and rule P2 fails for the
+  pusher with no anchor.
+- S2: no at rank 4. At rank 8 the rotation keeps 0.86 from G to P and 0.38 from P to G.
+- S3: at rank 4 the anchor lowers the rotation and ridge. At rank 8 the anchor raises the rotation in
+  both directions (0.19 to 0.38, and 0.34 to 0.86).
+- S4: no steady trend over the number of free directions, at either weight.
+
+Reading.
+
+- Rank 8 is the first setting in which the anchor raises the registered rotation. From G to P the
+  rise is from 0.34 to 0.86.
+- The effect is not steady. At rank 4 and with 31 directions the anchor lowers the rotation or leaves
+  it equal.
+- The runs with no anchor differ much from each other from G to P: 0.78, 0.34, and 0.58. Each cell is
+  one training run. So two runs that differ only in the size can differ as much as the two runs of
+  rank 8 differ. One seed cannot separate an effect of the anchor from the difference between runs.
+- The anchor lowers ridge in five of the six comparisons. The exception is G to P at rank 8 (0.93 to
+  0.95).
+- The prediction of section 4.8 fails at rank 4, the rank that it named. It holds in one direction at
+  rank 8.
+- A guess, not a test: at rank 4 the sphere is far from a Gaussian shape (floor 5.0), and at rank 8 it
+  is nearer (floor 1.56, against 0.64 with 31 directions). The anchor then asks for less distortion.
+- The run that decides: seeds 1 and 2 of rank 8 with both weights (four runs of about 1 h 47 min).
+  Without them the value 0.86 supports nothing.
 - This is one seed and no claim.
 
 ### 4.9 Novelty check of the anchor finding (2026-12-10)
@@ -943,6 +1105,20 @@ Still not read: JevVLA (a decision model that scores and corrects robot actions,
 the full text of CLWPO, seven entries of the list (Bonsai-JEV, THX-02, Karpo, FRIDA V2, d1 omni,
 basal-omni, Surogate Rune), the end of the survey arXiv 2610.20442, RigidMask, and the event camera work
 of 2025 and 2026. Read these and the primary text of each cited work before a claim goes into a paper.
+
+#### 4.10.3 Design for idea 2: branch `jev` (2026-12-10)
+
+Munish asked for a design of idea 2 with hypotheses, controls, and experiments, and for a wider
+literature review with baselines. The work holds no code. It is on the branch `jev`, in the folder
+`jev/`:
+
+- `jev/DESIGN.md`: the problem, the position against prior work, the hypotheses J0 to J4, the
+  environment, the experiments E0a to E6, the controls, the baselines, the measures, and the open
+  decisions for Munish and Logan (its section 15).
+- `jev/LITERATURE.md` and `jev/literature/`: the review. A mark shows how each source was read.
+
+The branch starts from commit `bcf669e` of `Munish` and changes no file of `lgt/`. Idea 2 is a pivot
+for the time after the present work. No part of it is a claim.
 
 ## 5. Second machine
 

@@ -1,0 +1,192 @@
+{
+  "args": {
+    "envs": 1024,
+    "seeds": [
+      1000,
+      1001,
+      1002
+    ],
+    "movers": 4,
+    "stun": 10,
+    "noise": 0.2,
+    "margin": 0.65,
+    "look": 6,
+    "who": "all",
+    "keep_control": true,
+    "quick": true,
+    "dynamics": "quasistatic",
+    "device": "cuda",
+    "out": "runs/jev_e0/headroom_variant_B.json",
+    "smoke": false
+  },
+  "rows": [
+    {
+      "speed": "no movers",
+      "range": "",
+      "stun": 0,
+      "belief": "none",
+      "lag": 0,
+      "success": 0.9873046875,
+      "se": 0.0020199317313687637,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.0,
+      "asides_per_100_robot_steps": 0.0
+    },
+    {
+      "speed": "fast",
+      "range": "R1 (3 m)",
+      "stun": 0,
+      "belief": "none",
+      "lag": 0,
+      "success": 0.9817708333333334,
+      "se": 0.0024136698473352547,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 1.9405678657184886,
+      "asides_per_100_robot_steps": 0.0
+    },
+    {
+      "speed": "fast",
+      "range": "R1 (3 m)",
+      "stun": 10,
+      "belief": "none",
+      "lag": 0,
+      "success": 0.8955078125,
+      "se": 0.00551907116879571,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 2.0990553851916736,
+      "asides_per_100_robot_steps": 0.0
+    },
+    {
+      "speed": "fast",
+      "range": "R1 (3 m)",
+      "stun": 10,
+      "belief": "exact",
+      "lag": 0,
+      "success": 0.8522135416666666,
+      "se": 0.0064029620898683635,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.30854741497977717,
+      "asides_per_100_robot_steps": 5.868452795928057
+    },
+    {
+      "speed": "fast",
+      "range": "R1 (3 m)",
+      "stun": 10,
+      "belief": "hold",
+      "lag": 4,
+      "success": 0.8583984375,
+      "se": 0.0062902495644082835,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.3115610421433394,
+      "asides_per_100_robot_steps": 5.894722738379126
+    },
+    {
+      "speed": "fast",
+      "range": "R1 (3 m)",
+      "stun": 10,
+      "belief": "forward",
+      "lag": 4,
+      "success": 0.8447265625,
+      "se": 0.006534254619560414,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.3155030181898378,
+      "asides_per_100_robot_steps": 6.252501092005324
+    },
+    {
+      "speed": "fast",
+      "range": "R1 (3 m)",
+      "stun": 10,
+      "belief": "hold",
+      "lag": 8,
+      "success": 0.8551432291666666,
+      "se": 0.006350065790164038,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.30611765345341047,
+      "asides_per_100_robot_steps": 5.953162729244499
+    },
+    {
+      "speed": "fast",
+      "range": "R1 (3 m)",
+      "stun": 10,
+      "belief": "forward",
+      "lag": 8,
+      "success": 0.8313802083333334,
+      "se": 0.006755282402694586,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.321878196368038,
+      "asides_per_100_robot_steps": 6.651810156541703
+    },
+    {
+      "speed": "fast",
+      "range": "R2 (1 m)",
+      "stun": 10,
+      "belief": "none",
+      "lag": 0,
+      "success": 0.8955078125,
+      "se": 0.00551907116879571,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 2.0990553851916736,
+      "asides_per_100_robot_steps": 0.0
+    },
+    {
+      "speed": "fast",
+      "range": "R2 (1 m)",
+      "stun": 10,
+      "belief": "exact",
+      "lag": 0,
+      "success": 0.8522135416666666,
+      "se": 0.0064029620898683635,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.30854741497977717,
+      "asides_per_100_robot_steps": 5.868452795928057
+    },
+    {
+      "speed": "fast",
+      "range": "R2 (1 m)",
+      "stun": 10,
+      "belief": "hold",
+      "lag": 4,
+      "success": 0.8603515625,
+      "se": 0.0062538204834533435,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.3382296580758377,
+      "asides_per_100_robot_steps": 5.797985627297486
+    },
+    {
+      "speed": "fast",
+      "range": "R2 (1 m)",
+      "stun": 10,
+      "belief": "forward",
+      "lag": 4,
+      "success": 0.8583984375,
+      "se": 0.0062902495644082835,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.3148443838896305,
+      "asides_per_100_robot_steps": 5.9544382003555185
+    },
+    {
+      "speed": "fast",
+      "range": "R2 (1 m)",
+      "stun": 10,
+      "belief": "hold",
+      "lag": 8,
+      "success": 0.8248697916666666,
+      "se": 0.00685744962685941,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.3397218251858995,
+      "asides_per_100_robot_steps": 6.686270523762791
+    },
+    {
+      "speed": "fast",
+      "range": "R2 (1 m)",
+      "stun": 10,
+      "belief": "forward",
+      "lag": 8,
+      "success": 0.84765625,
+      "se": 0.006483531115668702,
+      "episodes": 3072,
+      "hits_per_100_robot_steps": 0.3311325225135812,
+      "asides_per_100_robot_steps": 6.4783171719348225
+    }
+  ]
+}

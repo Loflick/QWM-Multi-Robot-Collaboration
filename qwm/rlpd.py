@@ -15,7 +15,7 @@ import torch.nn.functional as F
 
 from qwm.buffer import Buffer
 from qwm.belief import beliefs, beliefs_full
-from qwm.nets import ACT_DIM, LOCAL_DIM, STACK, Nets
+from qwm.nets import ACT_DIM, FEAT_DIM, LOCAL_DIM, RECORD_FEAT, STACK, Nets
 
 
 @dataclass
@@ -69,6 +69,12 @@ class RLPDConfig:
     obs_mode: str = "belief"  # belief or full
     full_dim: int = 0
     local_dim: int = LOCAL_DIM  # 22 with obstacle sensing
+    # The message record of jev/e0/ORACLE.md section 4. It needs the object record in the local
+    # observation. The env gives the two columns. record_step is v_max * dt / arena_half.
+    message_record: bool = False
+    mover_col: int = -1
+    record_col: int = -1
+    record_step: float = 0.03
 
 
 class Agent:
@@ -77,7 +83,12 @@ class Agent:
         self.device = device
         self.types = types.to(device)
         enc_in = STACK * (cfg.full_dim if cfg.obs_mode == "full" else cfg.local_dim) + ACT_DIM
-        self.nets = Nets(cfg.num_critics, enc_in).to(device)
+        if cfg.message_record and (cfg.record_col < 0 or cfg.obs_mode != "belief"):
+            raise ValueError("message_record needs the object record in the local observation "
+                             "(EnvConfig.object_record, QWM_ENV_OPTS=object_record=true) and the belief mode.")
+        feat_dim = FEAT_DIM + (RECORD_FEAT if cfg.message_record else 0)
+        self.nets = Nets(cfg.num_critics, enc_in, feat_dim).to(device)
+        self.nets.record = cfg if cfg.message_record else None
         with torch.no_grad():
             self.nets.log_alpha.fill_(math.log(cfg.init_alpha))
         self.belief_fn = beliefs_full if cfg.obs_mode == "full" else beliefs

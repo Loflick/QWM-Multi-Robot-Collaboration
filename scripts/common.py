@@ -87,6 +87,10 @@ def parse_opts(obj, text: str) -> dict:
 def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, device: str = "cuda"):
     """Build the task on the simulator named by the QWM_SIM environment variable (2d or mjlab)."""
     n = clamp_envs(num_envs, training)
+    if SIM == "mjlab" and env_config().num_movers:
+        raise ValueError("The mover option exists on the 2D simulators only. Set QWM_SIM=2d, or remove num_movers.")
+    if SIM == "mjlab" and env_config().object_record:
+        raise ValueError("The object record exists on the 2D simulators only. Set QWM_SIM=2d, or remove object_record.")
     if SIM == "mjlab":
         from qwm.env_mjlab import MjlabConfig, MjlabTransportEnv
 
