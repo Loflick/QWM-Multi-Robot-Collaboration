@@ -36,8 +36,11 @@ Write `jev/perception/machine_logan.md` with these facts and push it:
    which folder, and for which seeds?
 2. Does `import mjlab` work in the root `.venv`?
 3. The free GPU memory and the free disk space.
+4. Did the obstacle experiment of `docs/obstacles.md` (O1 to O4) run? If yes, copy its analysis file
+   (`runs/obst_<sim>_analysis.md`) into `jev/perception/`. The design of the movers
+   (`jev/e0/MOVERS.md`) needs the answer to O3: does an agent that senses the walls beat a blind agent?
 
-Push this file first. The first machine waits for point 1.
+Push this file first. The first machine waits for points 1 and 4.
 
 ## 3. Task 1: the renderer and the labels for team scenes (about 1 day)
 

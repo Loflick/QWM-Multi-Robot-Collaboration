@@ -1,0 +1,130 @@
+# The mover option: design before code
+
+Status on 2026-12-10: design only. No code of the mover option exists. Section 4 holds two points that
+Munish and Logan must decide before the first run of E0b. Section 3 can be built before that decision.
+
+`DESIGN.md` section 6.3 defines the option in five lines. This document makes it exact, and it states a
+problem that those five lines do not solve.
+
+## 1. Problem
+
+E0b tests J0: with the exact velocity, a forward move with velocity gives more team success than the
+present QWM roll. J0 can only hold in a task where two things are true:
+
+1. A robot needs to know where a moving object is now, and it cannot sense that object itself.
+2. The team has a behaviour that uses this knowledge.
+
+The task of `DESIGN.md` section 6.3 does not make either one true by itself.
+
+## 2. Facts that the design must respect
+
+These come from the repository, read on 2026-12-10.
+
+| Fact | Source | Consequence |
+|---|---|---|
+| On `mjlab` the team success at depth 0 is 0.875 at lag 1 and 0.880 at lag 4. At depth 2 it is 0.883 and 0.867. | `results/run1/mjlab_nstep5/results/h2.json`, seed 0 | The present task loses 0 to 2 points of success between lag 1 and lag 4. It has no headroom. `DESIGN.md` section 6.2 says so; the numbers confirm it. |
+| The scripted controller does not see obstacles. The agent must learn to pass them online. | `docs/obstacles.md` section 4 | The offline data holds no behaviour that uses an obstacle. The actor has a cloning term on that data. |
+| The repository holds no result of the obstacle experiment (O1 to O4). | `results/`, `docs/results.md` | There is no evidence that this learning system uses a sensed obstacle. Logan is asked (`LOGAN.md`, task 0). |
+| A pusher and a gripper sense to 3.0 m. The scout senses to 15 m. | `docs/design.md` section 3.5 | At 1.5 m/s a mover needs 2 s to cross 3.0 m. A robot that only reacts sees every near mover itself, fresh. Then a stale message about that mover has no use. |
+| The search looks 2 steps ahead (0.2 s). | `docs/design.md` section 7 | The team does not plan seconds ahead. Knowledge about a mover that is far away does not change an action. |
+| One training with walls takes about 1.5 h on the 2D simulator. Without obstacles it takes about 35 min. | `docs/obstacles.md` section 5; the run of 2026-12-10 | A training with movers can cost 1.5 h. Five seeds of E0b and E4 are then 10 to 15 GPU days on one machine. |
+
+## 3. The base option (no decision needed)
+
+Every variant of section 4 needs this part.
+
+### 3.1 Config
+
+New fields of `EnvConfig`. With `num_movers = 0` nothing changes, and the random stream of a reset is
+the same as before.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `num_movers` | 0 | Movers in each env |
+| `mover_radius` | 0.3 m | A mover is a disc |
+| `mover_speed` | (0.3, 0.6) m/s | Range of the speed. The fast set is (0.9, 1.5). |
+| `mover_turn` | 0.01 | Probability in each step that a mover takes a new random direction |
+| `mover_sense` | true | Adds the mover columns to the local observation |
+| `mover_range` | none | Sensing range for movers of each type. None means the range of the type (3.0, 3.0, 15.0 m). |
+
+### 3.2 Motion
+
+- A mover moves with a constant velocity. It reflects at the arena limit.
+- A mover reflects at the payload. It never enters the payload and it does not move the payload.
+- A robot that overlaps a mover is pushed out along the shortest exit, as for a wall. A robot cannot stop
+  a mover.
+- The payload cannot enter a mover. Its step uses the slide rule of the walls (`docs/obstacles.md`
+  section 2) with a test of a turned box against a disc.
+- At reset a mover starts at a random place that is clear of the payload and of each robot.
+
+### 3.3 Sight and messages
+
+- A mover blocks the line of sight and each message link that crosses it, as a wall does.
+- The env decides what each robot sees. `env.state()` gives `mover_pos`, `mover_vel`, `mover_radius`,
+  `seen_payload`, `seen_robot`, and `seen_mover` (`LOGAN.md` section 3.1 holds the shapes).
+
+### 3.4 Observation
+
+With `mover_sense` on, the local observation gains 3 columns for each of the 2 nearest seen movers: the
+vector from the robot to the mover divided by 5, and a seen flag. The learner reads the width from
+`RLPDConfig.local_dim`, as for the walls.
+
+Point P1 of `DESIGN.md` section 4.2 adds the object record to these columns: the relative velocity (2
+columns) and the spread (1 column) of each of the 2 movers and of the payload.
+
+### 3.5 Tests
+
+- With `num_movers = 0` each old test passes, and one episode with a fixed seed gives the same numbers
+  as before the change.
+- A mover never enters the payload or leaves the arena. The payload never enters a mover.
+- A robot is never inside a mover after a step.
+- A mover between two robots blocks their link. A mover between a robot and the payload blocks the sight.
+- The speed of each mover stays in its range. The shapes of the state keys are as `LOGAN.md` states.
+
+## 4. Two points to decide
+
+### 4.1 What does a mover cost the team?
+
+| Option | Rule | For | Against |
+|---|---|---|---|
+| A | Blocking only, as `DESIGN.md` section 6.3 states. The scripted controller ignores movers. | No new rule. | A mover costs a few steps. No behaviour uses the knowledge. J0 can fail for a reason that has no relation to perception. |
+| B (recommended) | Blocking, and a robot that a mover hits cannot act for 10 steps. The scripted controller avoids movers with the exact state: a robot steps aside if a mover comes within 0.6 m in the next 5 steps. | The offline data holds a behaviour that needs the present position of a mover. A wrong position has a cost. | One new rule and one new part of the scripted controller. |
+| C | A mover that touches the payload ends the episode as a failure. The scripted controller waits for a gap. | The largest effect. | A new task ("cross the traffic"). The payload is slow, so the controller must plan a crossing of 3 s or more. Most work, and far from the present task. |
+
+### 4.2 Who senses a mover?
+
+With the present ranges a pusher senses each near mover itself (section 2). Then the messages do not
+matter and point P2 of the design cannot help.
+
+| Option | Rule | For | Against |
+|---|---|---|---|
+| R1 | Each type senses movers at its present range (3.0, 3.0, 15.0 m). | No change. | Expected: no headroom for P2. Only P1 can help, and the frame stack can already hold a velocity. |
+| R2 (recommended, with R1 as the contrast) | A pusher and a gripper sense a mover only to 1.0 m. The scout senses to 15 m. | The team depends on the perception of the scout, which arrives late. At 1.5 m/s and lag 4 the position is wrong by 0.6 m, which is 3 robot radii. This is the setting of cooperative perception with delay (`LITERATURE.md` section 6.1). | The claim is then about a team that shares perception. The paper must say so. A reviewer can call the short range a choice that favours the method; the R1 result beside it answers this. |
+
+### 4.3 Proposal for the variants of E0b
+
+`DESIGN.md` section 8 names four variants: `2d`, `2d_momentum`, movers slow, movers fast. The proposal
+keeps the count at four trained variants and makes the mover variants exact:
+
+| Variant | Simulator | Movers | Cost rule | Mover range of a pusher and a gripper |
+|---|---|---|---|---|
+| V0 | `2d` | none | none | not used |
+| V1 | `2d` | 4, fast | B | 3.0 m (R1) |
+| V2 | `2d` | 4, slow | B | 1.0 m (R2) |
+| V3 | `2d` | 4, fast | B | 1.0 m (R2) |
+
+`2d_momentum` without movers leaves the list, because the outside push is decided against (`DESIGN.md`
+section 15, number 4) and its present task has no headroom either. V2 against V3 gives the dose response
+of speed. V1 against V3 shows if the dependence on shared perception is necessary.
+
+J0 says "in one environment variant or more". The list of variants must be fixed before the first run,
+so that a variant is not added after a failure.
+
+## 5. Failure modes of this design
+
+| Failure | What the reader sees | What the system does |
+|---|---|---|
+| The mover option changes a result at `num_movers = 0` | The test of section 3.5 fails | No run starts before the test passes. |
+| The scripted controller with the avoid rule has a low success | `offline.json` of the variant shows the success rate | Below 0.6 the variant is too hard for the budget. Lower the count of movers and record the change before any training. |
+| The agent with the exact velocity is not better than the agent without it | E0b: headroom below 5 points | This is the stop rule of J0. It is a result, not a defect, if the test of the next row passes. |
+| The agent cannot use a mover at all | A blind agent (`mover_sense` false) has the same success as the agent that senses | Then J0 is not testable in this variant. Report it and do not count the variant as a failure of the velocity. |
