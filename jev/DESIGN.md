@@ -1,7 +1,8 @@
 # jev: a calibrated velocity for each object, for a robot team with stale messages
 
-Design document. Status on 2026-12-10: design only. No code exists. No experiment has run.
-A decision marked OPEN belongs to Munish and Logan. A number marked "proposal" is not locked.
+Design document. Status on 2026-12-10, evening: Munish decided the open points (section 15). The work on
+E0 starts. No experiment has run. A later change of a decision or of a threshold belongs to Munish
+and Logan. `LOGAN.md` holds the work for the second machine.
 
 The literature that supports each decision is in `LITERATURE.md`. The novelty checks that led here are
 in `lgt/NEXT.md` sections 4.10 to 4.10.2.
@@ -38,6 +39,10 @@ baseline in every team experiment.
 The candidate message of a paper, in one sentence: a calibrated velocity for each object keeps stale
 messages useful for a decentralized team that plans with a learned world model, and the calibration is
 a cause of the gain.
+
+Decision of 2026-12-10 (section 15, number 12): the world model stays the subject. The paper asks what
+a team planner with a learned world model needs from perception when its messages are stale. The
+curves of E1 are the central figure. The velocity model is the means, not the subject.
 
 The label "System One model" is not the claim. The class is three months old and a vendor named it.
 A reviewer can read our model as a detector with a velocity head. The claim must hold without the
@@ -105,10 +110,13 @@ full run, no checkpoint in git.
 | J3 | With the velocity and the spread of the velocity model, the team recovers a set share of the headroom at lag 4. | Main claim, part (c) |
 | J4 | The gain needs the velocity information and the calibration. A shuffled velocity removes the gain. A spread with a wrong scale removes a set part of the gain at equal velocity error. | Cause |
 
-Thresholds (proposal, OPEN). The rule of `lgt/PLAN.md` holds here too: a threshold changes only by a
-decision of Munish and Logan, and nothing is selected on the report seeds.
+Thresholds. Decision of 2026-12-10: the thresholds of J0, J3, and J4 are locked as the table states.
+The thresholds of J1 and J2 get one revision after E1, by a decision of Munish and Logan, because E1
+measures how exact and how calibrated the velocity must be. The rule of `lgt/PLAN.md` holds here too:
+a threshold changes only by a decision of Munish and Logan, and nothing is selected on the report
+seeds.
 
-| Name | Proposed threshold |
+| Name | Threshold |
 |---|---|
 | J0 | Headroom of 5 points or more at lag 4. The paired bootstrap 95 percent interval lies above 0. |
 | J1 | End-point error at most 1.2 times the error of the best modular baseline. The time for one frame is at most 33 ms on one RTX 5090, backbone included. |
@@ -143,19 +151,21 @@ So the present task alone cannot carry the claim. The design adds motion that th
   0.2 m and the success radius is 0.3 m. At lag 8 the error is 1.2 m.
 - The default is `num_movers = 0`, so every earlier result stays valid.
 
-OPEN: also test an outside push on the payload in `2d_momentum` (motion of the payload that the team did
-not cause). It is a second source of headroom. It costs one more variant in every experiment.
+Decided on 2026-12-10: no outside push on the payload in `2d_momentum` (motion of the payload that the
+team did not cause), unless the movers give no headroom in E0b. It would be a second source of
+headroom, and it costs one more variant in every experiment.
 
 ### 6.4 Images
 
-Stage A (proposal): a top-down crop with the robot at the centre, from the renderer of `lgt`
+Stage A (decided on 2026-12-10): a top-down crop with the robot at the centre, from the renderer of `lgt`
 (`lgt/reference/render.py`, 224 by 224 pixels, 37 pixels for one metre). The crop spans 6.05 m, which
 is the sensing range of 3.0 m to each side. The scout gets the full arena at a lower scale. The
 renderer needs the payload, the teammates, and the movers. An object outside the sensing range or
 behind an occluder is not drawn.
 
-Stage B (OPEN): a first-person camera on each robot in `mjlab`. It is closer to a real robot. The QWM
-port to `mjlab` has no camera today, so this is new work. Decide after experiment E2.
+Stage B: a first-person camera on each robot in `mjlab`. It is closer to a real robot. The QWM port to
+`mjlab` has no camera today, so this is new work. Decided on 2026-12-10: it is not part of the ICML
+paper. The paper states the top-down image as a limit.
 
 Frames: 2 to 4 frames, 0.1 s apart. The robot knows its own velocity from its action.
 
@@ -192,7 +202,7 @@ relative velocity of each object.
   target follows HL-Gauss ("Stop Regressing"). The ablations of section 9 test this choice against a
   Gaussian head and against plain regression. `LITERATURE.md` section 2 holds the sources.
 
-OPEN: the base of the model. `LITERATURE.md` section 3.3 holds the recipes.
+The base of the model. `LITERATURE.md` section 3.3 holds the recipes.
 
 1. A small model on frozen features (proposal). It fits two RTX 5090 cards, it runs in real time, and
    it reuses the feature path of `lgt`. A reviewer can say that the model is not of the class.
@@ -203,8 +213,8 @@ OPEN: the base of the model. `LITERATURE.md` section 3.3 holds the recipes.
 3. A fine-tune of a 4B model (the recipe of Jeveration: about four days on four GPUs, inference code
    only). Too slow for our iteration and for a robot.
 
-Proposal: option 1 as the main model and option 2 as one more row in E2. Then the paper shows the
-result with and without the label. Section 2 states why the claim does not depend on the label.
+Decided on 2026-12-10: option 1 is the main model. Option 2 is one more row in E2, and its work starts
+after E0b passes. Then the paper shows the result with and without the label. Section 2 states why the claim does not depend on the label.
 
 ## 8. Experiments
 
@@ -217,6 +227,10 @@ the stop rule. "Expected" is what we think is most probable. "Hoped" is the resu
   exist. Compare the position error of the payload and of the teammates at lag 1, 2, 4, 8 for: hold,
   the present QWM roll (read through the decoder), and a move with the oracle velocity. Run it on
   `2d`, `2d_momentum`, and `mjlab`.
+- Note of 2026-12-10: the first machine holds no QWM team checkpoint and no `mjlab` package. It trains
+  the `2d` and `2d_momentum` checkpoints again with the steps of `scripts/run_all.sh`. The `mjlab`
+  part runs on the second machine. The QWM decoder reads the payload pose only, so the position of a
+  teammate needs a small probe on the latent.
 - Expected: the QWM roll is close to the oracle move for the payload in `2d`. A gap appears for the
   teammates and in `2d_momentum`.
 - Hoped: a gap that grows with the lag in `mjlab`, the simulator closest to a real robot.
@@ -235,7 +249,7 @@ the stop rule. "Expected" is what we think is most probable. "Hoped" is the resu
 - Stop rule: headroom below the J0 threshold in every variant. Then no perception model can help.
   Stop the direction and write a short negative note.
 - Cost: the mover option, the oracle path, and one QWM training for each variant and each trained
-  condition. First pass with seed 0, then three seeds for the variants that pass.
+  condition. First pass with seed 0 for every variant, then seeds 1 to 4 for the variants that pass.
 
 ### E1. Requirement curves (no model)
 
@@ -339,8 +353,16 @@ removes most of the loss, the headroom of E0b must be measured against C10, not 
 
 ## 10. Baselines
 
-`LITERATURE.md` section 5 holds the list with sources, speed, licence, and code. The names are
-proposals.
+`LITERATURE.md` section 5 holds the list with sources, speed, licence, and code.
+
+Decided on 2026-12-10, for the ICML paper:
+
+- Perception: PB1, PB3, and PB5 run. PB1 uses RTMDet-Ins-tiny, because YOLO26 has the AGPL-3.0
+  licence. PB2, PB4, and PB6 are named in the related work and are not run.
+- Uncertainty: UB1 to UB7 all run. They use one backbone and one data set.
+- Team: TB0, TB1, TB2, TB7, and one learned compensation (TB4) run.
+
+The full list:
 
 - Perception (PB1 to PB6): a fast instance segmenter trained on our data with a Kalman filter
   (RTMDet-Ins-tiny or YOLO26n-seg), SAM 2.1 tiny or EdgeTAM with the same filter, optical flow pooled
@@ -358,7 +380,8 @@ In Stage A the scale of the image is known, so the perception baselines need no 
 ## 11. Measures and statistics
 
 - Team: success rate. Paired bootstrap 95 percent intervals over evaluation batches and training
-  seeds, by the rules of `docs/methodology.md` section 7b. Three training seeds at the least.
+  seeds, by the rules of `docs/methodology.md` section 7b. Five training seeds for every experiment
+  (section 15, number 5).
   Selection seeds and report seeds are separate.
 - Primary endpoint: the recovered share `R = (S_C3 - S_C0) / (S_C4 - S_C0)` at lag 4 with fast movers.
 - Perception: end-point error in m/s for each speed range, direction error, visible AUROC, mask IoU
@@ -370,8 +393,8 @@ In Stage A the scale of the image is known, so the perception baselines need no 
   Kalman filter is checked with NEES.
 - A threshold on the spread is set on a separate split with a risk control method, not by a point
   estimate (`LITERATURE.md` section 2).
-- External check of the perception part (OPEN): the MOVi data of Kubric, which gives the velocity of
-  each object.
+- External check of the perception part: the MOVi data of Kubric, which gives the velocity of each
+  object. Decided on 2026-12-10: it is required.
 
 ## 12. Failure modes and the meaning of each result
 
@@ -417,21 +440,39 @@ Risks outside the experiments:
 2. The mover option with its tests, then E0b with seed 0. This is the first decision point.
 3. E1 on the checkpoints of E0b. This is the second decision point, and it sets the thresholds.
 4. Data generation and E2, then E3.
-5. E4 with three seeds, then E5 and E6.
+5. E4 with five seeds, then E5 and E6.
 
 Steps 1 to 3 need no perception model. They decide if the direction is worth the rest.
 
-## 15. Open decisions
+## 15. Decisions
 
-| Number | Decision | Proposal |
+Munish gave these decisions on 2026-12-10. Numbers 1 to 10 are the open points of the first version of
+this document. Numbers 11 to 13 came with the ICML target.
+
+| Number | Point | State on 2026-12-10 |
 |---|---|---|
-| 1 | The thresholds of section 5 | The table of section 5, then a change after E1 by decision |
-| 2 | Images: top-down crop first, or first-person camera first | Top-down crop first |
-| 3 | Model base: small on frozen features, or an open model of the class | Small on frozen features |
-| 4 | An outside push on the payload as a second variant | Decide after E0a |
-| 5 | Three or six training seeds | Three for E0b, six for E4 |
-| 6 | The venue and the date. ICML 2027 is six weeks away and the present paper has the priority. | Decide after E0b |
-| 7 | One paper with `lgt`, or a paper apart | A paper apart |
-| 8 | Idea 1 (a decision model in front of the search) | Out of this design. `lgt/NEXT.md` section 4.10.1 holds its state. |
-| 9 | Public data beside our simulator: MOVi for the perception part, and a public delay benchmark for the team part | MOVi yes. A team benchmark only if a reviewer asks, because none has images and transport. |
-| 10 | The list of baselines of `LITERATURE.md` section 5 | The proposal of that section |
+| 1 | The thresholds of section 5 | Decided. J0, J3, and J4 are locked. J1 and J2 get one revision after E1, by decision. |
+| 2 | Images | Decided. The top-down crop. No first-person camera in the ICML paper. |
+| 3 | Model base | Decided. A small model on frozen features is the main model. An open model of the class (0.8B) is one row of E2, and its work starts after E0b passes. |
+| 4 | An outside push on the payload | Decided. No, unless the movers give no headroom in E0b. |
+| 5 | Training seeds | Decided. Five for every experiment. In E0b, seed 0 runs first for every variant, and seeds 1 to 4 follow for the variants that pass. |
+| 6 | The venue and the date | Decided. ICML 2027. Abstract 2027-01-14, paper 2027-01-22. |
+| 7 | One paper with `lgt`, or a paper apart | Decided. jev is a paper of its own. `lgt` stays in the repository as a record. |
+| 8 | Idea 1 (a decision model in front of the search) | Decided. Not in this paper. |
+| 9 | Public data | Decided. Required. MOVi for the perception part. See the note below. |
+| 10 | The list of baselines | Decided. Section 10 holds the list. |
+| 11 | A date for the decision after E0b, and what the team sends to ICML if J0 fails | Not decided. Munish set this point aside. The stop rule of E0b in section 8 stays as written. |
+| 12 | The subject of the paper | Decided. The world model stays the subject (section 2). |
+| 13 | The split of the work | Decided. The first machine builds the mover option and runs E0a and E0b. The second machine starts the perception side now. `LOGAN.md` holds its tasks. |
+
+Notes.
+
+- Number 5, cost. Against three seeds, five seeds add about 100 trainings in E0b and E4. This count is
+  an estimate from the conditions of sections 8 and 9.2. `docs/next_steps.md` records 27 minutes for
+  one training on the 2D simulator, so the estimate is about 2 GPU days. The first run with movers
+  measures the real time. If five seeds for E4 do not fit before the abstract date, the numbers go
+  back to Munish and Logan.
+- Number 9, reading of the answer. The answer was "Require". This document reads it as: MOVi is on the
+  necessary path for the perception part. A public benchmark for the team part is not included,
+  because the review found none with images and transport (`LITERATURE.md` section 2). Munish corrects
+  this reading if it is wrong.

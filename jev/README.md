@@ -4,13 +4,16 @@ Research design for one pivot idea: an image model that gives each robot, in rea
 each object relative to the robot with a calibrated confidence, and a QWM team that uses it to keep
 stale messages useful.
 
-Status on 2026-12-10: design and literature review only. No code. No experiment has run.
+Status on 2026-12-10, evening: Munish decided the open points of the design, and the target is ICML
+2027. The work on E0 starts on the first machine. Logan starts the perception side on the second
+machine. No experiment has run.
 
 ## Files
 
 | File | Content |
 |---|---|
 | `DESIGN.md` | Problem, hypotheses J0 to J4, environment, the form of the model, experiments E0 to E6 with expected and hoped findings, controls, failure modes, open decisions |
+| `LOGAN.md` | The tasks for the second machine, with the scene format that both machines use |
 | `LITERATURE.md` | The synthesis: what the literature decides for the design, the baselines to compare against, the nearest prior work for each part of the claim, the points that are not verified, and the reading list |
 | `literature/part_A_class_and_calibration.md` | 44 entries: the System One class, open training recipes, robot uses, calibration of a continuous output |
 | `literature/part_B_perception.md` | 63 entries: perception methods with speed and licence, data sets, metrics, uncertainty for motion |
@@ -37,7 +40,9 @@ it does not touch the tree of the jobs that run.
 
 ## Rules
 
-- A decision marked OPEN in `DESIGN.md` belongs to Munish and Logan.
+- `DESIGN.md` section 15 holds the decisions. A change of a decision belongs to Munish and Logan.
+- Logan pushes to the branch `jev-logan` and works in `jev/perception/`. The first machine pushes to
+  `jev` and merges `jev-logan` into it.
 - A threshold changes only by their decision.
 - New work goes into new files. The switches of `DESIGN.md` section 4.2 are off by default, so every
   earlier QWM result stays valid.
