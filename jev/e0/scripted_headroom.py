@@ -12,6 +12,11 @@ comes within a margin in the next steps. The rule gets one of these beliefs abou
               velocity of L steps ago, as a teammate saw it then
     forward   as hold, and the old position is moved forward by L steps with the old velocity
 
+With --late the delay enters the own view of a robot too (a perception that needs L steps):
+
+    late          each robot knows a mover only as the team saw it L steps ago
+    late_forward  as late, and the old position is moved forward by L steps with the old velocity
+
 "hold" against "forward" is the gain from a forward move of a stale message with an exact velocity.
 "none" against "exact" is the most that any knowledge of the movers can give this controller.
 
@@ -93,6 +98,15 @@ def mover_belief(env: TransportEnv, belief: str, lag: int, past: list):
     if belief == "exact":
         return pos, vel, torch.ones(pos.shape[:3], dtype=torch.bool, device=pos.device)
     sees = env._seen_movers()
+    if belief in ("late", "late_forward"):
+        # The own view is as old as a message: each robot knows only what the team saw L steps ago.
+        if len(past) < lag:
+            return pos, vel, torch.zeros_like(sees)
+        old_pos, old_vel, old_seen = past[-lag]
+        if belief == "late_forward":
+            old_pos = old_pos + lag * env.cfg.dt * old_vel
+        everyone = (-1, k, -1, -1)
+        return old_pos[:, None].expand(everyone), old_vel[:, None].expand(everyone), old_seen[:, None, :].expand(-1, k, -1)
     if belief == "self" or len(past) < lag:
         return pos, vel, sees
     old_pos, old_vel, old_seen = past[-lag]
@@ -156,6 +170,7 @@ def main() -> None:
     p.add_argument("--who", default="all", choices=["all", "free"], help="free: only a robot that does not work on the payload steps aside")
     p.add_argument("--keep-control", action="store_true", help="a robot that steps aside does not let go")
     p.add_argument("--quick", action="store_true", help="fast movers and lags 4 and 8 only")
+    p.add_argument("--late", action="store_true", help="the own view of a robot is L steps old too")
     p.add_argument("--lags", type=int, nargs="+", default=None, help="message ages in steps; one step is 0.1 s")
     p.add_argument("--dynamics", default="quasistatic", choices=["quasistatic", "momentum"])
     p.add_argument("--device", default="cpu")
@@ -195,7 +210,8 @@ def main() -> None:
         for stun in (0, args.stun):
             for range_name, mover_range in RANGES.items():
                 cfg = EnvConfig(dynamics=args.dynamics, num_movers=args.movers, mover_speed=speed, mover_stun=stun, mover_range=mover_range)
-                cases = [("none", 0), ("exact", 0)] + [(b, lag) for lag in lags for b in ("hold", "forward")]
+                pair = ("late", "late_forward") if args.late else ("hold", "forward")
+                cases = [("none", 0), ("exact", 0)] + [(b, lag) for lag in lags for b in pair]
                 if stun == 0:
                     cases = [("none", 0)]
                     if range_name != next(iter(RANGES)):

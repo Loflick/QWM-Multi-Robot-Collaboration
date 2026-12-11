@@ -89,6 +89,8 @@ def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, 
     n = clamp_envs(num_envs, training)
     if SIM == "mjlab" and env_config().num_movers:
         raise ValueError("The mover option exists on the 2D simulators only. Set QWM_SIM=2d, or remove num_movers.")
+    if SIM == "mjlab" and env_config().object_record:
+        raise ValueError("The object record exists on the 2D simulators only. Set QWM_SIM=2d, or remove object_record.")
     if SIM == "mjlab":
         from qwm.env_mjlab import MjlabConfig, MjlabTransportEnv
 

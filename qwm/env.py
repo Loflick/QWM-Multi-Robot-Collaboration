@@ -25,6 +25,7 @@ OBST_FULL = 5  # per obstacle, full obs
 MOVER_NEAR = 2  # movers in the local observation
 MOVER_DIM = 3 * MOVER_NEAR  # for each: the vector to the mover and a seen flag
 MOVER_FULL = 5  # per mover, full obs: position, velocity, radius
+RECORD_DIM = 3 + 3 * MOVER_NEAR  # the object record: 2 velocity columns and 1 spread for the payload and each near mover
 FAR = 100.0  # parks unused obstacles
 
 DEFAULT_TEAM: tuple[int, ...] = (
@@ -97,6 +98,8 @@ class EnvConfig:
     mover_range: tuple[float, float, float] = (0.0, 0.0, 0.0)
     # Steps for which a robot cannot act after a mover hits it. 0 means that a mover only blocks.
     mover_stun: int = 0
+    # The object record of jev/e0/ORACLE.md: the exact relative velocity of the payload and of the near movers.
+    object_record: bool = False
 
 
 def wrap_angle(angle: Tensor) -> Tensor:
@@ -375,10 +378,20 @@ class TransportEnv:
         self.mover_hit = torch.zeros(*shape, dtype=torch.bool, device=device)
         self.payload_hit = torch.zeros(num_envs, dtype=torch.bool, device=device)
         self.payload_driven = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        if cfg.object_record and k and not cfg.mover_sense:
+            raise ValueError("object_record needs mover_sense, because the record follows the order of the mover columns.")
+        self.object_record = cfg.object_record
+        # The velocities of the last step, for the object record.
+        self.robot_vel = torch.zeros(*shape, 2, device=device)
+        self.payload_step_vel = torch.zeros(num_envs, 2, device=device)
 
         self.local_dim = (
             LOCAL_DIM + (OBST_DIM if self.sense_obstacles else 0) + (MOVER_DIM if self.sense_movers else 0)
         )
+        # The first column of each block, or -1. The message record of the learner reads them.
+        self.mover_col = self.local_dim - MOVER_DIM if self.sense_movers else -1
+        self.record_col = self.local_dim if self.object_record else -1
+        self.local_dim += RECORD_DIM if self.object_record else 0
         self.full_dim = (
             full_dim(len(team)) + (self.local_dim - LOCAL_DIM)
             + (OBST_FULL * m if self.sense_obstacles else 0) + (MOVER_FULL * k if self.sense_movers else 0)
@@ -476,6 +489,8 @@ class TransportEnv:
         self.step_count = torch.where(mask, torch.zeros_like(self.step_count), self.step_count)
         self.stun = torch.where(keep, torch.zeros_like(self.stun), self.stun)
         self.payload_vel = torch.where(mask[:, None], torch.zeros_like(self.payload_vel), self.payload_vel)
+        self.robot_vel = torch.where(keep[:, :, None], torch.zeros_like(self.robot_vel), self.robot_vel)
+        self.payload_step_vel = torch.where(keep, torch.zeros_like(self.payload_step_vel), self.payload_step_vel)
 
     def _sample_obstacles(self, payload: Tensor, goal: Tensor) -> tuple[Tensor, Tensor, Tensor]:
         """Draw boxes for every env. See docs/obstacles.md section 2.
@@ -704,6 +719,8 @@ class TransportEnv:
                 )
                 self.payload_vel = done / cfg.dt
 
+        self.payload_step_vel = (self.payload[:, :2] - old[:, :2]) / cfg.dt
+
         # The arena clamp runs before the projection, never after it. A clamp after the projection
         # pushes a robot back into a payload that stands against a wall. A robot inside the payload
         # breaks the contact model and the occlusion test at the same time, so the projection is
@@ -724,7 +741,9 @@ class TransportEnv:
         overlap = (after.sdist < cfg.robot_radius).unsqueeze(-1)
         pos = torch.where(overlap, after.point + after.normal * cfg.robot_radius, pos)
         latch_world = self.payload[:, None, :2] + to_world_vec(self.latch_local, self.payload)
-        self.robot_pos = torch.where(self.latched.unsqueeze(-1), latch_world, pos)
+        moved_to = torch.where(self.latched.unsqueeze(-1), latch_world, pos)
+        self.robot_vel = (moved_to - self.robot_pos) / cfg.dt
+        self.robot_pos = moved_to
         if self.num_movers:
             # A free robot is hit when a mover pushes it. A latched gripper is hit when a mover
             # reaches its latch point.
@@ -810,13 +829,38 @@ class TransportEnv:
         own = torch.eye(m, dtype=torch.bool, device=self.device).view(1, 1, m, m)
         return seen & ~segment_hits_discs(a, b, self.mover_pos, self.mover_radius, skip=own)
 
-    def _mover_obs(self) -> Tensor:
-        """Return [E, K, MOVER_DIM]: for each of the nearest seen movers, the vector to it and a flag."""
+    def _near_movers(self) -> tuple[Tensor, Tensor, Tensor]:
+        """Return the vector to each mover [E, K, M, 2], its distance (infinite if not seen), and the order by distance."""
         offset = self.mover_pos[:, None, :, :] - self.robot_pos[:, :, None, :]
         dist = torch.linalg.vector_norm(offset, dim=-1)
         dist = torch.where(self._seen_movers(), dist, torch.full_like(dist, math.inf))
+        return offset, dist, dist.argsort(dim=-1)
+
+    def _record_obs(self, near: tuple[Tensor, Tensor, Tensor] | None, visible: Tensor) -> Tensor:
+        """Return [E, K, RECORD_DIM]: the relative velocity and the spread of the payload and of each near mover.
+
+        jev/e0/ORACLE.md section 3. The velocity is exact and the spread is zero. An object that the
+        robot does not see has zero columns. `visible` [E, K] is 1 where the robot sees the payload.
+        """
+        v_max = self.cfg.v_max
+        zero = torch.zeros(self.num_envs, self.num_robots, 1, device=self.device)
+        parts = [(self.payload_step_vel[:, None, :] - self.robot_vel) / v_max * visible.unsqueeze(-1), zero]
+        for n in range(MOVER_NEAR):
+            if near is None or n >= self.num_movers:
+                parts.append(torch.zeros(self.num_envs, self.num_robots, 3, device=self.device))
+                continue
+            _, dist, order = near
+            pick = order[..., n : n + 1]
+            seen = torch.isfinite(dist.gather(2, pick)).to(torch.float32)
+            vel = self.mover_vel[:, None, :, :].expand(-1, self.num_robots, -1, -1)
+            vel = vel.gather(2, pick[..., None].expand(-1, -1, 1, 2)).squeeze(2)
+            parts.extend(((vel - self.robot_vel) / v_max * seen, zero))
+        return torch.cat(parts, dim=-1)
+
+    def _mover_obs(self, near: tuple[Tensor, Tensor, Tensor]) -> Tensor:
+        """Return [E, K, MOVER_DIM]: for each of the nearest seen movers, the vector to it and a flag."""
+        offset, dist, order = near
         parts = []
-        order = dist.argsort(dim=-1)
         for n in range(MOVER_NEAR):
             if n >= self.num_movers:
                 parts.append(torch.zeros(self.num_envs, self.num_robots, 3, device=self.device))
@@ -861,8 +905,11 @@ class TransportEnv:
         ) * visible.unsqueeze(-1)
         time_frac = (self.step_count.to(torch.float32) / cfg.horizon)[:, None, None]
         extra = (self._obstacle_obs(),) if self.sense_obstacles else ()
+        near = self._near_movers() if self.sense_movers else None
         if self.sense_movers:
-            extra = (*extra, self._mover_obs())
+            extra = (*extra, self._mover_obs(near))
+        if self.object_record:
+            extra = (*extra, self._record_obs(near, visible))
         return torch.cat(
             (
                 self.robot_pos / scale,

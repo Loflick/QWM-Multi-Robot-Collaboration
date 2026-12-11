@@ -161,6 +161,7 @@ def main() -> None:
     p.add_argument("--margins", type=float, nargs="+", default=None, help="metres; candidates for the tuning")
     p.add_argument("--looks", type=int, nargs="+", default=None, help="steps; candidates for the tuning")
     p.add_argument("--limits", action="store_true", help="only the beliefs none and exact")
+    p.add_argument("--late", action="store_true", help="the own view of a robot is L steps old too (beliefs late and late_forward)")
     p.add_argument("--movers", type=int, default=4)
     p.add_argument("--noise", type=float, default=0.2)
     p.add_argument("--nominal", type=float, default=0.6, help="m/s; the speed of a payload that starts to move (the measured median)")
@@ -201,6 +202,8 @@ def main() -> None:
         for range_name, mover_range in RANGES.items():
             cfg = EnvConfig(horizon=args.horizon, num_movers=args.movers, mover_speed=SPEEDS[speed_name], mover_range=mover_range)
             cases = [("self", 0)] + [(b, lag) for lag in args.lags for b in ("hold", "forward")]
+            if args.late:
+                cases = [(b, lag) for lag in args.lags for b in ("late", "late_forward")]
             if args.limits:
                 cases = []
             if range_name == first_range:

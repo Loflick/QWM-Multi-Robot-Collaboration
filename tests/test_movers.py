@@ -6,7 +6,7 @@ import torch
 from qwm.belief import BeliefConfig
 from qwm.buffer import Buffer
 from qwm.compute import pick_device
-from qwm.env import LOCAL_DIM, MOVER_DIM, OBST_DIM, EnvConfig, TransportEnv, rect_contact
+from qwm.env import LOCAL_DIM, MOVER_DIM, OBST_DIM, RECORD_DIM, EnvConfig, TransportEnv, rect_contact
 from qwm.rlpd import Agent, RLPDConfig
 from qwm.rollout import Runner
 from qwm.scripted import ScriptedController
@@ -232,3 +232,47 @@ def test_no_movers_never_set_the_payload_flag():
     for _ in range(20):
         info = env.step(controller.act())[4]
         assert not info["payload_hit"].any()
+
+
+def test_the_object_record_adds_columns_only_when_it_is_on():
+    plain = TransportEnv(2, device=DEV, cfg=FAST, seed=0)
+    assert plain.record_col == -1 and plain.mover_col == LOCAL_DIM and plain.local_dim == LOCAL_DIM + MOVER_DIM
+    cfg = EnvConfig(num_movers=4, mover_speed=(0.9, 1.5), object_record=True)
+    env = TransportEnv(2, device=DEV, cfg=cfg, seed=0)
+    assert env.record_col == LOCAL_DIM + MOVER_DIM and env.local_dim == LOCAL_DIM + MOVER_DIM + RECORD_DIM
+    assert env.reset()["local"].shape[-1] == env.local_dim
+    # Without movers the record has the payload only, and the mover part is zero.
+    alone = TransportEnv(2, device=DEV, cfg=EnvConfig(object_record=True), seed=0)
+    assert alone.mover_col == -1 and alone.record_col == LOCAL_DIM and alone.local_dim == LOCAL_DIM + RECORD_DIM
+    with pytest.raises(ValueError, match="object_record needs mover_sense"):
+        TransportEnv(1, device=DEV, cfg=EnvConfig(num_movers=1, mover_sense=False, object_record=True), seed=0)
+
+
+def test_the_object_record_holds_the_exact_relative_velocities():
+    cfg = EnvConfig(num_movers=1, mover_speed=(1.0, 1.0), mover_turn=0.0, object_record=True)
+    env = TransportEnv(1, team=(0, 0), device=DEV, cfg=cfg, seed=0)
+    # Robot 0 is 2 m from the payload center and moves at 1.5 m/s along x. Robot 1 is far from all.
+    place(env, [0.0, 0.0, 0.0], [[-2.0, 0.0], [4.5, 4.5]], [[-2.0, 1.5]])
+    env.mover_vel[:] = torch.tensor([[[0.0, -1.0]]], device=DEV)
+    go = torch.tensor([[[1.0, 0.0, 0.0], [0.0, 0.0, 0.0]]], device=DEV)
+    record = env.step(go)[0]["local"][0, :, env.record_col:]
+    want = torch.tensor([-1.0, 0.0, 0.0, -1.0, -1.0 / 1.5, 0.0, 0.0, 0.0, 0.0], device=DEV)
+    assert torch.allclose(record[0], want, atol=1e-5)      # payload, the mover, no second mover
+    assert torch.equal(record[1], torch.zeros(RECORD_DIM, device=DEV))      # robot 1 sees no object
+    # The record follows the order of the mover columns: the seen flag of the first mover is set for robot 0.
+    assert env._observe()["local"][0, 0, env.mover_col + 2] == 1.0
+    # After a reset the velocities are zero.
+    env.reset()
+    assert torch.equal(env.robot_vel, torch.zeros_like(env.robot_vel))
+
+
+def test_agent_learns_from_the_object_record():
+    cfg = EnvConfig(num_movers=4, mover_speed=(0.9, 1.5), object_record=True)
+    env = TransportEnv(4, device=DEV, cfg=cfg, seed=0)
+    agent = Agent(env.types, RLPDConfig(local_dim=env.local_dim), DEV)
+    buf = Buffer(4, 64, env.types, DEV, 0, env.local_dim)
+    runner = Runner(env, buf, BeliefConfig(lag=1), agent.nets, "belief")
+    for _ in range(40):
+        runner.step("sample")
+    out = agent.update(buf, buf)
+    assert all(torch.isfinite(torch.tensor(v)) for v in out.values())
