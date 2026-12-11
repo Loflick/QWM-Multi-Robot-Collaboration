@@ -198,3 +198,37 @@ def test_a_mover_only_blocks_without_the_stun_rule():
     assert info["mover_hit"][0, 0]
     assert env.robot_pos[0, 0, 0] > start[0, 0, 0] + 0.1
 
+
+
+def test_a_mover_that_runs_into_the_payload_sets_the_flag():
+    cfg = EnvConfig(num_movers=1, mover_speed=(1.0, 1.0), mover_turn=0.0)
+    env = TransportEnv(1, device=DEV, cfg=cfg, seed=0)
+    # The right face is at 0.8. The mover starts 0.45 m from it and comes at 0.1 m in each step.
+    place(env, [0.0, 0.0, 0.0], [[4.0, 4.0]] * env.num_robots, [[1.25, 0.0]])
+    env.mover_vel[:] = torch.tensor([[[-1.0, 0.0]]], device=DEV)
+    idle = torch.zeros(1, env.num_robots, 3, device=DEV)
+    infos = [env.step(idle)[4] for _ in range(3)]
+    assert [bool(i["payload_hit"][0]) for i in infos] == [False, True, False]      # free, the touch, the mover leaves
+    assert not any(bool(i["payload_driven"][0]) for i in infos)                    # the payload rests
+
+
+def test_a_payload_that_moves_into_a_mover_sets_the_flag():
+    env = TransportEnv(1, team=(0, 0, 0, 0), device=DEV, cfg=STILL, seed=0)
+    # Four pushers on the left face move the payload by 0.025 m. The mover rests 0.01 m from the right face.
+    robots = [[-1.0, -0.3], [-1.0, -0.1], [-1.0, 0.1], [-1.0, 0.3]]
+    place(env, [0.0, 0.0, 0.0], robots, [[1.11, 0.0]])
+    push = torch.tensor([[[0.0, 0.0, 1.0]] * 4], device=DEV)
+    info = env.step(push)[4]
+    assert info["payload_hit"][0] and info["payload_driven"][0]
+    assert abs(float(info["final_payload"][0, 0])) < 1e-6      # the mover blocks the move
+    place(env, [0.0, 0.0, 0.0], robots, [[3.0, 0.0]])
+    info = env.step(push)[4]
+    assert not info["payload_hit"][0] and float(info["final_payload"][0, 0]) > 0.02
+
+
+def test_no_movers_never_set_the_payload_flag():
+    env = TransportEnv(4, device=DEV, cfg=EnvConfig(), seed=0)
+    controller = ScriptedController(env, noise=0.2)
+    for _ in range(20):
+        info = env.step(controller.act())[4]
+        assert not info["payload_hit"].any()

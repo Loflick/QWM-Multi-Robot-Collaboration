@@ -373,6 +373,8 @@ class TransportEnv:
         self.sense_movers = cfg.mover_sense and k > 0
         self.stun = torch.zeros(*shape, dtype=torch.long, device=device)
         self.mover_hit = torch.zeros(*shape, dtype=torch.bool, device=device)
+        self.payload_hit = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.payload_driven = torch.zeros(num_envs, dtype=torch.bool, device=device)
 
         self.local_dim = (
             LOCAL_DIM + (OBST_DIM if self.sense_obstacles else 0) + (MOVER_DIM if self.sense_movers else 0)
@@ -558,6 +560,7 @@ class TransportEnv:
         pos = pos.clamp(-limit, limit)
         contact = rect_contact(pos, self.payload, cfg.payload_hx, cfg.payload_hy)
         hit = (contact.sdist < cfg.mover_radius).unsqueeze(-1)
+        self.payload_hit = hit.flatten(1).any(-1)
         inward = (vel * contact.normal).sum(-1, keepdim=True).clamp(max=0.0)
         vel = torch.where(hit, vel - 2.0 * inward * contact.normal, vel)
         pos = torch.where(hit, contact.point + contact.normal * cfg.mover_radius, pos).clamp(-limit, limit)
@@ -671,6 +674,9 @@ class TransportEnv:
             velocity = force / magnitude.clamp(min=1e-9)[:, None] * speed[:, None]
             spin = (torque.abs() - slip_torque).clamp(min=0.0) / cfg.drag_ang * _sign_nz(torque)
 
+        # A rule can count a touch only while the team moves the payload. A block does not clear this.
+        self.payload_driven = (torch.linalg.vector_norm(velocity, dim=-1) > 1e-6) | (spin.abs() > 1e-6)
+
         # The movers go first. They reflect at the payload pose of this step, so the rest pose of
         # the payload is always free of movers.
         if self.num_movers:
@@ -685,6 +691,10 @@ class TransportEnv:
             ),
             dim=-1,
         )
+        if self.num_movers:
+            # A payload that moves into a mover touches it too. The block below then stops the move.
+            reach = rect_contact(self.mover_pos, self.payload, cfg.payload_hx, cfg.payload_hy).sdist
+            self.payload_hit = self.payload_hit | (reach < self.mover_radius).any(-1)
         if self.num_walls or self.num_movers:
             self.payload = self._block_payload(old, self.payload)
             if cfg.dynamics == "momentum":
@@ -742,6 +752,8 @@ class TransportEnv:
             "final_robot_pos": self.robot_pos.clone(),
             "final_latched": self.latched.clone(),
             "mover_hit": self.mover_hit.clone(),
+            "payload_hit": self.payload_hit.clone(),
+            "payload_driven": self.payload_driven.clone(),
         }
         self._reset_masked(terminated | truncated)
         return self._observe(), reward, terminated, truncated, info

@@ -140,6 +140,10 @@ not cause. A mover blocks the payload, the robots, sight, and messages. With sen
 observation gains 6 columns for the two nearest seen movers. `env.state()` gives the movers and what each
 robot sees. `jev/e0/MOVERS.md` holds the rules and the tests. The option exists on the 2D simulators only.
 
+The `info` of a step reports three facts about movers and applies no rule to them: `mover_hit` (a mover
+pushed this robot), `payload_hit` (a mover touched the payload), and `payload_driven` (the team moved the
+payload in this step, before a block). `EnvConfig.mover_stun` is the only rule in the env that uses one.
+
 ### 3.9 Device
 
 `qwm.compute.pick_device()` returns `cuda`, then `mps`, then `cpu`. mjlab needs `cuda` or `cpu`.

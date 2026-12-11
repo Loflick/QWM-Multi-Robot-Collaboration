@@ -81,6 +81,29 @@ def step_aside(actions, robot_pos, mover_pos, mover_vel, known, cfg: EnvConfig, 
     return torch.where(danger[..., None], aside, actions), danger
 
 
+def mover_belief(env: TransportEnv, belief: str, lag: int, past: list):
+    """Return what each robot believes about each mover: pos and vel [E, K, M, 2], known [E, K, M].
+
+    `past` holds (mover_pos, mover_vel, seen by a robot or more) of the earlier steps, the newest
+    last. The belief "self" is what the robot senses itself, with no message.
+    """
+    k = env.num_robots
+    pos = env.mover_pos[:, None].expand(-1, k, -1, -1)
+    vel = env.mover_vel[:, None].expand(-1, k, -1, -1)
+    if belief == "exact":
+        return pos, vel, torch.ones(pos.shape[:3], dtype=torch.bool, device=pos.device)
+    sees = env._seen_movers()
+    if belief == "self" or len(past) < lag:
+        return pos, vel, sees
+    old_pos, old_vel, old_seen = past[-lag]
+    if belief == "forward":
+        old_pos = old_pos + lag * env.cfg.dt * old_vel
+    told = old_seen[:, None, :].expand(-1, k, -1) & ~sees
+    pos = torch.where(told[..., None], old_pos[:, None].expand(-1, k, -1, -1), pos)
+    vel = torch.where(told[..., None], old_vel[:, None].expand(-1, k, -1, -1), vel)
+    return pos, vel, sees | told
+
+
 @torch.no_grad()
 def run(cfg: EnvConfig, belief: str, lag: int, envs: int, seed: int, noise: float, margin: float, look: int, dev: str,
         who: str = "all", let_go: bool = True, keep: int = max(LAGS)) -> dict:
@@ -95,21 +118,7 @@ def run(cfg: EnvConfig, belief: str, lag: int, envs: int, seed: int, noise: floa
     for _ in range(cfg.horizon):
         actions = controller.act()
         if belief != "none" and m:
-            pos = env.mover_pos[:, None].expand(-1, k, -1, -1)
-            vel = env.mover_vel[:, None].expand(-1, k, -1, -1)
-            if belief == "exact":
-                known = torch.ones(envs, k, m, dtype=torch.bool, device=dev)
-            else:
-                sees = env._seen_movers()
-                known = sees
-                if len(past) >= lag:
-                    old_pos, old_vel, old_seen = past[-lag]
-                    if belief == "forward":
-                        old_pos = old_pos + lag * cfg.dt * old_vel
-                    told = old_seen[:, None, :].expand(-1, k, -1) & ~sees
-                    pos = torch.where(told[..., None], old_pos[:, None].expand(-1, k, -1, -1), pos)
-                    vel = torch.where(told[..., None], old_vel[:, None].expand(-1, k, -1, -1), vel)
-                    known = sees | told
+            pos, vel, known = mover_belief(env, belief, lag, past)
             may = None
             if who == "free":
                 # A robot that works on the payload stays there and takes the hit.
