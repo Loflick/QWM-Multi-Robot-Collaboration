@@ -46,8 +46,9 @@ def test_clip_shapes_and_masks(variant):
     assert clip["masks"].sum(1).max() <= 1  # one object per pixel
     vis = np.array(rec["instances/visibility"]).reshape(k, -1)[:, 3:7].T
     assert np.array_equal(clip["masks"].sum((2, 3)), vis)
-    for key in ("vel_cam_translation", "vel_cam_full", "vel_world"):
+    for key in ("vel_cam", "vel_cam_translation", "vel_cam_full", "vel_world"):
         assert clip[key].shape == (4, k, 3) and np.isfinite(clip[key]).all()
+    assert np.array_equal(clip["vel_cam"], clip["vel_cam_full"])  # the label is the full form
 
 
 @pytest.mark.parametrize("variant", ["movi_a", "movi_e"])

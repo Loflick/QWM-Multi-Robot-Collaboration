@@ -9,8 +9,9 @@ The facts behind it are in jev/perception/movi.md:
 - quaternions are (w, x, y, z); R maps camera to world; the camera looks along -Z;
 - camera +X points to the image right, +Y to the image top (the README says "leftwards" for X).
 
-Two forms of the velocity relative to the camera are given. Neither is chosen
-(jev/LITERATURE.md section 9, number 1):
+Two forms of the velocity relative to the camera are given (jev/LITERATURE.md section 9, number 1).
+"vel_cam" is the label: it is "vel_cam_full" (decision of Logan, 2026-12-11), because only that form
+matches the motion that the image shows when the camera turns (movi.md section 4).
 - "vel_cam_translation": R^T (v_object - v_camera). The camera motion as a translation only.
 - "vel_cam_full": the time derivative of the object position in camera axes,
   R^T (v_object - v_camera) - w x p_cam, with w the angular velocity of the camera in its own axes.
@@ -83,7 +84,8 @@ def load_clip(rec: dict, start: int, n_frames: int = 2) -> dict:
     """Frames start .. start + n_frames - 1 of one video.
 
     frames [T, H, W, 3] uint8; masks [T, K, H, W] bool (instance i is segmentation id i + 1);
-    vel_cam_translation and vel_cam_full [T, K, 3] in scene units per second, camera axes;
+    vel_cam [T, K, 3], the label: equal to vel_cam_full. vel_cam_translation and vel_cam_full
+    [T, K, 3] in scene units per second, camera axes;
     vel_world [T, K, 3]; visible [T, K] (visibility in pixels > 0);
     forward_flow [T, H, W, 2] in pixels from frame t to t + 1, as (dx to the right, dy down). The file
     stores (dy, dx) as uint16 with the range in metadata/forward_flow_range; the last frame is zero.
@@ -106,6 +108,7 @@ def load_clip(rec: dict, start: int, n_frames: int = 2) -> dict:
     return {
         "frames": frames,
         "masks": masks,
+        "vel_cam": s["vel_cam_full"][:, t].transpose(1, 0, 2),
         "vel_cam_translation": s["vel_cam_translation"][:, t].transpose(1, 0, 2),
         "vel_cam_full": s["vel_cam_full"][:, t].transpose(1, 0, 2),
         "vel_world": s["velocities"][:, t].transpose(1, 0, 2),

@@ -82,7 +82,7 @@ Each check uses the videos of the first validation file.
 
 `load_clip(record, start, n_frames)` gives 2 to 4 frames, the mask of each object (segmentation id i + 1
 is instance i), the world velocity, and two forms of the velocity relative to the camera, in camera
-axes, and the forward flow in pixels. It does not choose between the two velocity forms (`LITERATURE.md` section 9, number 1):
+axes, and the forward flow in pixels. Two forms of that velocity (`LITERATURE.md` section 9, number 1):
 
 - `vel_cam_translation` = R^T (v_object - v_camera): the camera motion as a translation only.
 - `vel_cam_full` = R^T (v_object - v_camera) - w x p_cam, with w the angular velocity of the camera in
@@ -90,7 +90,12 @@ axes, and the forward flow in pixels. It does not choose between the two velocit
 
 On MOVi-E (9 videos) the derivative of the object position in camera axes, measured from the positions,
 differs from `vel_cam_full` by a median of 0.002 units per second and from `vel_cam_translation` by
-0.92. The two forms differ by a median of 0.87 (90th percentile 1.55) units per second, about as much
+0.92.
+
+**Decision, Logan, 2026-12-11: the label is `vel_cam_full`** (key `vel_cam` in `load_clip`). Reason:
+the model learns from images, and only this form is the motion that the image shows when the camera
+turns. `vel_cam_translation` stays in the output. In the QWM crops the camera does not turn (the crop
+has no rotation), so there the two forms are the same. The two forms differ by a median of 0.87 (90th percentile 1.55) units per second, about as much
 as the camera speed. So for MOVi-E the rotation term is not small. On MOVi-A the two forms are the same.
 
 Tests (environment `env_baselines`, 7 pass): shapes; one object per pixel; the mask pixel count equals
@@ -101,5 +106,4 @@ MOVi-E `vel_cam_full` matches the measured motion in camera axes at least twice 
 ## 5. Open
 
 - The licence of the data.
-- Which form of the relative velocity the model learns (a design decision).
 - `backward_flow` is not decoded.

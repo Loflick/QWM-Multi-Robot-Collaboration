@@ -172,4 +172,7 @@ Added later on 2026-12-11: free fall in the data is exactly 10 units/s^2, Kubric
 a scene unit is a metre within 2 percent. The loader now decodes `forward_flow` (stored as (dy, dx) in
 pixels; checked against the object motion) and returns it as (dx, dy). The test has 7 checks.
 
-Open: the licence of the data and the choice of the velocity form.
+- **Decision, Logan, 2026-12-11:** the velocity label is the form with the rotation term
+  (`vel_cam_full`, key `vel_cam`). It is the only form that matches the image motion on MOVi-E.
+
+Open: the licence of the data.
