@@ -25,6 +25,10 @@ The claim has three parts. A reader judges each work against them.
 A classical form of part (c) exists: robot soccer teams move a stale estimate forward with a Kalman
 filter and trust a teammate by its uncertainty. So the idea alone is not new. The join is the claim.
 
+Correction after the reads (2026-12-11): no single robot soccer source that was read in full has both
+halves of that sentence. `LITERATURE.md` section 6.2 holds the correct sources. Decentralized data
+fusion has both halves since 2001.
+
 ## 2. Rules
 
 - Read each entry of your group in full. "In full" means: all of the main text, and each appendix

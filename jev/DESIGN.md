@@ -2,7 +2,8 @@
 
 Design document. Status on 2026-12-10, evening: Munish decided the open points (section 15). The work on
 E0 starts. No experiment has run. A later change of a decision or of a threshold belongs to Munish
-and Logan. `LOGAN.md` holds the work for the second machine.
+and Logan. `LOGAN.md` holds the work for the second machine. The literature was read in full on
+2026-12-11; section 2 holds the corrected position, and section 16 points to the proposals that follow.
 
 The literature that supports each decision is in `LITERATURE.md`. The novelty checks that led here are
 in `lgt/NEXT.md` sections 4.10 to 4.10.2.
@@ -18,19 +19,24 @@ information forward in time. The robot uses the confidence to set how much it tr
 
 ## 2. Position against prior work
 
-Three rounds of checks gave this state (`lgt/NEXT.md` section 4.10.2):
+Three rounds of checks (`lgt/NEXT.md` section 4.10.2) and the full reads of 2026-12-11 (`LITERATURE.md`)
+gave this state:
 
 | Part | State | Role in this design |
 |---|---|---|
 | Segmentation by a model of the System One class | Published (Jeveration, GUI-Decisions-31B) | Not a claim. We use the form. |
 | Velocity of an object in real time | Published in robot and driving perception | Not a claim. It is the baseline family. |
-| A model of the class that estimates motion or velocity | Not found | Claim part (a) |
-| A calibrated confidence on the velocity of each object from a camera | Not found | Claim part (b) |
-| A robot team that moves stale messages forward with such a model in a planner with a latent world model | Not found with a learned model. A classical form exists. | Claim part (c), the main one |
+| A model of the class that estimates motion or velocity | Motion: published (one model gives timed boxes, and a benchmark scores the direction of motion). A velocity with a unit: not found. | Claim part (a). The claim does not rest on it. |
+| A calibrated confidence on the velocity of each object from a camera | Not found. Published work tests the calibration of a future position and of a box from cameras. | Claim part (b), in the narrow form of `LITERATURE.md` section 7 |
+| A robot team that moves stale messages forward with such a model in a planner with a latent world model | Each part is published in another setting (`LITERATURE.md` section 6.1). The join is not found. A classical form exists. | Claim part (c), the main one, in the narrow form of `LITERATURE.md` section 7 |
 
-The classical form of part (c): robot soccer teams move a stale estimate forward with a Kalman filter,
-and one team uses teammate data only when its own estimate is less certain (`LITERATURE.md` section 6.2).
-Learned methods compensate a delay without a confidence (`LITERATURE.md` section 6.1). So the idea
+The classical form of part (c): decentralized data fusion moves a delayed estimate of a teammate
+forward with a constant velocity model and weights it by its covariance since 2001, also with cameras
+and with a planner. Robot soccer teams do parts of it (`LITERATURE.md` section 6.2). Learned methods
+move stale teammate information forward (Decoupled Delay Compensation, SeqWM) or weight a message by a
+confidence (Herald, CoDynTrust), without a test of the calibration (`LITERATURE.md` section 6.1). One
+work shows the calibration of a teammate message as a cause with a wrong scale, without robots and
+without stale messages (Shi and others 2026). So the idea
 "move a stale estimate forward and trust it by its uncertainty" is not new. What the checks did not
 find is the join: a learned perception with a calibrated spread, a planner with a learned world model,
 a decentralized team, and controls that show the calibration as a cause. The classical form is a
@@ -476,3 +482,20 @@ Notes.
   necessary path for the perception part. A public benchmark for the team part is not included,
   because the review found none with images and transport (`LITERATURE.md` section 2). Munish corrects
   this reading if it is wrong.
+
+## 16. Proposals from the full reads (not decided)
+
+`LITERATURE.md` section 10 holds nine proposals, L1 to L9. They come from the full reads of 2026-12-11
+and from two reviewers with the task to refute the claim. None is decided. The ones that change an
+experiment:
+
+- L2: Decoupled Delay Compensation as a team baseline (it is the nearest learned work).
+- L3: one more team condition, a classical Kalman filter with covariance weights that gets the
+  velocities of our model.
+- L4: one more perception baseline, the difference of two calibrated position distributions.
+- L5: in E1, a sweep of the scale of the spread over five values in place of two.
+- L6: the trust rule of point P3 must use the size of the spread. A rule that normalizes the spread
+  cannot react to a wrong scale, and then the control of J4 has no meaning.
+
+`LITERATURE.md` section 9 holds ten open questions that the reads raise. Two must have an answer
+before E2: the frame and the unit of the relative velocity, and the split of the calibration data.

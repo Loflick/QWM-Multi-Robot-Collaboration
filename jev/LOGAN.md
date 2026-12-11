@@ -187,3 +187,50 @@ Result: `jev/perception/movi.md` with the facts of steps 1 and 3, and the loader
 
 After each task, add a short section to `jev/perception/README.md`: what you did, what you measured,
 what failed, and what is open. Push it to `jev-logan`.
+
+## 8. Facts from the full reads of 2026-12-11 for your tasks
+
+The literature was read in full after this file was written. These facts change how you do a task.
+The notes with the quotes are in `jev/literature/full/` (B1a, B1b, B4a, B5b, C3).
+
+Task 2, RTMDet-Ins-tiny:
+
+- mmdetection has the Apache 2.0 licence.
+- mmdet 3.3.0 needs mmcv from 2.0.0rc4 to below 2.2.0 and mmengine from 0.7.1 to below 1.0.0. The
+  documents name only lower limits: "Python 3.7+, CUDA 9.2+, PyTorch 1.8+". The install with a new
+  PyTorch is the risk. If it fails, stop and report, as section 4 says.
+- The config is `rtmdet-ins_tiny_8xb32-300e_coco.py`: 300 epochs, input 640, COCO JSON with polygon
+  masks. For our data, change `metainfo`, `num_classes`, and `load_from`.
+
+Task 2, NeuFlow v2:
+
+- Code and weights have the Apache 2.0 licence. The weights are public.
+- The repository names Python 3.8, PyTorch 2.0.1, torchvision 0.15.2, and CUDA 11.7.
+- `infer.py` fixes the batch and the image size when the model is set up, and it runs in half
+  precision. Set it up one time for each batch size that you measure.
+- The paper gives 0.015 s on an RTX 2080 at 1024 by 436. It gives no number for our size or our card.
+
+Task 2, the Kalman filter:
+
+- Report the NEES of the velocity block alone. Its expected value is 2 for a 2D velocity. The NEES of
+  the full state of 4 values has the expected value 4.
+- Two 2026 tracking papers find that a filter tuned for accuracy is far from consistent, and neither
+  tests the velocity. So keep the noise settings as named constants, and report the NEES for each
+  setting that you try.
+- `jev/literature/full/C3.md` section 0 holds the steps of the filter for our case.
+
+Task 3, MOVi:
+
+- The velocity of an object comes from the physics engine at each frame. The README and the paper do
+  not state its unit or its frame. One reader infers scene units in one second in the world frame, the
+  frame of `positions`. Your step 3 (the check against a difference of positions) decides this.
+- The camera does not move in variants A to D. In E and F it moves on a line and looks at the origin.
+  The pose of the camera is a label for each frame. There is no camera velocity field: take the
+  difference of two camera positions times 12, then rotate into the camera axes with the quaternion.
+- Because the camera turns in E and F, the relative velocity can need a rotation term. This is an open
+  question of the design (`LITERATURE.md` section 9, number 1). Write both forms in the loader and
+  name them; do not choose.
+- Variant F is rendered at 512 by 512, with copies at 256 and 128.
+- The README has two errors: the field of view is in radians, and the stated direction of the camera X
+  axis does not fit the stated frame. Check the axes on one video.
+- No licence of the data was found. The generator has the Apache 2.0 licence. Write what you find.
