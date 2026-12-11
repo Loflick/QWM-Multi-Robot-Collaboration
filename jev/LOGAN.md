@@ -95,7 +95,7 @@ The arena is 10 m by 10 m with its centre at (0, 0). The step is 0.1 s.
 | Key | Shape | Meaning |
 |---|---|---|
 | `own_vel` | `[E, 2]` | Velocity of robot k, from the two scenes. It is a model input. |
-| `patch_type` | `[E, grid, grid]` | 0 none, 1 payload, 2 teammate, 3 mover, at the centre of each patch |
+| `patch_type` | `[E, grid, grid]` | 0 none, 1 payload, 2 teammate, 3 mover: the object that covers the most of the patch (rule `cover`, decision of Logan on 2026-12-11; the first rule, the object at the patch centre, left 35 to 48 percent of the seen teammates without a patch, see `perception/README.md`) |
 | `patch_vel` | `[E, grid, grid, 2]` | Relative velocity of the object that owns the patch, m/s. Zero where the type is 0. |
 | `obj_visible` | `[E, 1 + K + M]` | Order: payload, robots, movers. The entry of robot k itself is false. |
 | `obj_pos` | `[E, 1 + K + M, 2]` | Position relative to robot k, metres |
@@ -237,7 +237,9 @@ Task 3, MOVi:
   difference of two camera positions times 12, then rotate into the camera axes with the quaternion.
 - Because the camera turns in E and F, the relative velocity can need a rotation term. This is an open
   question of the design (`LITERATURE.md` section 9, number 1). Write both forms in the loader and
-  name them; do not choose.
+  name them. Decided by Logan on 2026-12-11: the label is the form with the rotation term
+  (`vel_cam_full`), the only form that matches the image motion on MOVi-E (`perception/movi.md`
+  section 4). The loader keeps both.
 - Variant F is rendered at 512 by 512, with copies at 256 and 128.
 - The README has two errors: the field of view is in radians, and the stated direction of the camera X
   axis does not fit the stated frame. Check the axes on one video.
