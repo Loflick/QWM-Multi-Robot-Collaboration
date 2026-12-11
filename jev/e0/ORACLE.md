@@ -194,7 +194,7 @@ Gaps in the form of the proposal. Section 5.7 closes them in the design.
 | "The two movers nearest to the receiver" is a rank, not an object. The mover in a slot changes when two distances cross. | Reading of `qwm/env.py` |
 | The buffer stores a target of 6 columns, and the offline file has no state of a mover. | Reading of `qwm/buffer.py` |
 | The cover of the 90 percent interval cannot fail on the training distribution. In the toy tests each form covers 89 to 91 percent, the forms that fail too. | `explore/fusion_spread_toy.log`, `explore/fusion_match_toy.log` |
-| The reference sums test the env only. No test holds the learner equal with the switches off. | The learner before and after the P2 change gives the same parameters and the same loss after one update (a direct comparison of two checkouts). A test in the repository is still to write. |
+| The reference sums test the env only. No test held the learner equal with the switches off. | The learner before and after the P2 change gives the same parameters and the same loss after one update (a direct comparison of two checkouts). `tests/test_switches_off.py` now holds these values and the load of an old checkpoint. |
 | A training at lag 1 sees few messages of age 2 to 7: 54 percent have age 1, 34 percent have age 8, and each other age has about 2 percent. At lag 4: 51 percent have age 4 and 38 percent have age 8. A closed link (46 percent of the links) keeps an entry of age 8. | A count over 150 steps, 64 envs, 4 fast movers |
 | The search rule has no form, and no code gives a weight for each robot. | Reading of `qwm/search.py` |
 | "Exact spread" had two meanings in this file. | Section 5.7 fixes one |
@@ -251,7 +251,7 @@ Two measurements that bear on J4 itself, with a noisy velocity whose noise level
    and with a shuffled spread; the cover in thirds of the told spread and for each age, with the count
    of training rows for each age; a wrong scale at the test only, and in the training and the test.
 5. A test in the repository that holds the learner equal with the switches off, and the load of an old
-   checkpoint.
+   checkpoint. Done: `tests/test_switches_off.py`.
 6. Not in the form yet: the rule of the search. Its form waits for D1 and for the result of item 4.
 
 The second form did not get a second review. It should get one after the decisions D1 to D7, because
