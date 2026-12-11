@@ -13,6 +13,7 @@ The tasks are in `jev/LOGAN.md`. Each section below is the report of one task.
 | `baseline_timing.md` | Task 2: the table of the outside baselines |
 | `pb3_neuflow.py`, `pb3_neuflow.json` | Task 2: PB3, NeuFlow v2 time and velocity error |
 | `kalman_nees.py`, `kalman_nees.json` | Task 2: NEES of the constant velocity Kalman filter |
+| `pb1_rtmdet.py`, `pb1_rtmdet.json` | Task 2: PB1, RTMDet-Ins-tiny with association and Kalman filter, time |
 | `env_baselines/` | Task 2 and 3: the environment of the baselines and the MOVi loader (`pyproject.toml`, `uv.lock`) |
 | `movi.md` | Task 3: the facts of MOVi (variants, sizes, licence, units, axes) |
 | `movi_loader.py`, `test_movi_loader.py` | Task 3: the loader and its test |
@@ -125,10 +126,8 @@ Open:
 
 The full report and the table are in `baseline_timing.md`. In short:
 
-- PB1 (RTMDet-Ins-tiny) stopped, as `LOGAN.md` says for this case: mmcv 2.0 to 2.1 has no wheel for
-  torch 2.9 with Python 3.13, and its source build needs a CUDA 12 toolkit. This machine has CUDA 13.2,
-  and torch refuses a toolkit of another major version. Installing CUDA 12.8 needs administrator
-  rights. Decision for Munish.
+- PB1 (RTMDet-Ins-tiny) first stopped: mmcv 2.0 to 2.1 has no wheel for torch 2.9 with Python 3.13,
+  and its source build needs a CUDA 12 toolkit (see the note at the end of this section).
 - PB3 (NeuFlow v2, Apache-2.0, commit `204b5e3`): 10.6 ms for one call at batch 1 and at batch 6, with
   the steps before and after the network, on the free RTX 5090. Velocity error over the exact mask:
   median 0.09, 0.14, 0.17, 0.19 m/s at 0.3, 0.6, 0.9, 1.5 m/s. It underestimates the speed (flat
@@ -139,8 +138,14 @@ The full report and the table are in `baseline_timing.md`. In short:
 - The clone of NeuFlow v2 and its weights are outside git (`../jev_external/NeuFlow_v2` next to the
   repository; `NEUFLOW_DIR` sets another place).
 
-Open: PB1 entirely, and the association step. The timing of PB3 does not hold the CUDA context in its
-memory number.
+Added later on 2026-12-11: PB1 runs. Logan installed the CUDA 12.8 toolkit. mmcv 2.1.0 builds from
+source with a small patch (Python 3.13 in `setup.py`; one include in four sparse convolution sources);
+`env_baselines/install_pb1.bat` holds the steps. With the COCO weights, the time with association and
+Kalman step is 12.8 ms at batch 1 and 33.1 ms at batch 6. The network part is 8.6 ms at both; at batch 6
+the mmdet post processing for each image takes most of the rest. Details in `baseline_timing.md`.
+
+Open: the training of RTMDet-Ins-tiny on our data (needs the data sets), a batched post processing for
+PB1, and the CUDA context in the memory numbers.
 
 ## Task 3: MOVi (2026-12-11)
 
