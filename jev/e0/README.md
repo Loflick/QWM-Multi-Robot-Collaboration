@@ -290,3 +290,82 @@ Sources: `results/payload_risk_2d_late_fast.json`, `results/scripted_headroom_2d
   because a closed link keeps an entry of that age (`ORACLE.md` section 5.6).
 - The repaired rule and the margins came after the first results. If this rule becomes a variant of
   E0b, the list of variants and the margins must be fixed before its first training.
+
+## E0b: the base condition of the four variants, training seed 0 (2026-12-11)
+
+This is the first part of E0b (`DESIGN.md` section 8). It has no velocity yet. It shows what an old
+message costs a trained team, and what the present QWM roll gives back.
+
+### Setting
+
+- One training for each variant at lag 1, 12,000 steps, seed 0. The movers block only (no stun rule,
+  no payload rule). Slow movers have 0.3 to 0.6 m/s, fast movers 0.9 to 1.5 m/s. Four movers.
+- The evaluation uses the best checkpoint, search depth 2, and 2,048 episodes in each cell (the same
+  episodes in each cell of a variant). "hold" uses an old message as it is. "roll" is the present QWM
+  roll.
+- The interval is a paired bootstrap of 95 percent with 4,000 draws.
+- The checkpoints of `2d` and `2d_momentum` are those of E0a (commit `5fffa0a`). The checkpoints of the
+  movers come from commit `9b8161b`. `tests/test_switches_off.py` shows that the learner of the two
+  commits is the same when the new switches are off.
+
+### Result
+
+Team success:
+
+| Variant | Row | lag 1 | lag 2 | lag 4 | lag 8 |
+|---|---|---|---|---|---|
+| `2d` | hold | 0.828 | 0.804 | 0.690 | 0.615 |
+| `2d` | roll | 0.839 | 0.806 | 0.652 | 0.528 |
+| `2d_momentum` | hold | 0.542 | 0.512 | 0.395 | 0.337 |
+| `2d_momentum` | roll | 0.557 | 0.502 | 0.373 | 0.318 |
+| movers slow | hold | 0.814 | 0.801 | 0.708 | 0.588 |
+| movers slow | roll | 0.849 | 0.857 | 0.713 | 0.555 |
+| movers fast | hold | 0.513 | 0.497 | 0.430 | 0.346 |
+| movers fast | roll | 0.518 | 0.556 | 0.451 | 0.343 |
+
+Roll minus hold, in points, with the interval:
+
+| Variant | lag 1 | lag 2 | lag 4 | lag 8 |
+|---|---|---|---|---|
+| `2d` | +1.1 (-0.6 to +2.8) | +0.2 (-1.8 to +2.2) | -3.9 (-6.0 to -1.7) | -8.6 (-10.7 to -6.6) |
+| `2d_momentum` | +1.4 (-1.0 to +3.9) | -0.9 (-3.4 to +1.7) | -2.2 (-4.6 to +0.2) | -1.9 (-4.2 to +0.4) |
+| movers slow | +3.5 (+1.7 to +5.2) | +5.6 (+3.8 to +7.5) | +0.5 (-1.6 to +2.5) | -3.3 (-5.7 to -1.0) |
+| movers fast | +0.4 (-1.8 to +2.6) | +5.9 (+3.7 to +8.2) | +2.1 (-0.2 to +4.5) | -0.3 (-2.4 to +1.8) |
+
+Source: `results/e0b_s0.json`, written by `e0b_table.py`.
+
+### Facts
+
+1. An old message costs team success in each variant. From lag 1 to lag 4 the roll loses 18.8 points
+   in `2d`, 18.4 in `2d_momentum`, 13.6 with slow movers, and 6.7 with fast movers. To lag 8 it loses
+   31.1, 23.8, 29.4, and 17.5 points. Hold loses 13.8, 14.8, 10.6, and 8.3 points to lag 4.
+2. The loss is not caused by the movers. It is largest without movers.
+3. The present roll helps only with movers and only at a short lag: 5.6 and 5.9 points at lag 2. At
+   lag 4 no interval lies above zero.
+4. In `2d` the present roll is worse than hold at lag 4 (3.9 points) and at lag 8 (8.6 points). With
+   slow movers it is worse at lag 8 (3.3 points). This agrees with fact 3 of E0a: the roll harms a
+   message from a sender that did not see the object.
+5. Fast movers that only block cost the trained team 32 points at lag 1 (0.518 against 0.839 in `2d`).
+   Slow movers cost nothing. The scripted team lost at most 4.1 points to the same movers
+   (`MOVERS.md` section 4.2a), so most of this loss is a limit of the trained policy, not of the task.
+
+### What it means
+
+- `MOVERS.md` section 2 states that the present task has no headroom, from the stored `mjlab` result
+  (0 to 2 points between lag 1 and lag 4). That statement does not hold for these `2d` teams. They
+  lose 14 to 19 points.
+- The room is not yet headroom for a velocity. Each team was trained at lag 1 and tested at lag 4, so
+  the loss can come from the lag mismatch. `DESIGN.md` section 12 names this failure mode. The rows
+  "trained at the lag of the test" decide it; they run now.
+- J0 compares the velocity conditions with the better of the two QWM rolls at lag 4. No velocity
+  condition has run. This table gives no verdict on J0.
+- `DESIGN.md` expected no gain in `2d` and the largest gain with fast movers. The room has the
+  opposite order: largest in `2d` and `2d_momentum`, smallest with fast movers.
+
+### Limits
+
+- One training seed. Five seeds are the rule for a claim.
+- The success of the `2d_momentum` and the fast mover teams is near 0.5 at lag 1. A team that fails for
+  other reasons has less to lose to an old message.
+- The `mjlab` result and this result differ in the simulator and in the training. The comparison of
+  the two does not isolate one cause.
