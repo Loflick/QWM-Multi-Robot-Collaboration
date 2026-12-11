@@ -13,7 +13,9 @@ The tasks are in `jev/LOGAN.md`. Each section below is the report of one task.
 | `baseline_timing.md` | Task 2: the table of the outside baselines |
 | `pb3_neuflow.py`, `pb3_neuflow.json` | Task 2: PB3, NeuFlow v2 time and velocity error |
 | `kalman_nees.py`, `kalman_nees.json` | Task 2: NEES of the constant velocity Kalman filter |
-| `env_baselines/` | Task 2: the environment of the baselines (`pyproject.toml`, `uv.lock`) |
+| `env_baselines/` | Task 2 and 3: the environment of the baselines and the MOVi loader (`pyproject.toml`, `uv.lock`) |
+| `movi.md` | Task 3: the facts of MOVi (variants, sizes, licence, units, axes) |
+| `movi_loader.py`, `test_movi_loader.py` | Task 3: the loader and its test |
 
 ## Task 0: what this machine holds (2026-12-11)
 
@@ -124,3 +126,23 @@ The full report and the table are in `baseline_timing.md`. In short:
 
 Open: PB1 entirely, and the association step. The timing of PB3 does not hold the CUDA context in its
 memory number.
+
+## Task 3: MOVi (2026-12-11)
+
+The facts are in `movi.md`. In short:
+
+- Sizes from the bucket listing: 48 to 308 GB per variant at 128 or 256 pixels, 592 GB for MOVi-F at
+  512. The README gives none. MOVi-A to D have a still camera within a video, MOVi-E and F one that
+  moves on a line. No licence for the data was found; the code is Apache-2.0.
+- Downloaded: the 256x256 validation split of MOVi-A (still camera) and MOVi-E (moving camera), out of
+  git. Not the training sets.
+- Velocity: scene units per second in the world frame (central difference of positions agrees within
+  2 to 4 percent). Quaternions (w, x, y, z), camera to world. The README is wrong twice: the field of
+  view is in radians, and camera +X points to the image right, not left.
+- `movi_loader.py` reads the files without TensorFlow and gives 2 to 4 frames, the masks, and two named
+  forms of the velocity relative to the camera (with and without the rotation term). On MOVi-E the two
+  differ by a median of 0.87 units per second; only the form with the rotation term matches the motion
+  in camera axes. The test has 6 checks and passes.
+
+Open: the licence of the data, the size of a scene unit, the choice of the velocity form, and the
+decoding of the flow fields.

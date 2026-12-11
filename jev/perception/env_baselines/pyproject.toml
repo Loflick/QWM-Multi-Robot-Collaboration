@@ -8,6 +8,10 @@ dependencies = [
   "torchvision==0.24.0",
   "numpy",
   "huggingface-hub",
+  "tfrecord",
+  "protobuf",
+  "pillow",
+  "pytest",
 ]
 
 [tool.uv]
