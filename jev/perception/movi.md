@@ -50,8 +50,15 @@ Each check uses the videos of the first validation file.
   a median relative error of 2.2 percent (MOVi-A) and 4.3 percent (MOVi-E), for objects faster than 0.5
   units per second. The forward and the backward difference (times 12) are off by 8 to 11 percent: the
   value is the velocity at the instant of the frame, and gravity and contacts change it within 1/12 s.
-- The scene unit is not named. The README calls depth values "scene units". I found no statement that
-  one unit is one metre.
+- The scene unit is not named in the README (it calls depth values "scene units"). Measured from the
+  data: objects in free flight fall with exactly 10.00 units/s^2 (234 frame pairs in MOVi-A, 15 in
+  MOVi-E, interquartile range 10.00 to 10.00; frames near a collision left out). Kubric sets the
+  gravity to 10, a rounded metre value. So one unit is one metre within 2 percent (9.81 against 10),
+  if the authors meant metres. The data cannot tell 1 m from 0.981 m.
+- `forward_flow` is in pixels, stored as (dy, dx), uint16 with the range in
+  `metadata/forward_flow_range`. Checked: the mean flow over an object mask equals the image motion of
+  the object centre (from `image_positions`) with a median gap of 1.0 px (380 cases) read as (dy, dx),
+  and 7.0 px read as (dx, dy). The loader returns it as (dx, dy). `backward_flow` is not decoded.
 - **Quaternions are (w, x, y, z)**, and the rotation maps camera axes to world axes. With this
   order the camera -Z axis points at the world origin in every frame (cosine 0.99999993 or more), as the
   README says ("always points at the origin").
@@ -75,7 +82,7 @@ Each check uses the videos of the first validation file.
 
 `load_clip(record, start, n_frames)` gives 2 to 4 frames, the mask of each object (segmentation id i + 1
 is instance i), the world velocity, and two forms of the velocity relative to the camera, in camera
-axes. It does not choose between them (`LITERATURE.md` section 9, number 1):
+axes, and the forward flow in pixels. It does not choose between the two velocity forms (`LITERATURE.md` section 9, number 1):
 
 - `vel_cam_translation` = R^T (v_object - v_camera): the camera motion as a translation only.
 - `vel_cam_full` = R^T (v_object - v_camera) - w x p_cam, with w the angular velocity of the camera in
@@ -86,15 +93,13 @@ differs from `vel_cam_full` by a median of 0.002 units per second and from `vel_
 0.92. The two forms differ by a median of 0.87 (90th percentile 1.55) units per second, about as much
 as the camera speed. So for MOVi-E the rotation term is not small. On MOVi-A the two forms are the same.
 
-Tests (environment `env_baselines`, 6 pass): shapes; one object per pixel; the mask pixel count equals
+Tests (environment `env_baselines`, 7 pass): shapes; one object per pixel; the mask pixel count equals
 `visibility`; the units check above for A and E; the two forms agree when the camera is still; and on
 MOVi-E `vel_cam_full` matches the measured motion in camera axes at least twice as well as
-`vel_cam_translation`. The tests skip when the data is missing (`MOVI_DIR` sets the folder).
+`vel_cam_translation`; the forward flow follows the objects. The tests skip when the data is missing (`MOVI_DIR` sets the folder).
 
 ## 5. Open
 
 - The licence of the data.
-- Whether one scene unit is one metre.
 - Which form of the relative velocity the model learns (a design decision).
-- `forward_flow` and `backward_flow` are stored as uint16 with a range in `metadata/*_flow_range`. The
-  loader does not decode them yet.
+- `backward_flow` is not decoded.

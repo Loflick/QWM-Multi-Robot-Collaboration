@@ -80,3 +80,19 @@ def test_moving_camera_full_form_matches_image_motion():
         trans.append(np.linalg.norm(fd - s["vel_cam_translation"][:, 1:-1], axis=-1).ravel())
     full, trans = np.median(np.concatenate(full)), np.median(np.concatenate(trans))
     assert full < 0.5 * trans, (full, trans)
+
+
+def test_forward_flow_follows_objects():
+    """The mean flow over a mask equals the image motion of the object centre (about 1 px)."""
+    errs = []
+    for rec in videos("movi_a", 4):
+        k = int(rec["metadata/num_instances"][0])
+        ip = np.array(rec["instances/image_positions"]).reshape(k, -1, 2) * 256  # (col, row)
+        for start in (0, 10):
+            clip = load_clip(rec, start, 2)
+            for i in range(k):
+                m = clip["masks"][0, i]
+                d = ip[i, start + 1] - ip[i, start]
+                if m.sum() >= 100 and np.linalg.norm(d) >= 1:
+                    errs.append(np.linalg.norm(clip["forward_flow"][0][m].mean(0) - d))
+    assert len(errs) > 5 and np.median(errs) < 2.0, (len(errs), np.median(errs))

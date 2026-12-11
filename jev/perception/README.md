@@ -101,7 +101,22 @@ Open:
   patch centre only, a seen teammate can get no patch at all (the scout in the first panel of
   `sample_frames.png`). In the scout crop (22.4 pixels for one metre) this holds for most robots and
   for some movers. A rule "the object that covers the most of the patch" or "any cover" would fix
-  this. The spec says "at the centre of each patch", so I kept it. Decision for Munish.
+  this. The spec says "at the centre of each patch", so I kept it as the default.
+- Added later on 2026-12-11: `labels(..., rule="cover")` gives each patch to the object that covers the
+  most of its 4 x 4 sample points (none only if no object covers one; robot k counts as none). The
+  default stays `rule="centre"`. Measured on 256 `2d` env scenes with 4 movers (6 robots, all crops):
+  seen objects that get no patch at all.
+
+  | Grid | Rule | Payload | Teammate | Mover |
+  |---|---|---|---|---|
+  | 16 | centre | 0 / 493 | 849 / 2450 (35 %) | 233 / 1954 (12 %) |
+  | 16 | cover | 0 / 493 | 7 / 2450 (0.3 %) | 0 / 1954 |
+  | 14 | centre | 0 / 493 | 1181 / 2450 (48 %) | 385 / 1954 (20 %) |
+  | 14 | cover | 0 / 493 | 9 / 2450 (0.4 %) | 0 / 1954 |
+
+  My recommendation: train on `rule="cover"`. With the centre rule, a third to a half of the seen
+  teammates have no patch, so their velocity has no target. The few left under "cover" lie under
+  another object. Decision for Munish and Logan. 4 more tests (19 in all).
 - The scout crop has no robot at its centre, but robot k is still drawn at its place.
 - At a bounce the label velocity (from positions) and `mover_vel` differ. The labels use the
   positions, as the spec says.
@@ -144,5 +159,8 @@ The facts are in `movi.md`. In short:
   differ by a median of 0.87 units per second; only the form with the rotation term matches the motion
   in camera axes. The test has 6 checks and passes.
 
-Open: the licence of the data, the size of a scene unit, the choice of the velocity form, and the
-decoding of the flow fields.
+Added later on 2026-12-11: free fall in the data is exactly 10 units/s^2, Kubric's rounded gravity, so
+a scene unit is a metre within 2 percent. The loader now decodes `forward_flow` (stored as (dy, dx) in
+pixels; checked against the object motion) and returns it as (dx, dy). The test has 7 checks.
+
+Open: the licence of the data and the choice of the velocity form.

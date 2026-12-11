@@ -84,7 +84,9 @@ def load_clip(rec: dict, start: int, n_frames: int = 2) -> dict:
 
     frames [T, H, W, 3] uint8; masks [T, K, H, W] bool (instance i is segmentation id i + 1);
     vel_cam_translation and vel_cam_full [T, K, 3] in scene units per second, camera axes;
-    vel_world [T, K, 3]; visible [T, K] (visibility in pixels > 0).
+    vel_world [T, K, 3]; visible [T, K] (visibility in pixels > 0);
+    forward_flow [T, H, W, 2] in pixels from frame t to t + 1, as (dx to the right, dy down). The file
+    stores (dy, dx) as uint16 with the range in metadata/forward_flow_range; the last frame is zero.
     """
     if not 2 <= n_frames <= 4:
         raise ValueError(f"n_frames must be 2 to 4, got {n_frames}.")
@@ -95,6 +97,10 @@ def load_clip(rec: dict, start: int, n_frames: int = 2) -> dict:
     frames = np.stack([_png(b) for b in rec["video"][t]])
     seg = np.stack([_png(b) for b in rec["segmentations"][t]])
     seg = seg[..., 0] if seg.ndim == 4 else seg
+    h, w = int(rec["metadata/height"][0]), int(rec["metadata/width"][0])
+    lo, hi = rec["metadata/forward_flow_range"]
+    raw = np.array(rec["forward_flow"], np.float32).reshape(s["num_frames"], h, w, 2)[t]
+    flow = (raw / 65535 * (hi - lo) + lo)[..., ::-1].copy()
     ids = np.arange(1, s["num_instances"] + 1)
     masks = seg[:, None] == ids[None, :, None, None]
     return {
@@ -105,4 +111,5 @@ def load_clip(rec: dict, start: int, n_frames: int = 2) -> dict:
         "vel_world": s["velocities"][:, t].transpose(1, 0, 2),
         "visible": s["visibility"][:, t].T > 0,
         "camera_omega": s["camera_omega"][t],
+        "forward_flow": flow,
     }

@@ -144,3 +144,34 @@ def test_env_mover_velocity_agrees():
         lab = labels(pick(now), pick(prev), 0, 16)
         assert lab["obj_vel"].isfinite().all()
     assert agree / total > 0.95, (agree, total)
+
+
+def test_cover_rule_keeps_small_teammate():
+    """A teammate between patch centres has no patch under "centre" and one or more under "cover"."""
+    from labels import TEAMMATE
+
+    step_m = PIXELS / 16 / SCALE_LOCAL
+    corner = [8 * step_m - 3 * step_m, 0.0]  # on a patch corner line, x between two centres
+    a = scene([[0.0, 0.0], corner, [0.0, -4.0]], types=(0, 0, 2))
+    a["robot_pos"][0, 1, 1] = 3 * step_m  # y on a patch edge too
+    centre = labels(a, a, 0, 16)["patch_type"]
+    cover = labels(a, a, 0, 16, rule="cover")["patch_type"]
+    assert not (centre == TEAMMATE).any()
+    assert 1 <= int((cover == TEAMMATE).sum()) <= 4
+
+
+@pytest.mark.parametrize("grid", [14, 16])
+def test_cover_rule_area(grid):
+    r = 0.8
+    a = scene(ROBOTS, mover_pos=[[1.0, 1.0]], radius=r)
+    count = int((labels(a, a, 0, grid, rule="cover")["patch_type"] == MOVER).sum())
+    patch_m = PIXELS / grid / SCALE_LOCAL
+    area = math.pi * r * r / patch_m**2
+    ring = 2 * math.pi * r / patch_m  # each patch the edge crosses counts
+    assert area <= count <= area + ring + 4, (count, area, ring)
+
+
+def test_cover_rule_unknown_raises():
+    a = scene(ROBOTS)
+    with pytest.raises(ValueError):
+        labels(a, a, 0, 16, rule="area")
