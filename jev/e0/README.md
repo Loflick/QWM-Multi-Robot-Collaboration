@@ -345,9 +345,9 @@ Source: `results/e0b_s0.json`, written by `e0b_table.py`.
 4. In `2d` the present roll is worse than hold at lag 4 (3.9 points) and at lag 8 (8.6 points). With
    slow movers it is worse at lag 8 (3.3 points). This agrees with fact 3 of E0a: the roll harms a
    message from a sender that did not see the object.
-5. Fast movers that only block cost the trained team 32 points at lag 1 (0.518 against 0.839 in `2d`).
-   Slow movers cost nothing. The scripted team lost at most 4.1 points to the same movers
-   (`MOVERS.md` section 4.2a), so most of this loss is a limit of the trained policy, not of the task.
+5. Withdrawn. The first text said that fast movers cost the trained team 32 points at lag 1 (0.518
+   against 0.839 in `2d`). A second training of the same variant reaches 0.833 (next section), so the
+   low value belongs to one training, not to the variant.
 
 ### What it means
 
@@ -356,7 +356,7 @@ Source: `results/e0b_s0.json`, written by `e0b_table.py`.
   lose 14 to 19 points.
 - The room is not yet headroom for a velocity. Each team was trained at lag 1 and tested at lag 4, so
   the loss can come from the lag mismatch. `DESIGN.md` section 12 names this failure mode. The rows
-  "trained at the lag of the test" decide it; they run now.
+  "trained at the lag of the test" decide it; the next section holds them for lag 4.
 - J0 compares the velocity conditions with the better of the two QWM rolls at lag 4. No velocity
   condition has run. This table gives no verdict on J0.
 - `DESIGN.md` expected no gain in `2d` and the largest gain with fast movers. The room has the
@@ -369,3 +369,70 @@ Source: `results/e0b_s0.json`, written by `e0b_table.py`.
   other reasons has less to lose to an old message.
 - The `mjlab` result and this result differ in the simulator and in the training. The comparison of
   the two does not isolate one cause.
+
+## E0b: teams trained at lag 4, training seed 0 (2026-12-11)
+
+### Setting
+
+- One more training for each variant, at lag 4. The seed, the offline data, the steps, and the commit
+  (`9b8161b`) are those of the base condition. The lag is the only difference.
+- The evaluation is at lag 4, with the roll and with hold, on the same 2,048 episodes as the base rows.
+
+### Result
+
+Team success with the present roll, and for the lag 4 team also with hold:
+
+| Variant | lag 1 team at lag 1 | lag 1 team at lag 4 | lag 4 team at lag 4 | lag 4 team at lag 4, hold |
+|---|---|---|---|---|
+| `2d` | 0.839 | 0.652 | 0.845 | 0.763 |
+| `2d_momentum` | 0.557 | 0.373 | 0.568 | 0.581 |
+| movers slow | 0.849 | 0.713 | 0.771 | 0.781 |
+| movers fast | 0.518 | 0.451 | 0.833 | 0.785 |
+
+The lag 4 team minus the lag 1 team, both at lag 4, in points: +19.3 (+16.7 to +21.8) in `2d`, +19.5
+(+16.7 to +22.2) in `2d_momentum`, +5.8 (+3.4 to +8.1) with slow movers, +38.3 (+35.9 to +40.7) with
+fast movers. The standard error of one cell is about 0.01.
+
+The last training evaluation (no search, at the lag of the training) of the lag 1 team and of the lag 4
+team: 0.547 and 0.594 in `2d`, 0.402 and 0.309 in `2d_momentum`, 0.719 and 0.645 with slow movers,
+0.562 and 0.699 with fast movers.
+
+Source: `results/e0b_s0.json` (rows "roll" and "roll@lag"). The hold value of the lag 4 team is in the
+run folder only (`results/e0b/depth2_lag4_hold.json`).
+
+### Facts
+
+1. In `2d` and `2d_momentum` the lag 4 team has at lag 4 the success of the lag 1 team at lag 1 (0.845
+   against 0.839, and 0.568 against 0.557). The training at the lag of the test removes the full loss.
+2. With fast movers the lag 4 team reaches 0.833 at lag 4. That is the level of `2d` without movers, and
+   31 points above the lag 1 team at lag 1. The two trainings differ only in the lag.
+3. With slow movers the lag 4 team has 0.771. That is 7.8 points below the lag 1 team at lag 1. Fact 2
+   shows that two trainings of one variant can differ by 31 points, so one seed does not show a loss.
+4. For the lag 4 team the present roll gives 8.2 points over hold in `2d` and 4.8 points with fast
+   movers. In the other two variants the difference is about one point, the size of the standard error.
+
+### What it means
+
+- `DESIGN.md` section 12 names this failure mode: the training at the test lag removes the loss, so the
+  loss came from the lag mismatch and not from missing information. Its action is "Stop, as for J0".
+  The failure mode holds at lag 4 in `2d` and `2d_momentum`. With fast movers no loss shows. With slow
+  movers the result is open.
+- J0 measures a velocity condition against the better of the two QWM rolls. At lag 4 the better roll
+  is the lag 4 team in each variant. A velocity condition needs 0.895, 0.618, 0.821, and 0.883 to pass
+  with 5 points.
+- The condition `p1` of the queue trains at lag 1. At lag 4 it has the lag mismatch, so it is not the
+  like condition of the lag 4 team. A `p1` team trained at lag 4 is not in the queue.
+- The result agrees with the scripted tests. Movers that only block leave little use for knowledge
+  (`MOVERS.md` section 4.2a). The scripted tests found a use only under the payload rule "moving",
+  which is not a variant of E0b (`ORACLE.md` section 5.6, decision D6).
+- The teams trained at lag 8 show if lag 8 has room. The queue now runs them before the velocity
+  conditions, so that the endpoint can be fixed before a velocity result exists.
+
+### Limits
+
+- One training seed for each cell. Two trainings of one variant differ by up to 31 points. Each
+  comparison between two trainings has this noise, and five seeds are the rule for a claim.
+- The training evaluations still rise at 12,000 steps in some runs. A longer training can change the
+  order.
+- `train.py` takes the best checkpoint by the training evaluation, which runs at the lag of the
+  training.

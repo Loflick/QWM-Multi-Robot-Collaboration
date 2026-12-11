@@ -6,8 +6,9 @@ stale messages useful.
 
 Status on 2026-12-11, noon: the literature is read in full (`LITERATURE.md` section 1). E0a ran. The mover
 option, the oracle path P1, and the first form of P2 are built. E0b runs on the first machine
-(`e0/e0b_queue.sh`); its base condition is done for seed 0, and an old message costs each team 7 to 19
-points at lag 4 (`e0/README.md`). No velocity condition has run. Three tests without training show where a stale message matters
+(`e0/e0b_queue.sh`); for seed 0 an old message costs each team trained at lag 1 7 to 19
+points at lag 4, and a team trained at lag 4 has no such loss in three of the four variants
+(`e0/README.md`). No velocity condition has run. Three tests without training show where a stale message matters
 (`e0/README.md`). A gap test refuted the first proposal for P2 and P3, and seven points wait for a
 decision (`e0/ORACLE.md` sections 5.6 and 5.7). Logan started the perception side (`perception/`).
 
