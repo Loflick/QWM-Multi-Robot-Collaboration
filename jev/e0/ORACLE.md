@@ -103,9 +103,11 @@ report one position, each with its own spread, and the output is a Gaussian with
 | The spread | 0.085 | 90 % |
 | Exact fusion by 1 / spread^2 | 0.090 | 90 % |
 
-With a log score on the position, the present module uses the spread as well as the exact rule.
+With a log score on the position, the present module uses the spread as well as the exact rule for one
+object. With three objects in one message the error is 0.097 (the spread as it is) and 0.121 (its
+logarithm), against 0.092 for the exact rule and 0.154 with no spread.
 
-### 5.3 A wrong scale of the spread does not move the fused position. It moves the fused confidence.
+### 5.3 A wrong scale of the spread moves the fused confidence. A spread that is too small does not move the fused position.
 
 The same toy, with the spread 0.3 times too small or 3 times too large at the test:
 
@@ -115,8 +117,9 @@ The same toy, with the spread 0.3 times too small or 3 times too large at the te
 | 1 | 0.085 | 90 % |
 | 3 | 0.119 to 0.155 | 100 % |
 
-A weight by confidence depends on the ratio of the spreads, and a common factor leaves the ratio as it
-is. So the control of J4 (a spread with a wrong scale) has an effect on the team only if a decision
+A spread that is too large does move the position (0.085 to 0.119 or 0.155), because the module then
+leans on what it knows without a message. A weight by confidence depends on the ratio of the spreads,
+and a common factor leaves the ratio as it is. So the control of J4 (a spread with a wrong scale) has an effect on the team only if a decision
 reads the confidence of the fused estimate in metres. In `DESIGN.md` only the search weight does, as
 one number for all objects. This is the point of proposal L6 of `LITERATURE.md`.
 
@@ -126,13 +129,16 @@ Each sender orders its movers by its own distance. The fusion features of P2 go 
 values of the attention through one linear layer. A toy test (`explore/fusion_match_toy.py`): 5 senders
 report their 2 nearest of 4 objects, and the task is the position of the object nearest to the receiver.
 
-| Form | Median error | Error over 0.2 |
-|---|---|---|
-| The reports as raw features, one token for each sender (P2 as built) | 0.234 | 56 % |
-| The reports as raw features, one token for each report | 0.257 | 62 % |
-| A small network before the attention, one token for each sender | 0.082 | 25 % |
-| A small network before the attention, one token for each report | 0.069 | 22 % |
-| A reference that knows which report is which object | 0.037 | 4 % |
+| Form | Median error | Error (rms) | Error over 0.2 |
+|---|---|---|---|
+| The reports as raw features, one token for each sender (P2 as built) | 0.234 | 0.370 | 56 % |
+| The reports as raw features, one token for each report | 0.257 | 0.377 | 62 % |
+| A small network before the attention, one token for each sender | 0.082 | 0.279 | 25 % |
+| A small network before the attention, one token for each report | 0.069 | 0.263 | 22 % |
+| A reference that knows which report is which object | 0.037 | 0.087 | 4 % |
+
+The forms with the small network have more parameters, and their rms error is still 3 times that of
+the reference. The toy shows that the first form fails. It does not show that the second form is enough.
 
 The missing part is a non-linear step on the record before the attention. The count of tokens matters
 less. P2 as built also gives the receiver no velocity of a reported object, so the receiver knows
@@ -147,7 +153,8 @@ mover in 3.4 % of the cases, so a memory over time matters little here.
 ### 5.5 Proposal
 
 Decided on 2026-12-11: Munish accepts this proposal, with one condition: it is tested for more gaps
-before the build. Section 5.6 will hold the result of that test. No build starts before it.
+before the build. Section 5.6 holds the result of that test. The proposal below does not stand as it
+is worded. Section 5.7 holds what changes. No build has started.
 
 1. P2, second form. The moved record of a message goes through a small network and is added to the
    latent of that message. It holds the moved position relative to the receiver, the velocity in the
@@ -169,6 +176,86 @@ E1: an agent must see a spread that varies.
 
 Until the decision, E0b runs the base conditions, the lag conditions, and P1. P1 does not depend on
 the form of the fusion. The condition "P1 and P2" waits, because item 1 changes it.
+
+### 5.6 The gap test of the proposal (2026-12-11)
+
+Method: two reviewers with the task to refute the proposal, one on the code path and one on the logic
+of the experiments. Neither saw the report of the other. Both verdicts: refuted as worded. Then five
+checks of this machine (`explore/`). The table merges the 23 gaps of the reviewers.
+
+Gaps in the form of the proposal. Section 5.7 closes them in the design.
+
+| Gap | How it was checked |
+|---|---|
+| A record network that adds to the latent of a message gives the world model latents that it never trained on, and inside `estimates` it gets no gradient. | Reading of `qwm/belief.py`, `qwm/search.py`, `qwm/rlpd.py` by the reviewer and by this machine |
+| A position relative to the receiver is wrong for the other slots of a table, which `fuse_table` treats as own. | Reading of `qwm/belief.py` |
+| A head that gives a position in bins is blurred: its 90 percent interval is 0.45 to 0.50 m wide where the true error is below 0.05 m. A head that gives the offset from the moved position is not: 0.005 m, and 0.14 m where the motion changed. Log score -4.71 against -0.57. | `explore/head_form_toy.py`, `explore/head_offset_toy.py` |
+| Bins beat a Gaussian on the real error of a forward move: log score -4.71 against -1.59 (offset form). | `explore/head_offset_toy.py` |
+| "The two movers nearest to the receiver" is a rank, not an object. The mover in a slot changes when two distances cross. | Reading of `qwm/env.py` |
+| The buffer stores a target of 6 columns, and the offline file has no state of a mover. | Reading of `qwm/buffer.py` |
+| The cover of the 90 percent interval cannot fail on the training distribution. In the toy tests each form covers 89 to 91 percent, the forms that fail too. | `explore/fusion_spread_toy.log`, `explore/fusion_match_toy.log` |
+| The reference sums test the env only. No test holds the learner equal with the switches off. | The learner before and after the P2 change gives the same parameters and the same loss after one update (a direct comparison of two checkouts). A test in the repository is still to write. |
+| A training at lag 1 sees few messages of age 2 to 7: 54 percent have age 1, 34 percent have age 8, and each other age has about 2 percent. At lag 4: 51 percent have age 4 and 38 percent have age 8. A closed link (46 percent of the links) keeps an entry of age 8. | A count over 150 steps, 64 envs, 4 fast movers |
+| The search rule has no form, and no code gives a weight for each robot. | Reading of `qwm/search.py` |
+| "Exact spread" had two meanings in this file. | Section 5.7 fixes one |
+
+Gaps in the logic of the experiments. Each needs a decision of Munish and Logan, because it changes a
+condition of `DESIGN.md` section 9 or the meaning of a locked threshold.
+
+| Number | Gap | Evidence |
+|---|---|---|
+| D1 | A learned fusion removes a constant error of the scale. A module that trained with a spread 0.3 times too small has the same error (0.085) and the same cover (90 percent) as one that trained with the true spread. So the control of J4 (a spread with a wrong scale) has a meaning only if the scale changes between the training and the test. That is the case of a perception model whose confidence drifts under a shift. | `explore/fusion_scale_toy.py` |
+| D2 | The head is one more loss with the state of the simulator. A gain can come from this loss with no velocity and no spread. Each compared condition needs the head, or one control has the head alone. | Both reviewers |
+| D3 | `DESIGN.md` section 9.2 has no condition with a spread of a wrong scale and no condition "age only". J4 and section 9.1 name both. | Reading of `DESIGN.md` |
+| D4 | In E1 a noise level that is one constant for all messages makes the spread a function of the age. The noise level must differ between the messages of one condition. | Second reviewer; `explore/head_noise_toy.py` uses such noise |
+| D5 | The primary endpoint is at lag 4. The scripted headroom there is 4.8 points, so the limits of J4 are 0.5 and 1 point, which is the error of one value. At lag 8 the scripted headroom is 20 to 24 points. | `results/payload_risk_2d_moving_fast.json` |
+| D6 | The list of variants of E0b is not fixed for the rule of the payload, and its margins were tuned on results. The offline data of that variant needs a scripted controller that waits. | `MOVERS.md` section 4.3 |
+| D7 | The comparison with the classical filter is not fair in both directions: the filter has a memory over time, and our fusion trains on the state of the simulator. | Second reviewer; proposal L3 of `LITERATURE.md` is not decided |
+
+Two measurements that bear on J4 itself, with a noisy velocity whose noise level differs between messages
+(0.05 to 1.0 m/s):
+
+| Level | Measure | No spread (age only) | Shuffled spread | True spread | True spread, 0.3 times | True spread, 3 times |
+|---|---|---|---|---|---|---|
+| The estimate (`explore/head_noise_toy.py`) | Log score of the offset head | -1.23 | -1.23 | -1.42 | -0.52 | -0.96 |
+| The estimate | Cover of the 90 percent interval for the low, middle, and high third of the spread | 98, 94, 89 % | 98, 94, 89 % | 95, 94, 93 % | 65, 61, 64 % | 99, 98, 95 % |
+| The decision, lag 4 (`explore/trust_margin.py`) | Team success, scripted wait rule with a margin of base + k times the spread | 0.913 | 0.899 | 0.899 | 0.910 | 0.804 |
+| The decision, lag 8 | The same | 0.854 | 0.843 | 0.851 | 0.859 | 0.741 |
+
+- At the level of the estimate the spread is more than the age, a shuffled spread equals no spread, and a
+  wrong scale at the test breaks the cover. This is what J4 hopes for.
+- At the level of the decision the true spread gives no gain over one tuned margin, at lag 4 and at lag
+  8. A spread that is too small costs nothing. Only a spread that is 3 times too large costs success (9
+  to 11 points, by waiting). In the decision test a constant spread with its own tuned factor gives 0.909
+  (lag 4) and 0.846 (lag 8).
+- Limits of the decision test: a scripted rule, a margin that is linear in the spread, a new noise draw
+  at each step, one tuning seed. A trained agent or another rule can differ. But the test gives no
+  support to "a calibrated spread raises team success" in this task, and E1 hopes for the reverse
+  pattern (a spread that is too small is worse than none).
+
+### 5.7 What changes in the proposal
+
+1. P2, second form. The record features stay in the arena frame, as in the first form. They gain the
+   velocity in the arena and the told spread. A small network inside the fusion module turns the
+   features into the input of the keys and values. The table of latents does not change, so the world
+   model and the search see the latents of today. The module is inside `fuse`, so the target copy and
+   the optimizer cover it.
+2. P3, the head. It is a head for each report, after the fusion. Its input is the belief of the
+   receiver and the features of one report. Its output is the offset of the true position from the
+   moved position, in bins that are fine near zero. The target follows the object of the report (the
+   buffer stores which mover a record slot holds), not a rank.
+3. One definition. The told spread is the spread of the estimate after the forward move, by the formula
+   of `DESIGN.md` section 4.2. With the exact velocity it is zero. The spread of the head is the spread
+   of the moved position. It is not zero, and it is what a decision reads.
+4. The test of the head, before any team result: the log score against the same head with the age only
+   and with a shuffled spread; the cover in thirds of the told spread and for each age, with the count
+   of training rows for each age; a wrong scale at the test only, and in the training and the test.
+5. A test in the repository that holds the learner equal with the switches off, and the load of an old
+   checkpoint.
+6. Not in the form yet: the rule of the search. Its form waits for D1 and for the result of item 4.
+
+The second form did not get a second review. It should get one after the decisions D1 to D7, because
+they change it.
 
 ## 6. Failure modes
 

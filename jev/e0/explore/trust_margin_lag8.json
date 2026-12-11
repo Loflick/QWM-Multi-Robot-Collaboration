@@ -1,0 +1,271 @@
+{
+  "args": {
+    "root": ".",
+    "lag": 8,
+    "envs": 1024,
+    "seeds": [
+      1000,
+      1001,
+      1002
+    ],
+    "tune_seed": 2000,
+    "noise": [
+      0.05,
+      1.0
+    ],
+    "out": "jev/e0/explore/trust_margin_lag8.json"
+  },
+  "tuning": [
+    {
+      "mode": "none",
+      "base": 0.1,
+      "k": 0.0,
+      "success": 0.8642578125,
+      "touched": 0.0888671875,
+      "timeout": 0.046875,
+      "waits_per_100_robot_steps": 8.62746761694666
+    },
+    {
+      "mode": "none",
+      "base": 0.2,
+      "k": 0.0,
+      "success": 0.8603515625,
+      "touched": 0.064453125,
+      "timeout": 0.0751953125,
+      "waits_per_100_robot_steps": 11.481542183009035
+    },
+    {
+      "mode": "none",
+      "base": 0.3,
+      "k": 0.0,
+      "success": 0.8427734375,
+      "touched": 0.0498046875,
+      "timeout": 0.107421875,
+      "waits_per_100_robot_steps": 14.45282091809703
+    },
+    {
+      "mode": "none",
+      "base": 0.5,
+      "k": 0.0,
+      "success": 0.783203125,
+      "touched": 0.033203125,
+      "timeout": 0.18359375,
+      "waits_per_100_robot_steps": 20.932377976999003
+    },
+    {
+      "mode": "none",
+      "base": 0.8,
+      "k": 0.0,
+      "success": 0.6533203125,
+      "touched": 0.03125,
+      "timeout": 0.3154296875,
+      "waits_per_100_robot_steps": 31.907489871057372
+    },
+    {
+      "mode": "constant",
+      "base": 0.1,
+      "k": 0.5,
+      "success": 0.8623046875,
+      "touched": 0.04296875,
+      "timeout": 0.0947265625,
+      "waits_per_100_robot_steps": 11.989278448493488
+    },
+    {
+      "mode": "constant",
+      "base": 0.1,
+      "k": 1.0,
+      "success": 0.8017578125,
+      "touched": 0.0244140625,
+      "timeout": 0.173828125,
+      "waits_per_100_robot_steps": 15.977781941652756
+    },
+    {
+      "mode": "constant",
+      "base": 0.1,
+      "k": 2.0,
+      "success": 0.6298828125,
+      "touched": 0.0234375,
+      "timeout": 0.3466796875,
+      "waits_per_100_robot_steps": 25.97269037359131
+    },
+    {
+      "mode": "constant",
+      "base": 0.1,
+      "k": 3.0,
+      "success": 0.4091796875,
+      "touched": 0.021484375,
+      "timeout": 0.5693359375,
+      "waits_per_100_robot_steps": 37.02377233575246
+    },
+    {
+      "mode": "constant",
+      "base": 0.2,
+      "k": 0.5,
+      "success": 0.8310546875,
+      "touched": 0.0380859375,
+      "timeout": 0.130859375,
+      "waits_per_100_robot_steps": 14.91170652237156
+    },
+    {
+      "mode": "constant",
+      "base": 0.2,
+      "k": 1.0,
+      "success": 0.7646484375,
+      "touched": 0.0322265625,
+      "timeout": 0.203125,
+      "waits_per_100_robot_steps": 19.00709754728207
+    },
+    {
+      "mode": "constant",
+      "base": 0.2,
+      "k": 2.0,
+      "success": 0.5791015625,
+      "touched": 0.0205078125,
+      "timeout": 0.400390625,
+      "waits_per_100_robot_steps": 29.193435181769743
+    },
+    {
+      "mode": "constant",
+      "base": 0.2,
+      "k": 3.0,
+      "success": 0.3466796875,
+      "touched": 0.017578125,
+      "timeout": 0.6357421875,
+      "waits_per_100_robot_steps": 40.10966354908523
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.1,
+      "k": 0.5,
+      "success": 0.8603515625,
+      "touched": 0.0439453125,
+      "timeout": 0.095703125,
+      "waits_per_100_robot_steps": 11.931809724541772
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.1,
+      "k": 1.0,
+      "success": 0.806640625,
+      "touched": 0.029296875,
+      "timeout": 0.1640625,
+      "waits_per_100_robot_steps": 15.886232434539407
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.1,
+      "k": 2.0,
+      "success": 0.6240234375,
+      "touched": 0.01953125,
+      "timeout": 0.3564453125,
+      "waits_per_100_robot_steps": 25.61103174789037
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.1,
+      "k": 3.0,
+      "success": 0.3876953125,
+      "touched": 0.015625,
+      "timeout": 0.5966796875,
+      "waits_per_100_robot_steps": 36.52789698538975
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.2,
+      "k": 0.5,
+      "success": 0.83203125,
+      "touched": 0.037109375,
+      "timeout": 0.130859375,
+      "waits_per_100_robot_steps": 14.899400897195825
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.2,
+      "k": 1.0,
+      "success": 0.7685546875,
+      "touched": 0.03125,
+      "timeout": 0.2001953125,
+      "waits_per_100_robot_steps": 18.742845815814306
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.2,
+      "k": 2.0,
+      "success": 0.5830078125,
+      "touched": 0.0205078125,
+      "timeout": 0.396484375,
+      "waits_per_100_robot_steps": 28.867979509830988
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.2,
+      "k": 3.0,
+      "success": 0.337890625,
+      "touched": 0.013671875,
+      "timeout": 0.6484375,
+      "waits_per_100_robot_steps": 39.63266803987025
+    }
+  ],
+  "rows": [
+    {
+      "mode": "none",
+      "base": 0.1,
+      "k": 0.0,
+      "success": 0.8544921875,
+      "touched": 0.09309895833333333,
+      "timeout": 0.052408854166666664,
+      "waits_per_100_robot_steps": 8.145014646527564,
+      "se": 0.006361896485207667
+    },
+    {
+      "mode": "constant",
+      "base": 0.1,
+      "k": 0.5,
+      "success": 0.8460286458333334,
+      "touched": 0.055989583333333336,
+      "timeout": 0.09798177083333333,
+      "waits_per_100_robot_steps": 11.636197589437046,
+      "se": 0.006511812590249389
+    },
+    {
+      "mode": "calibrated",
+      "base": 0.1,
+      "k": 0.5,
+      "success": 0.8512369791666666,
+      "touched": 0.052408854166666664,
+      "timeout": 0.09635416666666667,
+      "waits_per_100_robot_steps": 11.52079474718058,
+      "se": 0.0064204006434556106
+    },
+    {
+      "mode": "shuffled",
+      "base": 0.1,
+      "k": 0.5,
+      "success": 0.8430989583333334,
+      "touched": 0.054361979166666664,
+      "timeout": 0.1025390625,
+      "waits_per_100_robot_steps": 11.54351038907454,
+      "se": 0.006562080958609912
+    },
+    {
+      "mode": "scaled 0.3",
+      "base": 0.1,
+      "k": 0.5,
+      "success": 0.859375,
+      "touched": 0.07552083333333333,
+      "timeout": 0.06510416666666667,
+      "waits_per_100_robot_steps": 9.07823860910513,
+      "se": 0.006272086220051333
+    },
+    {
+      "mode": "scaled 3.0",
+      "base": 0.1,
+      "k": 0.5,
+      "success": 0.7412109375,
+      "touched": 0.02734375,
+      "timeout": 0.2314453125,
+      "waits_per_100_robot_steps": 19.893797849500412,
+      "se": 0.00790193153697846
+    }
+  ]
+}
