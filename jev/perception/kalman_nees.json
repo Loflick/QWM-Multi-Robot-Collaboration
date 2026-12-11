@@ -1,0 +1,93 @@
+{
+  "tracks": 2000,
+  "steps": 60,
+  "burn_in": 10,
+  "dt": 0.1,
+  "seed": 0,
+  "band_one_step": {
+    "4": 0.12396128427860045,
+    "2": 0.08765386471799176
+  },
+  "rows": [
+    {
+      "setting": "matched, no process noise",
+      "q_true": 0.0,
+      "r_true": 0.05,
+      "q_filter": 0.0,
+      "r_filter": 0.05,
+      "nees_full": 4.04315345318733,
+      "nees_vel": 1.9809429411489279,
+      "vel_rmse_last_m_s": 0.005290750374720658
+    },
+    {
+      "setting": "matched, q 0.1",
+      "q_true": 0.1,
+      "r_true": 0.05,
+      "q_filter": 0.1,
+      "r_filter": 0.05,
+      "nees_full": 3.9644115919423024,
+      "nees_vel": 1.9835257959138406,
+      "vel_rmse_last_m_s": 0.2294138493105033
+    },
+    {
+      "setting": "matched, q 1.0",
+      "q_true": 1.0,
+      "r_true": 0.05,
+      "q_filter": 1.0,
+      "r_filter": 0.05,
+      "nees_full": 4.002943153041926,
+      "nees_vel": 2.001800356917695,
+      "vel_rmse_last_m_s": 0.5222921671579432
+    },
+    {
+      "setting": "filter q 0.1 on constant velocity",
+      "q_true": 0.0,
+      "r_true": 0.05,
+      "q_filter": 0.1,
+      "r_filter": 0.05,
+      "nees_full": 2.1409365522001855,
+      "nees_vel": 0.5740668990258875,
+      "vel_rmse_last_m_s": 0.1244786715301911
+    },
+    {
+      "setting": "filter q 1.0 on constant velocity",
+      "q_true": 0.0,
+      "r_true": 0.05,
+      "q_filter": 1.0,
+      "r_filter": 0.05,
+      "nees_full": 2.2276358954922966,
+      "nees_vel": 0.6123962119543243,
+      "vel_rmse_last_m_s": 0.29222016240874105
+    },
+    {
+      "setting": "filter r x0.5",
+      "q_true": 0.0,
+      "r_true": 0.05,
+      "q_filter": 0.0,
+      "r_filter": 0.025,
+      "nees_full": 16.277768045696792,
+      "nees_vel": 7.9392006836213564,
+      "vel_rmse_last_m_s": 0.0052360713104424245
+    },
+    {
+      "setting": "filter r x2",
+      "q_true": 0.0,
+      "r_true": 0.05,
+      "q_filter": 0.0,
+      "r_filter": 0.1,
+      "nees_full": 1.0055663618656137,
+      "nees_vel": 0.5017611793264783,
+      "vel_rmse_last_m_s": 0.005288299667005871
+    },
+    {
+      "setting": "matched, r 0.15 (noisy detector)",
+      "q_true": 0.0,
+      "r_true": 0.15,
+      "q_filter": 0.0,
+      "r_filter": 0.15,
+      "nees_full": 3.9562707627635465,
+      "nees_vel": 1.9969596101803055,
+      "vel_rmse_last_m_s": 0.015589579901602464
+    }
+  ]
+}

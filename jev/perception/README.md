@@ -10,12 +10,49 @@ The tasks are in `jev/LOGAN.md`. Each section below is the report of one task.
 | `labels.py` | Task 1: `labels(scene, scene_prev, k, grid)` |
 | `test_render_labels.py` | Task 1: CPU tests |
 | `make_samples.py` | Task 1: `sample_frames.png` and the render time |
+| `baseline_timing.md` | Task 2: the table of the outside baselines |
+| `pb3_neuflow.py`, `pb3_neuflow.json` | Task 2: PB3, NeuFlow v2 time and velocity error |
+| `kalman_nees.py`, `kalman_nees.json` | Task 2: NEES of the constant velocity Kalman filter |
+| `env_baselines/` | Task 2: the environment of the baselines (`pyproject.toml`, `uv.lock`) |
 
 ## Task 0: what this machine holds (2026-12-11)
 
 See `machine_logan.md`. In short: no run1 checkpoint here. `mjlab` seeds 0, 1, 2 exist in
 `results/run0/final_mjlab_s<seed>/`. `import mjlab` works. The obstacle experiment ran as a smoke test
 only, so O3 has no answer.
+
+## E0a on `mjlab` (2026-12-11, `LOGAN.md` section 6)
+
+What I did: ran `jev/e0/e0a_forward_move.py` with its defaults (lags 1, 2, 4, 8; 256 envs; 300 steps;
+evaluation seed 2000; search at depth 2) on the three `mjlab` checkpoints of `results/run0/final_mjlab_s<seed>`
+(seeds 0, 1, 2), after `--smoke` passed. Run from the main checkout, with
+`QWM_SIM=mjlab .venv/Scripts/python.exe` (Windows). Results: `e0a_mjlab_s0.json`, `_s1`, `_s2`.
+
+These are the checkpoints of run0, not of run1 (run1 has none on this machine, see `machine_logan.md`).
+
+The payload relative to the sender, when the sender saw it, mean error in metres, decoded start,
+seeds 0 / 1 / 2:
+
+| Lag | fresh | hold | QWM roll | velocity, past step | velocity, next step |
+|---|---|---|---|---|---|
+| 1 | 0.112 / 0.110 / 0.113 | 0.168 / 0.162 / 0.163 | 0.137 / 0.139 / 0.140 | 0.123 / 0.119 / 0.123 | 0.115 / 0.112 / 0.116 |
+| 4 | 0.110 / 0.107 / 0.112 | 0.453 / 0.435 / 0.420 | 0.305 / 0.301 / 0.297 | 0.259 / 0.249 / 0.249 | 0.195 / 0.187 / 0.191 |
+| 8 | 0.109 / 0.111 / 0.113 | 0.723 / 0.701 / 0.651 | 0.519 / 0.518 / 0.505 | 0.618 / 0.591 / 0.536 | 0.513 / 0.493 / 0.446 |
+
+The same, exact start (error of the forward move alone): hold 0.113 / 0.108 / 0.103 at lag 1, 0.425 /
+0.408 / 0.387 at lag 4, 0.699 / 0.681 / 0.623 at lag 8; velocity of the past step 0.030, 0.201 to 0.214,
+and 0.510 to 0.593; velocity of the next step 0.000, 0.132 to 0.139, and 0.418 to 0.486.
+
+What I see, without a reading for the design:
+
+- The three seeds agree within about 0.05 m in every cell.
+- At lag 4 the exact velocity of the past step beats the QWM roll (0.25 against 0.30 m). At lag 8 the
+  QWM roll beats it (0.51 to 0.52 against 0.54 to 0.62 m), and it is close to the velocity of the next step.
+- The teammate read does not work on `mjlab`: the linear probe of the sender's own position has a mean
+  error of 2.07 to 2.35 m already for "fresh". So the probe start rows of the teammate tables hold no
+  information. The exact start rows do (hold 0.13 to 0.14 m at lag 1, 0.53 to 0.56 m at lag 4, 0.87 to
+  0.96 m at lag 8).
+- The `.txt` print of each run (all tables) is not in git; the JSON files hold the same numbers.
 
 ## Task 1: renderer and labels (2026-12-11)
 
@@ -66,3 +103,24 @@ Open:
 - The scout crop has no robot at its centre, but robot k is still drawn at its place.
 - At a bounce the label velocity (from positions) and `mover_vel` differ. The labels use the
   positions, as the spec says.
+
+## Task 2: outside perception baselines (2026-12-11)
+
+The full report and the table are in `baseline_timing.md`. In short:
+
+- PB1 (RTMDet-Ins-tiny) stopped, as `LOGAN.md` says for this case: mmcv 2.0 to 2.1 has no wheel for
+  torch 2.9 with Python 3.13, and its source build needs a CUDA 12 toolkit. This machine has CUDA 13.2,
+  and torch refuses a toolkit of another major version. Installing CUDA 12.8 needs administrator
+  rights. Decision for Munish.
+- PB3 (NeuFlow v2, Apache-2.0, commit `204b5e3`): 10.6 ms for one call at batch 1 and at batch 6, with
+  the steps before and after the network, on the free RTX 5090. Velocity error over the exact mask:
+  median 0.09, 0.14, 0.17, 0.19 m/s at 0.3, 0.6, 0.9, 1.5 m/s. It underestimates the speed (flat
+  coloured discs).
+- The Kalman filter, alone, on tracks with a constant velocity and a known noise: mean NEES 4.04 (full
+  state) and 1.98 (velocity block) when the noise settings match; 0.5 to 16 when they do not. Every
+  setting is in the table.
+- The clone of NeuFlow v2 and its weights are outside git (`../jev_external/NeuFlow_v2` next to the
+  repository; `NEUFLOW_DIR` sets another place).
+
+Open: PB1 entirely, and the association step. The timing of PB3 does not hold the CUDA context in its
+memory number.

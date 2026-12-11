@@ -1,0 +1,23 @@
+[project]
+name = "jev-baselines"
+version = "0.1.0"
+description = "Outside perception baselines of jev (PB1 RTMDet-Ins-tiny, PB3 NeuFlow v2)"
+requires-python = "==3.13.*"
+dependencies = [
+  "torch==2.9.0",
+  "torchvision==0.24.0",
+  "numpy",
+  "huggingface-hub",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128" }]
+torchvision = [{ index = "pytorch-cu128" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
