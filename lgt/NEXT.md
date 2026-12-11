@@ -67,6 +67,8 @@ State on 2026-12-10, 15:00: the job of section 4.8 ended at 14:53 with the line 
 4.8.4 holds the last part and the four parts together). No GPU job runs on this machine.
 State on 2026-12-10, 15:04: seeds 1 and 2 of rank 8 run on this machine (section 4.8.5). Do not
 start another GPU job on this machine while they run.
+State on 2026-12-10, 22:15: seeds 1 and 2 of rank 8 ended at 22:10 (sections 4.8.6 and 4.8.7). No
+GPU job runs on this machine.
 
 Do not start another GPU job on that machine while the pivot runs. The machine cannot be
 recovered at present if it runs out of memory.
@@ -1003,6 +1005,108 @@ Note on the source record. The record of 10 of the 14 files of seed 1 has `dirty
 cause is the job itself: it appends to the files `logs/status`, and git tracks these two files since
 the result commits of seed 0. The commit and the hash of each code file are equal in all 14 files of
 seed 1, with and without the mark. The same holds for seed 2.
+
+#### 4.8.7 Result: seed 2 at rank 8, both weights (ended 2026-12-10, 22:10), and the three seeds together
+
+Arm on. Files: `explore/runs_small/r8_w0.005/` and `explore/runs_small/r8_w0/`, names with `_s2`. No
+rule failed. The job of section 4.8.5 is complete.
+
+Training. With the anchor, the anchor term ends at 2.39 (pusher) and 1.86 (gripper); the floor on the
+sphere is 1.56. Participation at the best step is 7.38 and 7.85 of 8. With no anchor it is 5.41 and
+2.23, and the anchor term (measured only) ends at 7.5 and 42.6.
+
+| Anchor weight | Pusher, search | Pusher, policy mean | Gripper, search | Gripper, policy mean |
+|---|---|---|---|---|
+| 0.005 | 0.961 [0.951, 0.970] | 0.673 | 0.917 [0.902, 0.930] | 0.997 |
+| 0 | 0.979 [0.972, 0.986] | 0.669 | 0.999 [0.998, 1.000] | 1.000 |
+
+With the anchor, the search of the gripper (0.917) is below its policy mean (0.997) on this seed.
+
+Shared directions: 2 paired, 0 reverse, with each weight.
+
+Position read, median (m), `rotation_k4` and ridge. With the anchor: P to G 0.770 and 0.419, G to P
+0.393 and 0.323 (own read 0.081 gripper, 0.112 pusher). With no anchor: P to G 0.749 and 0.134, G to P
+0.814 and 0.133 (own read 0.064 and 0.113).
+
+Swap of seed 2, search success on the report seeds (1536 episodes for each value). "Kept" is the
+success as a part of native. "Retention" is the measure of `PLAN.md`.
+
+| Anchor weight | Direction | `rotation_k` | ridge | `whitened` | oracle | native | kept, rotation | kept, ridge | retention, rotation | retention, ridge |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.005 | P to G | 0.385 (k = 16) | 0.574 | 0.574 | 0.829 | 0.917 | 0.42 | 0.63 | 0.36 | 0.59 |
+| 0.005 | G to P | 0.639 (k = 4) | 0.719 | 0.724 | 0.921 | 0.961 | 0.66 | 0.75 | 0.63 | 0.72 |
+| 0 | P to G | 0.201 (k = 3) | 0.977 | 0.977 | 1.000 | 0.999 | 0.20 | 0.98 | 0.14 | 0.98 |
+| 0 | G to P | 0.404 (k = 3) | 0.954 | 0.952 | 0.979 | 0.979 | 0.41 | 0.97 | 0.34 | 0.97 |
+
+Controls (P to G, G to P). With the anchor: identity 0.071 and 0.070, random 0.069 and 0.111, shuffled
+0.111 and 0.063, mean 0.083 and 0.094. With no anchor: identity 0.074 and 0.040, random 0.074 and
+0.135, shuffled 0.074 and 0.136, mean 0.073 and 0.105.
+
+The rotation against k with the anchor, search success:
+
+| Direction | k = 2 | k = 3 | k = 4 | k = 6 | k = 8 | k = 16 | k = 31 |
+|---|---|---|---|---|---|---|---|
+| P to G | 0.301 | 0.323 | 0.331 | 0.314 | 0.382 | 0.385 | 0.378 |
+| G to P | 0.470 | 0.546 | 0.639 | 0.577 | 0.454 | 0.453 | 0.458 |
+
+**The three seeds together.** Retention as `PLAN.md` defines it, on the report seeds.
+
+| Seed | Anchor weight | `rotation_k`, P to G | `rotation_k`, G to P | ridge, P to G | ridge, G to P | all directions (k = 31), P to G | all directions, G to P |
+|---|---|---|---|---|---|---|---|
+| 0 | 0.005 | 0.34 | 0.84 | 0.52 | 0.94 | 0.29 | 0.33 |
+| 1 | 0.005 | 0.39 | 0.51 | 0.83 | 0.75 | 0.18 | 0.21 |
+| 2 | 0.005 | 0.36 | 0.63 | 0.59 | 0.72 | 0.35 | 0.42 |
+| median | 0.005 | 0.36 | 0.63 | 0.59 | 0.75 | 0.29 | 0.33 |
+| 0 | 0 | 0.12 | 0.25 | 0.98 | 0.92 | 0.07 | 0.25 |
+| 1 | 0 | 0.14 | 0.38 | 0.95 | 1.00 | 0.10 | 0.36 |
+| 2 | 0 | 0.14 | 0.34 | 0.98 | 0.97 | 0.06 | 0.33 |
+| median | 0 | 0.14 | 0.34 | 0.98 | 0.97 | 0.07 | 0.33 |
+
+Outcome by the rule of section 4.8.5 (`rotation_k`, G to P): **mixed**. The retention with the anchor
+is 0.51 on seed 1 and 0.63 on seed 2. Neither value is below 0.5, and neither reaches 0.7. With no
+anchor it is below 0.5 on each seed. The value 0.84 of seed 0 is the highest of the three seeds.
+
+Facts of the three seeds.
+
+- The retention of `rotation_k` is higher with the anchor in all six comparisons. From P to G the
+  difference is 0.22, 0.25, and 0.22. From G to P it is 0.60, 0.13, and 0.29.
+- In each direction, each of the three values with the anchor is above each of the three values with no
+  anchor. With three seeds for each weight, this order has a chance of 1 in 20 if the anchor has no
+  effect. The two directions use the same trained models, so they are not two independent tests.
+- From G to P the difference needs the cut. The selection seeds choose k = 4 on each seed with the
+  anchor. With all directions the difference is 0.08, -0.15, and 0.08. From P to G the difference holds
+  with all directions on each seed (0.22, 0.08, 0.29).
+- The rise at small k from G to P is one sign of failure mode G of `PLAN.md` (the body in `z_w`). It
+  occurs with the anchor on each of the three seeds (k = 4 against k = 31: 0.838 and 0.393, 0.543 and
+  0.287, 0.639 and 0.458). From P to G it is clear on seed 1 only (0.435 at k = 2, 0.242 at k = 31). The
+  align step finds 0 reverse directions on each seed, so the other two signs are absent there.
+- Ridge is lower with the anchor in five of the six comparisons, by 0.12 to 0.46. It is about equal in
+  the sixth (seed 0, G to P).
+- `rotation_k` with the anchor (0.34 to 0.84) is below ridge with the anchor in each of the six cases,
+  and below ridge with no anchor (0.92 to 1.00) in each case.
+- The position read of `rotation_k` at the chosen k with the anchor is 2.5 to 9.5 times the own read
+  (six cases, from the align files). The pass rule of `PLAN.md` permits at most 2 times. So the pass rule of the plan is not met in any case,
+  also where the retention is above 0.5.
+- The anchor does not make the own task better. The search of the pusher is 0.975, 0.958, 0.961 with the
+  anchor and 0.980, 0.945, 0.979 with no anchor. The search of the gripper is 0.965, 0.988, 0.917 with
+  the anchor and 1.000, 0.999, 0.999 with no anchor.
+
+Reading. At rank 8 the anchor raises the registered rotation on each seed, by a small steady amount
+from P to G and by an amount that changes much between seeds from G to P. The rotation stays far below
+a plain linear map, and the anchor lowers that linear map. This is a test outside the plan on three
+seeds, with the selection of k on the selection seeds only. It is no claim. The authors decide what
+follows (section 6).
+
+Notes on the record.
+
+- The source record of all 14 files of seed 2 has `dirty: true`, for the cause that section 4.8.6
+  states. The record names the commit 5f84162 in 4 files and 3304712 in 10 files, because a result
+  commit came between the steps. The hash of each of the 26 code files is equal in all 14 files, and
+  equal to that of seed 1.
+- The commit 3304712 holds two files of seed 2 in an incomplete state
+  (`r8_w0.005/pusher_dinov2_on_s2/metrics.json` and `r8_w0.005/gripper_siglip_on_s2/metrics.json`, with
+  `finished: false`). The training of seed 2 ran when that commit collected the JSON files. The commit
+  of this section replaces the two files with the complete files.
 
 ### 4.9 Novelty check of the anchor finding (2026-12-10)
 
