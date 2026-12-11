@@ -59,7 +59,7 @@ For each estimate (receiver i, sender j, age a) the fusion features gain 9 value
 - The forward move does not reflect at the arena limit and does not know a turn of a mover.
 - The receiver gets the position in the arena, not relative to itself. Its own position is in its observation.
 
-## 5. P3: the spread as a trust signal (not decided)
+## 5. P3: the spread as a trust signal
 
 `DESIGN.md`: "The spread after the forward move joins the age as a fusion feature and scales the weight
 of the imagined value in the search."
@@ -145,6 +145,9 @@ payload, so the messages carry this knowledge (`explore/near_mover_sight.py`). N
 mover in 3.4 % of the cases, so a memory over time matters little here.
 
 ### 5.5 Proposal
+
+Decided on 2026-12-11: Munish accepts this proposal, with one condition: it is tested for more gaps
+before the build. Section 5.6 will hold the result of that test. No build starts before it.
 
 1. P2, second form. The moved record of a message goes through a small network and is added to the
    latent of that message. It holds the moved position relative to the receiver, the velocity in the
