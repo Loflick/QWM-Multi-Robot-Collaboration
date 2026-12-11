@@ -16,6 +16,11 @@ import torch.nn.functional as F
 from qwm.buffer import AGE_MAX, Buffer
 from qwm.nets import FEAT_DIM, NUM_TYPES, Nets
 
+# Columns of the local observation that the message record reads. qwm/env.py, _local_obs.
+OWN_POS = slice(0, 2)
+PAYLOAD_SEEN = slice(9, 10)
+PAYLOAD_REL = slice(10, 12)
+
 
 @dataclass
 class BeliefConfig:
@@ -66,6 +71,39 @@ def features(age: torch.Tensor, types: torch.Tensor) -> torch.Tensor:
     """
     one_hot = F.one_hot(types.long(), NUM_TYPES).float()
     return torch.cat([(age.float() / AGE_MAX).unsqueeze(-1), one_hot], -1)
+
+
+def record_features(obs: torch.Tensor, age: torch.Tensor, layout) -> torch.Tensor:
+    """The object record of a message, moved forward by its age. jev/e0/ORACLE.md section 4.
+
+    obs `[..., ENC_IN]` is the observation stack of the sender at the stamp and age `[...]` is in
+    steps. `layout` gives local_dim, mover_col, record_col, and record_step (v_max * dt /
+    arena_half). Returns `[..., RECORD_FEAT]`: for the payload and each of the two near movers a seen
+    flag and the position in the arena divided by arena_half. An object that the sender did not see
+    has zeros.
+
+    The velocity of an object in the arena is its relative velocity plus the velocity of the sender.
+    The two newest frames of the stack give the velocity of the sender.
+    """
+    d = layout.local_dim
+    new, old = obs[..., :d], obs[..., d : 2 * d]
+    own = new[..., OWN_POS]
+    own_step = own - old[..., OWN_POS]
+    steps = age.unsqueeze(-1).to(obs.dtype)
+    record = new[..., layout.record_col : layout.record_col + 9]
+
+    def moved(seen: torch.Tensor, rel: torch.Tensor, rel_vel: torch.Tensor) -> list[torch.Tensor]:
+        step = rel_vel * layout.record_step + own_step
+        return [seen, (own + rel + step * steps) * seen]
+
+    parts = moved(new[..., PAYLOAD_SEEN], new[..., PAYLOAD_REL], record[..., 0:2])
+    for n in range(2):
+        if layout.mover_col < 0:
+            parts.append(torch.zeros_like(record[..., 0:3]))
+            continue
+        m = layout.mover_col + 3 * n
+        parts += moved(new[..., m + 2 : m + 3], new[..., m : m + 2], record[..., 3 + 3 * n : 5 + 3 * n])
+    return torch.cat(parts, dim=-1)
 
 
 def fuse_table(nets: Nets, table: torch.Tensor, feat: torch.Tensor, mask_messages: bool = False) -> torch.Tensor:
@@ -160,6 +198,10 @@ def estimates(
     action = torch.where(current, torch.zeros_like(tab["action"]), tab["action"])
     unc = torch.where(current.squeeze(-1), torch.zeros_like(tab["unc"]), tab["unc"])
     feat = features(age, sender_types)
+    if nets.record is not None:
+        # During the roll the own feature of an estimate keeps this record. It is the record at the
+        # present time, not at each step of the roll.
+        feat = torch.cat([feat, record_features(tab["obs"], age, nets.record)], dim=-1)
     ctx = table_context(nets, buf.types, action)
     feat_self = feat.clone()
     feat_self[..., 0] = 0.0
@@ -183,6 +225,12 @@ def beliefs(
     z, feat, _, unc = estimates(nets, buf, env, row, use_next, roll_messages)
     eye = torch.eye(k, dtype=torch.bool, device=e.device).view(*([1] * env.dim()), k, k, 1)
     table = torch.where(eye, e.unsqueeze(-2).expand_as(z), z)
+    if nets.record is not None:
+        # The own entry gets the record of the fresh own stack. With use_next the stamped row of the
+        # own entry is one row ahead, and that row is not the next observation at an episode end.
+        own = record_features(own_stack, torch.zeros_like(own_stack[..., 0]), nets.record)
+        fresh = torch.where(eye, own.unsqueeze(-2).expand_as(feat[..., FEAT_DIM:]), feat[..., FEAT_DIM:])
+        feat = torch.cat([feat[..., :FEAT_DIM], fresh], dim=-1)
     # Each receiver i fuses row i of the table. fuse_table treats every slot as own, so the
     # diagonal of its output is the belief of receiver i built from its own row.
     fused = fuse_table(nets, table, feat, mask_messages)  # [..., K(i), K(slot), L]

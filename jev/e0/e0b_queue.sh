@@ -4,7 +4,8 @@
 # Usage: bash jev/e0/e0b_queue.sh JOB [JOB ...]
 #   JOB is <variant>:<condition>, for example movers_fast:base or 2d:lag4.
 #   Variants (jev/DESIGN.md section 8): 2d, 2d_momentum, movers_slow, movers_fast.
-#   Conditions: base (trained at lag 1), lag2, lag4, lag8 (trained at that lag).
+#   Conditions: base (trained at lag 1), lag2, lag4, lag8 (trained at that lag), and the oracle path
+#   of jev/e0/ORACLE.md: p1 (the object record in the observation) and p12 (also in the message).
 #
 #   QWM_PYTHON  Python of the QWM environment. Default: <repository>/.venv/bin/python
 #   E0B_OUT     folder of the runs. Default: <repository>/runs/e0b. Git ignores runs/.
@@ -15,7 +16,7 @@
 #
 # Output: <E0B_OUT>/<variant>/<condition>_s<seed>/ with run.env, data/, checkpoints/, results/.
 # The evaluation uses search depth 2 and seed 1000, with the forward correction ("roll") and without
-# it ("hold"). The base condition is evaluated at lag 1, 2, 4, 8, a lag condition at its own lag.
+# it ("hold"). A lag condition is evaluated at its own lag, each other condition at lag 1, 2, 4, 8.
 #
 # A step whose result file exists is skipped, so a second start continues. A run folder holds the
 # settings in run.env. A start with other settings for the same folder stops.
@@ -44,9 +45,10 @@ if [ "$#" -eq 0 ]; then
   exit 1
 fi
 
-# Set SIM, OPTS, LAG, and EVAL_LAGS for one job, or stop with a message.
+# Set SIM, OPTS, LAG, EVAL_LAGS, and TRAIN_EXTRA for one job, or stop with a message.
 parse_job() {
   local variant="${1%%:*}" condition="${1#*:}"
+  TRAIN_EXTRA=()
   case "$variant" in
     2d|2d_momentum) SIM="$variant"; OPTS="" ;;
     movers_slow) SIM=2d; OPTS="num_movers=4,mover_speed=0.3:0.6" ;;
@@ -56,7 +58,10 @@ parse_job() {
   case "$condition" in
     base) LAG=1; EVAL_LAGS="1 2 4 8" ;;
     lag2|lag4|lag8) LAG="${condition#lag}"; EVAL_LAGS="$LAG" ;;
-    *) echo "Unknown condition '$condition' in job '$1'. Use base, lag2, lag4, or lag8." >&2; exit 1 ;;
+    p1|p12)
+      LAG=1; EVAL_LAGS="1 2 4 8"; OPTS="${OPTS:+$OPTS,}object_record=true"
+      [ "$condition" = p12 ] && TRAIN_EXTRA=(--message-record) ;;
+    *) echo "Unknown condition '$condition' in job '$1'. Use base, lag2, lag4, lag8, p1, or p12." >&2; exit 1 ;;
   esac
 }
 for job in "$@"; do parse_job "$job"; done   # a wrong job stops the queue before any work
@@ -86,6 +91,7 @@ for job in "$@"; do
   mkdir -p "$run/results/logs" "$run/results/e0b"
   cd "$run"
   settings="QWM_SIM=$SIM QWM_ENV_OPTS=$OPTS LAG=$LAG SEED=$SEED STEPS=$STEPS"
+  [ "${#TRAIN_EXTRA[@]}" -eq 0 ] || settings="$settings TRAIN=${TRAIN_EXTRA[*]}"
   if [ -e run.env ] && [ "$(head -n 1 run.env)" != "$settings" ]; then
     note "$job: stopped: $run/run.env holds other settings. Use another E0B_OUT or remove the folder."
     exit 1
@@ -103,7 +109,7 @@ for job in "$@"; do
   if [ ! -e "results/train_${NAME}_final.json" ]; then
     need_memory
     note "$job: train at lag $LAG, $STEPS steps, seed $SEED, commit ${COMMIT:0:7}"
-    "$P" "$ROOT/scripts/train.py" --obs belief --steps "$STEPS" --seed "$SEED" --lag "$LAG" --out belief "${SMOKE_FLAGS[@]}" \
+    "$P" "$ROOT/scripts/train.py" --obs belief --steps "$STEPS" --seed "$SEED" --lag "$LAG" --out belief "${TRAIN_EXTRA[@]}" "${SMOKE_FLAGS[@]}" \
       > results/logs/train_belief.log 2>&1 \
       || { note "$job: failed: train.py, see $run/results/logs/train_belief.log"; exit 1; }
   fi
