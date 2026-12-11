@@ -1,0 +1,62 @@
+diff --git a/mmcv/ops/csrc/pytorch/cuda/fused_spconv_ops_cuda.cu b/mmcv/ops/csrc/pytorch/cuda/fused_spconv_ops_cuda.cu
+index aa0e456..073b792 100644
+--- a/mmcv/ops/csrc/pytorch/cuda/fused_spconv_ops_cuda.cu
++++ b/mmcv/ops/csrc/pytorch/cuda/fused_spconv_ops_cuda.cu
+@@ -1,5 +1,5 @@
+ #include <cuda_runtime_api.h>
+-#include <torch/script.h>
++#include <torch/types.h>  // script.h fails under nvcc + MSVC with torch 2.9
+ // clang-format off
+ // TODO: make spconv_utils.h order agnostic
+ #include "../spconv_utils.h"
+diff --git a/mmcv/ops/csrc/pytorch/cuda/sparse_pool_ops_cuda.cu b/mmcv/ops/csrc/pytorch/cuda/sparse_pool_ops_cuda.cu
+index 74b182d..c675e05 100644
+--- a/mmcv/ops/csrc/pytorch/cuda/sparse_pool_ops_cuda.cu
++++ b/mmcv/ops/csrc/pytorch/cuda/sparse_pool_ops_cuda.cu
+@@ -1,5 +1,5 @@
+ #include <cuda_runtime_api.h>
+-#include <torch/script.h>
++#include <torch/types.h>  // script.h fails under nvcc + MSVC with torch 2.9
+ // clang-format off
+ // TODO: make spconv_utils.h order agnostic
+ #include "../spconv_utils.h"
+diff --git a/mmcv/ops/csrc/pytorch/cuda/spconv_ops_cuda.cu b/mmcv/ops/csrc/pytorch/cuda/spconv_ops_cuda.cu
+index d3791f3..2580515 100644
+--- a/mmcv/ops/csrc/pytorch/cuda/spconv_ops_cuda.cu
++++ b/mmcv/ops/csrc/pytorch/cuda/spconv_ops_cuda.cu
+@@ -1,5 +1,5 @@
+ #include <cuda_runtime_api.h>
+-#include <torch/script.h>
++#include <torch/types.h>  // script.h fails under nvcc + MSVC with torch 2.9
+ // clang-format off
+ // TODO: make spconv_utils.h order agnostic
+ #include "../spconv_utils.h"
+diff --git a/mmcv/ops/csrc/pytorch/spconv_utils.h b/mmcv/ops/csrc/pytorch/spconv_utils.h
+index 7d3de02..85c6c50 100644
+--- a/mmcv/ops/csrc/pytorch/spconv_utils.h
++++ b/mmcv/ops/csrc/pytorch/spconv_utils.h
+@@ -15,7 +15,7 @@
+ #pragma once
+ #include <ATen/ATen.h>
+ #include <ATen/cuda/CUDAContext.h>
+-#include <torch/script.h>
++#include <torch/types.h>  // script.h fails under nvcc + MSVC with torch 2.9
+ #include <utils/spconv/tensorview/tensorview.h>
+ 
+ #include "pytorch_cuda_helper.hpp"
+diff --git a/setup.py b/setup.py
+index 0a5bfa9..5a1716a 100644
+--- a/setup.py
++++ b/setup.py
+@@ -39,8 +39,9 @@ def choose_requirement(primary, secondary):
+ def get_version():
+     version_file = 'mmcv/version.py'
+     with open(version_file, encoding='utf-8') as f:
+-        exec(compile(f.read(), version_file, 'exec'))
+-    return locals()['__version__']
++        scope = {}
++        exec(compile(f.read(), version_file, 'exec'), scope)
++    return scope['__version__']
+ 
+ 
+ def parse_requirements(fname='requirements/runtime.txt', with_version=True):

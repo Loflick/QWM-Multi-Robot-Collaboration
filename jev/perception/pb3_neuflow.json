@@ -1,0 +1,57 @@
+{
+  "weights": "neuflow_mixed.pth",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "torch": "2.9.0+cu128",
+  "timing": [
+    {
+      "batch": 1,
+      "median_ms": 10.569343566894531,
+      "p90_ms": 11.630399703979492,
+      "peak_gpu_memory_mib": 70.2119140625
+    },
+    {
+      "batch": 6,
+      "median_ms": 10.689824104309082,
+      "p90_ms": 11.75107192993164,
+      "peak_gpu_memory_mib": 111.44189453125
+    }
+  ],
+  "velocity": [
+    {
+      "speed_m_s": 0.3,
+      "pixels_per_step": 1.11,
+      "objects": 384,
+      "mean_error_m_s": 0.1130204126238823,
+      "median_error_m_s": 0.08823353797197342,
+      "p90_error_m_s": 0.2421579211950302,
+      "mean_speed_estimate_m_s": 0.22161535918712616
+    },
+    {
+      "speed_m_s": 0.6,
+      "pixels_per_step": 2.22,
+      "objects": 384,
+      "mean_error_m_s": 0.20151138305664062,
+      "median_error_m_s": 0.14134952425956726,
+      "p90_error_m_s": 0.458647221326828,
+      "mean_speed_estimate_m_s": 0.4625411927700043
+    },
+    {
+      "speed_m_s": 0.9,
+      "pixels_per_step": 3.3300000000000005,
+      "objects": 384,
+      "mean_error_m_s": 0.287540078163147,
+      "median_error_m_s": 0.16808339953422546,
+      "p90_error_m_s": 0.7620147466659546,
+      "mean_speed_estimate_m_s": 0.716084361076355
+    },
+    {
+      "speed_m_s": 1.5,
+      "pixels_per_step": 5.550000000000001,
+      "objects": 384,
+      "mean_error_m_s": 0.349109947681427,
+      "median_error_m_s": 0.1921822875738144,
+      "p90_error_m_s": 0.9354679584503174,
+      "mean_speed_estimate_m_s": 1.3711532354354858
+    }
+  ]
+}
