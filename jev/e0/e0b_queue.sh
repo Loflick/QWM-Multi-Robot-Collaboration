@@ -60,7 +60,8 @@ parse_job() {
     lag2|lag4|lag8) LAG="${condition#lag}"; EVAL_LAGS="$LAG" ;;
     p1|p12)
       LAG=1; EVAL_LAGS="1 2 4 8"; OPTS="${OPTS:+$OPTS,}object_record=true"
-      [ "$condition" = p12 ] && TRAIN_EXTRA=(--message-record) ;;
+      # An "if", not "&&": a false test as the last command would end the script under "set -e".
+      if [ "$condition" = p12 ]; then TRAIN_EXTRA=(--message-record); fi ;;
     *) echo "Unknown condition '$condition' in job '$1'. Use base, lag2, lag4, lag8, p1, or p12." >&2; exit 1 ;;
   esac
 }

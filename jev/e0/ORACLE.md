@@ -1,6 +1,6 @@
 # The oracle path of E0b: design before the code
 
-Date: 2026-12-11. State: P1 and P2 are a design to build. P3 has one open point for Munish and Logan.
+Date: 2026-12-11. State: P1 and P2 are built and tested. Section 5 holds findings that change P2 and P3; they are not decided.
 
 `DESIGN.md` section 4.2 names three points where the object record enters QWM. E0b needs them with the
 exact velocity of the simulator. This file fixes the form of each point before any training with it.
@@ -59,26 +59,113 @@ For each estimate (receiver i, sender j, age a) the fusion features gain 9 value
 - The forward move does not reflect at the arena limit and does not know a turn of a mover.
 - The receiver gets the position in the arena, not relative to itself. Its own position is in its observation.
 
-## 5. P3: the spread as a trust signal (one open point)
+## 5. P3: the spread as a trust signal (not decided)
 
 `DESIGN.md`: "The spread after the forward move joins the age as a fusion feature and scales the weight
 of the imagined value in the search."
 
-With the oracle of E0b the spread is zero. Then P3 gives the agent three columns of zeros and a search
-weight that does not change. A training of "P1 and P2 and P3 with the exact spread" is equal to "P1 and
-P2" up to the noise of a training. So E0b cannot test P3.
+The first version of this section said that E0b cannot test P3, because the spread is zero with the
+exact velocity. That was wrong. Section 5.1 holds the reason. Sections 5.1 to 5.4 are findings of
+2026-12-11, each with a script in `explore/`. Section 5.5 is a proposal. Munish and Logan decide.
 
-E1 adds noise to the velocity at evaluation and gives the planner a spread. An agent that saw only a
-zero spread in its training has no learned use for it. So the plan "E1 is evaluation only, on the
-checkpoints of E0b" does not hold for the fusion part of P3.
+### 5.1 The spread that the receiver needs is not the spread of the velocity
 
-Open point for Munish and Logan. A proposal: train the P3 condition with noise on the oracle velocity,
-with a level drawn for each episode from the five levels of E1, and give the exact spread of that
-level. Then E1 evaluates in the distribution of the training. The search rule needs a form too, for
-example `beta * 1 / (1 + (spread / s0)^2)`, with `s0` fixed before the run. Proposal L6 of
-`LITERATURE.md` asks that the rule uses the size of the spread, and this form does.
+The formula of `DESIGN.md` section 4.2, `sqrt(s_pos^2 + (L * dt * s_vel)^2)`, holds the error of the
+estimate only. The receiver needs the error of the moved position. That error also holds the chance
+that the object changed its motion in the L steps. With the exact velocity it is not zero
+(`explore/forward_move_error.py`, scripted controller, 4 movers, `2d`):
 
-Until the decision, E0b runs P1 and "P1 and P2". The P3 condition is not built.
+| Object | Lag | Hold, rms | Forward move, rms | Forward move, 90th percentile | Forward move, over 0.1 m |
+|---|---|---|---|---|---|
+| Fast mover | 4 | 0.472 m | 0.147 m | 0.051 m | 9 % |
+| Fast mover | 8 | 0.921 m | 0.412 m | 0.702 m | 19 % |
+| Payload, `2d` | 4 | 0.132 m | 0.088 m | 0.153 m | 17 % |
+| Payload, `2d` | 8 | 0.248 m | 0.196 m | 0.361 m | 36 % |
+| Payload, `2d_momentum` | 4 | 0.187 m | 0.049 m | 0.083 m | 2 % |
+
+- The error of a mover has two parts. Most moved positions are exact. A turn or a reflection makes the
+  rest wrong by a large amount. One Gaussian width does not describe this. A distribution in bins does.
+- So E0b can test P3. "The exact spread" is the true spread of the moved position, not zero.
+
+### 5.2 Nothing trains the fusion to use a spread
+
+The fused belief has one supervised target: the pose of the payload, the latch flag, and the visible
+flag, with a squared error (`qwm/rlpd.py`, `dec_b_loss`). No mover is in the target, and no loss asks
+the belief how sure it is. The reward is one unit at the end, and the actor clones a scripted
+controller that does not see movers. A spread column then has no gradient that makes it matter.
+
+A toy test with the fusion module of `qwm/nets.py` (`explore/fusion_spread_toy.py`): up to 5 senders
+report one position, each with its own spread, and the output is a Gaussian with the log score.
+
+| Fusion feature | Error (rms) | The 90 percent interval covers |
+|---|---|---|
+| No spread | 0.141 | 90 % |
+| The spread | 0.085 | 90 % |
+| Exact fusion by 1 / spread^2 | 0.090 | 90 % |
+
+With a log score on the position, the present module uses the spread as well as the exact rule.
+
+### 5.3 A wrong scale of the spread does not move the fused position. It moves the fused confidence.
+
+The same toy, with the spread 0.3 times too small or 3 times too large at the test:
+
+| Scale of the spread | Error (rms) | The 90 percent interval covers |
+|---|---|---|
+| 0.3 | 0.090 to 0.092 | 22 to 29 % |
+| 1 | 0.085 | 90 % |
+| 3 | 0.119 to 0.155 | 100 % |
+
+A weight by confidence depends on the ratio of the spreads, and a common factor leaves the ratio as it
+is. So the control of J4 (a spread with a wrong scale) has an effect on the team only if a decision
+reads the confidence of the fused estimate in metres. In `DESIGN.md` only the search weight does, as
+one number for all objects. This is the point of proposal L6 of `LITERATURE.md`.
+
+### 5.4 P2 as built cannot find the same object in two messages
+
+Each sender orders its movers by its own distance. The fusion features of P2 go into the keys and
+values of the attention through one linear layer. A toy test (`explore/fusion_match_toy.py`): 5 senders
+report their 2 nearest of 4 objects, and the task is the position of the object nearest to the receiver.
+
+| Form | Median error | Error over 0.2 |
+|---|---|---|
+| The reports as raw features, one token for each sender (P2 as built) | 0.234 | 56 % |
+| The reports as raw features, one token for each report | 0.257 | 62 % |
+| A small network before the attention, one token for each sender | 0.082 | 25 % |
+| A small network before the attention, one token for each report | 0.069 | 22 % |
+| A reference that knows which report is which object | 0.037 | 4 % |
+
+The missing part is a non-linear step on the record before the attention. The count of tokens matters
+less. P2 as built also gives the receiver no velocity of a reported object, so the receiver knows
+where the object is now and not where it goes.
+
+Limits of the two toy tests: one seed, a small task, no latent of a real team.
+
+Two more facts. A pusher or a gripper does not see 54 % of the movers that are within 1.5 m of the
+payload, so the messages carry this knowledge (`explore/near_mover_sight.py`). No robot sees such a
+mover in 3.4 % of the cases, so a memory over time matters little here.
+
+### 5.5 Proposal
+
+1. P2, second form. The moved record of a message goes through a small network and is added to the
+   latent of that message. It holds the moved position relative to the receiver, the velocity in the
+   arena, and (for P3) the spread.
+2. P3, the confidence head. A new head reads the fused belief and gives the present position of the
+   payload and of the two movers nearest to the receiver as a distribution in bins, with the log score
+   against the state of the simulator. The state is used in training only, as for the present decoder.
+   The head trains the fusion to use a spread (5.2). It gives the confidence of the fused estimate in
+   metres for each object (5.3). It learns the part of the spread that comes from a change of motion
+   (5.1), so the input stays the spread of the velocity model.
+3. P3, the use. The search rule reads the spread of the head. The critic and the actor read the belief,
+   as today.
+4. A test before any team result: the error and the coverage of the head at lag 1, 2, 4, and 8, with
+   and without the record, and with a spread of a wrong scale. It needs one training for each variant
+   and no team evaluation. It is the control of J4 at the level of the estimate.
+
+The noise in the training of the P3 condition (the first version of this section) is still needed for
+E1: an agent must see a spread that varies.
+
+Until the decision, E0b runs the base conditions, the lag conditions, and P1. P1 does not depend on
+the form of the fusion. The condition "P1 and P2" waits, because item 1 changes it.
 
 ## 6. Failure modes
 
@@ -107,7 +194,7 @@ Until the decision, E0b runs P1 and "P1 and P2". The P3 condition is not built.
 | roll | base checkpoint (lag 1) | lag 1, 2, 4, 8 |
 | roll, trained at the lag | one training at lag 2, 4, 8 | its own lag |
 | P1 | one training, `object_record` on | lag 1, 2, 4, 8 |
-| P1 and P2 | one training, both switches on | lag 1, 2, 4, 8 |
+| P1 and P2 | waits for the decision of section 5 (the code of the first form exists) | lag 1, 2, 4, 8 |
 | P1 and P2 and P3 | waits for the decision of section 5 | |
 
 `DESIGN.md` measures the headroom against the better of the two rolls at lag 4.
