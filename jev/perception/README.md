@@ -175,4 +175,8 @@ pixels; checked against the object motion) and returns it as (dx, dy). The test 
 - **Decision, Logan, 2026-12-11:** the velocity label is the form with the rotation term
   (`vel_cam_full`, key `vel_cam`). It is the only form that matches the image motion on MOVi-E.
 
-Open: the licence of the data.
+- Licence, searched again: none exists for the data. Code Apache-2.0; the paper releases the data
+  "for reuse and modification"; Google Scanned Objects (MOVi-C to F) is CC-BY 4.0, so cite and attribute.
+  We do not redistribute the data. Details in `movi.md` section 1.
+
+Open: nothing for task 3.

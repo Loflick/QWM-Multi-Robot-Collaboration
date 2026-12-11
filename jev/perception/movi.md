@@ -23,13 +23,21 @@ The sizes are the sums of the bucket listing, train and validation (and test for
 For C and D the 256x256 folder also holds a leftover `1.0.0.incomplete*` folder, which is in the sum.
 The README gives no size.
 
-Licence:
+Licence (searched again on 2026-12-11):
 
-- The Kubric repository (code and generator) is Apache-2.0 (`LICENSE`).
-- No licence for the data was found: not in the README, not in `dataset_info.json` (it has no
-  `redistributionInfo`; its `location` is the repository URL). Decision or a question to the authors.
-- MOVi-C to F use the Google Scanned Objects assets and Poly Haven backgrounds (README); their own
-  licences were not read.
+- **No licence for the MOVi data was found.** Not in the Kubric `README.md`, `LICENSE`, or
+  `challenges/movi/README.md`; not in the TFDS builders `challenges/movi/movi_a.py` and `movi_e.py`
+  (Apache-2.0 file headers for the code, no `redistribution_info` or licence field; only a homepage and
+  a citation); not in `dataset_info.json`. The TFDS catalog page for `movi_a` returns 404.
+- The Kubric code is Apache-2.0. The paper (arXiv 2203.03570, abstract): "We release Kubric, the used
+  assets, all of the generation code, as well as the rendered datasets for reuse and modification."
+  That states intent, not a licence. The CC BY 4.0 shown on arXiv is the licence of the paper text.
+- Assets: MOVi-C to F use Google Scanned Objects (CC-BY 4.0, Kubric paper section 3.3: "It is licensed
+  under the CC-BY 4.0 License") and Poly Haven HDRIs (CC0, polyhaven.com/license). MOVi-A and B use
+  primitive shapes; no asset licence is stated for them. ShapeNet is not used in MOVi.
+- Reading for our use: training and evaluation on the data, with a citation of the Kubric paper and an
+  attribution of Google Scanned Objects for C to F, fits the stated intent and the asset licences. We
+  do not redistribute the data. If we ever do, ask the Kubric authors first.
 
 ## 2. What is downloaded
 
@@ -105,5 +113,5 @@ MOVi-E `vel_cam_full` matches the measured motion in camera axes at least twice 
 
 ## 5. Open
 
-- The licence of the data.
+- The licence of the data: none exists (section 1). Ask the Kubric authors only if we redistribute.
 - `backward_flow` is not decoded.
