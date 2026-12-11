@@ -95,6 +95,8 @@ class EnvConfig:
     mover_sense: bool = True  # adds MOVER_DIM features
     # Sensing range for movers by robot type. 0 means the sense_range of the type.
     mover_range: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    # Steps for which a robot cannot act after a mover hits it. 0 means that a mover only blocks.
+    mover_stun: int = 0
 
 
 def wrap_angle(angle: Tensor) -> Tensor:
@@ -359,6 +361,8 @@ class TransportEnv:
                 raise ValueError(f"mover_radius must be above 0, got {cfg.mover_radius}.")
             if not 0.0 <= cfg.mover_turn <= 1.0:
                 raise ValueError(f"mover_turn is a probability, got {cfg.mover_turn}.")
+            if cfg.mover_stun < 0:
+                raise ValueError(f"mover_stun must not be negative, got {cfg.mover_stun}.")
             if len(cfg.mover_range) != NUM_TYPES:
                 raise ValueError(f"mover_range needs one value for each robot type, got {cfg.mover_range}.")
         self.mover_pos = torch.full((num_envs, k, 2), FAR, device=device)
@@ -367,6 +371,8 @@ class TransportEnv:
         own_range = torch.tensor(cfg.mover_range, device=device)[self.types]
         self.mover_range = torch.where(own_range > 0.0, own_range, self.sense_range)
         self.sense_movers = cfg.mover_sense and k > 0
+        self.stun = torch.zeros(*shape, dtype=torch.long, device=device)
+        self.mover_hit = torch.zeros(*shape, dtype=torch.bool, device=device)
 
         self.local_dim = (
             LOCAL_DIM + (OBST_DIM if self.sense_obstacles else 0) + (MOVER_DIM if self.sense_movers else 0)
@@ -466,6 +472,7 @@ class TransportEnv:
         self.latched = self.latched & ~keep
         self.latch_local = torch.where(keep[:, :, None], torch.zeros_like(pos), self.latch_local)
         self.step_count = torch.where(mask, torch.zeros_like(self.step_count), self.step_count)
+        self.stun = torch.where(keep, torch.zeros_like(self.stun), self.stun)
         self.payload_vel = torch.where(mask[:, None], torch.zeros_like(self.payload_vel), self.payload_vel)
 
     def _sample_obstacles(self, payload: Tensor, goal: Tensor) -> tuple[Tensor, Tensor, Tensor]:
@@ -610,6 +617,10 @@ class TransportEnv:
             raise ValueError(f"actions must have shape {expected}, got {tuple(actions.shape)}.")
         cfg = self.cfg
         actions = actions.to(self.device, torch.float32).clamp(-1.0, 1.0)
+        if cfg.mover_stun and self.num_movers:
+            # A robot that a mover hit stands still and lets go.
+            idle = torch.tensor([0.0, 0.0, -1.0], device=self.device)
+            actions = torch.where((self.stun > 0).unsqueeze(-1), idle, actions)
         vel_cmd, control = actions[..., :2], actions[..., 2]
 
         contact = rect_contact(self.robot_pos, self.payload, cfg.payload_hx, cfg.payload_hy)
@@ -695,12 +706,23 @@ class TransportEnv:
         if self.num_movers:
             # A robot cannot stop a mover. The projection out of the payload below is the last
             # word, so a robot squeezed between a mover and the payload can stay inside the mover.
+            reach = (self.mover_radius + cfg.robot_radius)[:, None, :]
+            gap = torch.linalg.vector_norm(pos[:, :, None, :] - self.mover_pos[:, None, :, :], dim=-1)
+            hit_free = (gap < reach - 1e-6).any(-1)  # a robot that rests on the rim is not hit again
             pos = push_out_of_discs(pos, self.mover_pos, self.mover_radius + cfg.robot_radius)
         after = rect_contact(pos, self.payload, cfg.payload_hx, cfg.payload_hy)
         overlap = (after.sdist < cfg.robot_radius).unsqueeze(-1)
         pos = torch.where(overlap, after.point + after.normal * cfg.robot_radius, pos)
         latch_world = self.payload[:, None, :2] + to_world_vec(self.latch_local, self.payload)
         self.robot_pos = torch.where(self.latched.unsqueeze(-1), latch_world, pos)
+        if self.num_movers:
+            # A free robot is hit when a mover pushes it. A latched gripper is hit when a mover
+            # reaches its latch point.
+            gap = torch.linalg.vector_norm(latch_world[:, :, None, :] - self.mover_pos[:, None, :, :], dim=-1)
+            self.mover_hit = torch.where(self.latched, (gap < reach - 1e-6).any(-1), hit_free)
+            if cfg.mover_stun:
+                count_down = (self.stun - 1).clamp(min=0)
+                self.stun = torch.where(self.mover_hit, torch.full_like(self.stun, cfg.mover_stun), count_down)
 
         self.step_count = self.step_count + 1
         gap = torch.linalg.vector_norm(self.payload[:, :2] - self.goal[:, :2], dim=-1)
@@ -719,6 +741,7 @@ class TransportEnv:
             "final_payload": self.payload.clone(),
             "final_robot_pos": self.robot_pos.clone(),
             "final_latched": self.latched.clone(),
+            "mover_hit": self.mover_hit.clone(),
         }
         self._reset_masked(terminated | truncated)
         return self._observe(), reward, terminated, truncated, info

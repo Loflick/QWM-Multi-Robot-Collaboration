@@ -169,3 +169,32 @@ def test_agent_learns_from_mover_obs():
         runner.step("sample")
     out = agent.update(buf, buf)
     assert all(torch.isfinite(torch.tensor(v)) for v in out.values())
+
+
+def test_a_hit_robot_cannot_act_for_the_stun_steps():
+    cfg = EnvConfig(num_movers=1, mover_speed=(0.0, 0.0), mover_turn=0.0, mover_stun=3)
+    env = TransportEnv(1, team=(0, 0), device=DEV, cfg=cfg, seed=0)
+    # Robot 0 stands inside the reach of the mover (0.5 m). Robot 1 is far away.
+    place(env, [4.0, 4.0, 0.0], [[0.3, 0.0], [-3.0, 0.0]], [[0.0, 0.0]])
+    go = torch.tensor([[[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]], device=DEV)
+    info = env.step(go)[4]
+    assert info["mover_hit"][0, 0] and not info["mover_hit"][0, 1]
+    start = env.robot_pos.clone()
+    for _ in range(3):
+        env.step(go)
+    assert torch.allclose(env.robot_pos[0, 0], start[0, 0])           # stunned for 3 steps
+    assert env.robot_pos[0, 1, 0] > start[0, 1, 0] + 0.4             # the other robot moves
+    env.step(go)
+    assert env.robot_pos[0, 0, 0] > start[0, 0, 0] + 0.1             # free again
+
+
+def test_a_mover_only_blocks_without_the_stun_rule():
+    env = TransportEnv(1, team=(0, 0), device=DEV, cfg=STILL, seed=0)
+    place(env, [4.0, 4.0, 0.0], [[0.3, 0.0], [-3.0, 0.0]], [[0.0, 0.0]])
+    go = torch.tensor([[[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]], device=DEV)
+    info = env.step(go)[4]
+    start = env.robot_pos.clone()
+    env.step(go)
+    assert info["mover_hit"][0, 0]
+    assert env.robot_pos[0, 0, 0] > start[0, 0, 0] + 0.1
+

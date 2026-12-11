@@ -48,6 +48,7 @@ the same as before.
 | `mover_turn` | 0.01 | Probability in each step that a mover takes a new random direction |
 | `mover_sense` | true | Adds the mover columns to the local observation |
 | `mover_range` | (0, 0, 0) | Sensing range for movers of each type. 0 means the range of the type (3.0, 3.0, 15.0 m). |
+| `mover_stun` | 0 | Steps for which a robot cannot act after a mover hits it. 0 means that a mover only blocks. |
 
 ### 3.2 Motion
 
@@ -125,7 +126,25 @@ matter and point P2 of the design cannot help.
 | R1 | Each type senses movers at its present range (3.0, 3.0, 15.0 m). | No change. | Expected: no headroom for P2. Only P1 can help, and the frame stack can already hold a velocity. |
 | R2 (recommended, with R1 as the contrast) | A pusher and a gripper sense a mover only to 1.0 m. The scout senses to 15 m. | The team depends on the perception of the scout, which arrives late. At 1.5 m/s and lag 4 the position is wrong by 0.6 m, which is 3 robot radii. This is the setting of cooperative perception with delay (`LITERATURE.md` section 6.1). | The claim is then about a team that shares perception. The paper must say so. A reviewer can call the short range a choice that favours the method; the R1 result beside it answers this. |
 
+### 4.2a What a test without training says (2026-12-11)
+
+`README.md` of this folder holds a test with the scripted controller, the cost rule, and a step-aside
+rule. Its result changes the recommendation of sections 4.1 and 4.2:
+
+- Option A cannot pass J0 (a mover costs 0.5 to 2 points).
+- Option B makes the movers matter (9 to 13 points), but the knowledge of the movers gives the scripted
+  team at most 4.1 points, and a forward move of an old message gives 0 to 1.4 points at lag 4. The
+  step-aside rule as written in the table above makes the team worse.
+- R2 against R1: the lag has an effect only with R2, as expected, and it is small.
+
+So the recommendation "B with R2" is withdrawn. Option C, or another rule that makes the team commit
+for seconds, is the candidate now. It needs the same test without training before any training.
+The decision stays with Munish and Logan.
+
 ### 4.3 Proposal for the variants of E0b
+
+This proposal is from 2026-12-10, before the test of section 4.2a. It is not valid as written, because
+it rests on cost rule B. It stays here as a record.
 
 `DESIGN.md` section 8 names four variants: `2d`, `2d_momentum`, movers slow, movers fast. The proposal
 keeps the count at four trained variants and makes the mover variants exact:

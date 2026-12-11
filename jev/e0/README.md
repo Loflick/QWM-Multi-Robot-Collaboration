@@ -8,6 +8,8 @@
 | `e0a_forward_move.py` | E0a: the error of a stale estimate after each kind of forward move |
 | `results/e0a_<sim>_s<seed>.json` | The results of E0a, with intervals |
 | `MOVERS.md` | The design of the mover option for E0b, with two points to decide |
+| `scripted_headroom.py` | A test without training: does the scripted team gain from the knowledge of where a mover is now? |
+| `results/scripted_headroom_2d*.json` | Its results on `2d` |
 
 ## E0a: result on `2d` and `2d_momentum` (2026-12-11)
 
@@ -135,3 +137,69 @@ QWM_SIM=2d <python of the QWM environment> <repository>/jev/e0/e0a_forward_move.
 
 `--smoke` runs a check of one minute on the CPU. `--policy mean` uses the mean action in place of the
 search.
+
+## A test without training: the scripted team and the movers (2026-12-11)
+
+State: done on `2d`. This is not E0b, and it has no rule of the design. It is a cheap look before
+many trainings, and it tests the mover design that `MOVERS.md` recommended (cost rule B, sensing R1
+and R2).
+
+### Setting
+
+- `2d`, 4 movers, the scripted controller with noise 0.2, 3,072 first episodes for each value (1,024
+  envs, 3 seeds). The standard error of one value is 0.004 to 0.008.
+- The cost rule: a robot that a mover hits cannot act for 10 steps (`mover_stun=10`).
+- One rule is added to the controller: a robot steps aside if it believes that a mover comes within a
+  margin in the next steps. The belief is "none" (no rule), "exact" (each mover, true state), "hold"
+  (a mover that the robot does not see itself is known from a message of L steps ago), or "forward"
+  (the same, moved forward with the exact old velocity).
+- The script favours the messages: a message exists if any teammate saw the mover L steps ago, and the
+  velocity in it is exact.
+
+### Result
+
+Success without movers: 0.987.
+
+| Movers | No cost rule, no step aside | Cost rule, no step aside |
+|---|---|---|
+| slow (0.3 to 0.6 m/s) | 0.968 | 0.861 |
+| fast (0.9 to 1.5 m/s) | 0.982 | 0.896 |
+
+The step-aside rule, fast movers, cost rule on. The first rule is the one that `MOVERS.md` proposed.
+
+| Rule | exact | R1 (3 m), lag 8: hold / forward | R2 (1 m), lag 4: hold / forward | R2 (1 m), lag 8: hold / forward |
+|---|---|---|---|---|
+| Each robot, margin 0.65 m, 6 steps ahead | 0.840 | 0.836 / 0.806 | 0.839 / 0.839 | 0.813 / 0.823 |
+| A: only a robot that does not work on the payload | 0.904 | 0.904 / 0.901 | 0.894 / 0.908 | 0.883 / 0.910 |
+| B: each robot, and it does not let go | 0.852 | 0.855 / 0.831 | 0.860 / 0.858 | 0.825 / 0.848 |
+| C: each robot, margin 0.5 m, 3 steps ahead | 0.937 | 0.937 / 0.926 | 0.937 / 0.933 | 0.926 / 0.923 |
+| D: A and C together | 0.929 | 0.929 / 0.930 | 0.929 / 0.932 | 0.924 / 0.932 |
+
+The value with no step aside is 0.896 in each row.
+
+### Facts
+
+1. A mover that only blocks costs the scripted team 0.5 to 2 points. With the cost rule it costs 9 to
+   13 points. So the cost rule is necessary for the movers to matter.
+2. The step-aside rule that `MOVERS.md` proposed makes the team worse than no rule (0.840 against
+   0.896), also with exact knowledge. It avoids the hits (0.18 against 2.10 hits in 100 robot steps),
+   but the robots leave their work too often.
+3. The best of four variants gains 4.1 points with exact knowledge (0.937 against 0.896). This is the
+   most that the knowledge of the movers gave this controller. The threshold of J0 is 5 points.
+4. With the present ranges (R1) the lag has no effect, as `MOVERS.md` expected.
+5. With the short range (R2) the lag has a small effect. "forward" against "hold" is 0 to 1.4 points at
+   lag 4 and 0 to 2.7 points at lag 8. The largest value is in variant A.
+6. The variants were chosen after the first result, on the same episodes. They are a look at the
+   design of the task, not a test.
+
+### What it means
+
+- Cost rule B with a step-aside rule does not give the headroom that J0 needs, at the level of the
+  scripted controller. A robot can step aside late, from what it senses itself, so old knowledge about a
+  mover far away has little use.
+- A trained agent can do better than this hand-made rule. But the actor of QWM clones the scripted
+  controller, so a large gain from training alone is not probable.
+- The knowledge of where a mover will be matters when the team must commit for seconds. The payload is
+  slow (about 0.5 m/s). A rule that puts the payload at risk (option C of `MOVERS.md`) asks for this
+  kind of knowledge. It is not tested yet.
+
