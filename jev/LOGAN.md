@@ -179,7 +179,11 @@ Result: `jev/perception/movi.md` with the facts of steps 1 and 3, and the loader
 
 ## 6. Tasks that follow (the first machine adds them here)
 
-- E0a on `mjlab`: one command on your machine, when the script of the first machine is in `jev`.
+- E0a on `mjlab`: the script is in `jev` now (`jev/e0/e0a_forward_move.py`; `jev/e0/README.md` holds the
+  result on the 2D simulators). When task 0 shows where your `mjlab` checkpoints are, run this for
+  each seed, from the repository root, and push the JSON file:
+  `QWM_SIM=mjlab .venv/bin/python jev/e0/e0a_forward_move.py --ckpt <run folder>/checkpoints/belief_best.pt --out jev/perception/e0a_mjlab_s<seed>.json`
+  It takes about one minute on the 2D simulator. Run `--smoke` first.
 - The data sets of `DESIGN.md` section 6.5: when the mover option is in `jev`.
 - The training of RTMDet-Ins-tiny on our data: when the data sets exist.
 

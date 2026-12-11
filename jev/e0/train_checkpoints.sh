@@ -32,12 +32,14 @@ for sim in "$@"; do
   mkdir -p "$run/results/logs"
   cd "$run"
   export QWM_SIM="$sim"
-  if [ ! -e data/offline.pt ]; then
+  # train.py writes belief.pt during the training, so the end of a step is its result file, not the
+  # checkpoint. A step that stopped early runs again.
+  if [ ! -e data/offline.pt ] || [ ! -e results/offline.json ]; then
     note "$sim: collect the offline data"
     "$P" "$ROOT/scripts/collect_offline.py" --envs 256 --steps 800 --seed "$SEED" > results/logs/collect.log 2>&1 \
       || { note "$sim: failed: collect_offline.py, see $run/results/logs/collect.log"; exit 1; }
   fi
-  if [ ! -e checkpoints/belief.pt ]; then
+  if [ ! -e results/train_belief_final.json ]; then
     note "$sim: train the belief agent, $STEPS steps, seed $SEED"
     "$P" "$ROOT/scripts/train.py" --obs belief --steps "$STEPS" --seed "$SEED" --out belief > results/logs/train_belief.log 2>&1 \
       || { note "$sim: failed: train.py, see $run/results/logs/train_belief.log"; exit 1; }

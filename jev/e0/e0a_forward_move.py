@@ -176,6 +176,11 @@ def measure(agent: Agent, env, buf: Buffer, lag: int, rows: int, gen: torch.Gene
     return out
 
 
+def inside_repo(path: str) -> str:
+    """The path relative to the repository, so that a result file holds no path of one machine."""
+    return os.path.relpath(os.path.abspath(path), ROOT)
+
+
 def record(ckpt: str) -> dict:
     try:
         commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
@@ -183,7 +188,7 @@ def record(ckpt: str) -> dict:
         commit = "unknown"
     with open(ckpt, "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()[:16]
-    return {"commit": commit, "checkpoint": os.path.abspath(ckpt), "checkpoint_sha256_16": digest, "sim": SIM, "torch": torch.__version__}
+    return {"commit": commit, "checkpoint": inside_repo(ckpt), "checkpoint_sha256_16": digest, "sim": SIM, "torch": torch.__version__}
 
 
 def show(result: dict) -> None:
@@ -225,7 +230,8 @@ def main() -> None:
     dev = setup(args.seed)
     agent = Agent.load(args.ckpt, dev)
     gen = torch.Generator().manual_seed(args.seed)
-    result = {"record": record(args.ckpt), "args": vars(args), "lags": []}
+    shown = {**vars(args), "ckpt": inside_repo(args.ckpt), "out": inside_repo(args.out)}
+    result = {"record": record(args.ckpt), "args": shown, "lags": []}
     for lag in args.lags:
         env, buf = collect(agent, lag, args.envs, args.steps, args.seed, args.policy, args.depth, dev)
         result["lags"].append(measure(agent, env, buf, lag, args.rows, gen))
