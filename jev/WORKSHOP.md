@@ -265,3 +265,60 @@ Not fixed, and accepted for the first run:
 - After the arena edge stops a towed crate, the link has a wrong length (up to 0.04 m) until the next step.
 - The scripts of `omni` and `car` can loop in rare scenes (the success values above include them).
 - In the last observation of a solved scene the target columns name crate 0.
+
+## 11. Result of the first run (2026-12-12)
+
+The run of section 9, with `jev/workshop/first_run.sh` at commit `d3dd8c3`: plain training, seed 0,
+12,000 steps, task Deliver with three crates. No label and no loop ran. The five bodies took 80 minutes
+on the GPU, about 16 minutes for each body. `jev/workshop/results/first_run_s0.json` holds the numbers,
+and `jev/workshop/first_run_summary.py` writes that file from the run folder.
+
+Success of the best checkpoint on 2,048 scenes (evaluation seed 1000), with its standard error:
+
+| Body | Prior data (script, noise 0.2) | With the search (depth 2) | Without the search | Failed scenes, with the search | Steps of a solved scene |
+|---|---|---|---|---|---|
+| `omni` | 1.000 | 1.000 | 0.998 ± 0.001 | 0 | 75 |
+| `diff` | 1.000 | 0.9995 ± 0.0005 | 1.000 | 1 | 80 |
+| `car` | 0.979 | 0.979 ± 0.002 | 0.973 ± 0.004 | 43 | 104 |
+| `dozer` | 0.547 | 0.170 ± 0.009 | 0.042 ± 0.004 | 1,699 | 143 |
+| `reach` | 1.000 | 0.990 ± 0.002 | 0.992 ± 0.003 | 21 | 87 |
+
+The evaluation inside the training (256 scenes, each 500 steps):
+
+| Body | Step 500 | Step 2,000 | Step 4,000 | Step 8,000 | Step 12,000 | Range of the last 4,000 steps |
+|---|---|---|---|---|---|---|
+| `omni` | 0.914 | 0.980 | 0.980 | 0.996 | 1.000 | 0.996 to 1.000 |
+| `diff` | 0.723 | 0.969 | 1.000 | 1.000 | 1.000 | 1.000 |
+| `car` | 0.000 | 0.457 | 0.902 | 0.945 | 0.949 | 0.918 to 0.980 |
+| `dozer` | 0.000 | 0.000 | 0.000 | 0.008 | 0.043 | 0.012 to 0.059 |
+| `reach` | 0.098 | 0.633 | 0.961 | 0.992 | 0.984 | 0.941 to 0.996 |
+
+What the run shows.
+
+- Four bodies learn the task in 12,000 steps. The dozer does not.
+- `omni` and `diff` solve each scene. For these two bodies the task has no failure to label.
+- `reach` fails 1 percent of the scenes and `car` fails 2 percent. The claim of `LABELS.md` (a higher
+  final success than plain training gives) has a room of 1 and 2 points on these bodies.
+- The training of the dozer did not end. Its evaluation is 0 until step 4,500 and still rises at step
+  12,000. So 0.170 is not the ceiling of the dozer.
+- The search lifts the dozer from 0.042 to 0.170. For the other four bodies the search changes the
+  success by less than 1 point.
+- The prior data of the dozer hold a solved scene in 55 percent of the episodes, those of the other
+  bodies in 98 to 100 percent.
+
+What the run does not show.
+
+- The noise of one training. The run has one seed.
+- The kind of each failure. No analysis of the failed scenes ran.
+- The plateau of `car` and `reach`. The evaluation of `car` moves between 0.92 and 0.98 in the last
+  4,000 steps.
+- Whether the dozer learns the task with a longer training.
+
+Against the rule of section 9, the outcome is a mix that the rule does not name as one case. Two bodies
+reach 1, two bodies are 1 and 2 points below 1, and one body is near 0. The world in this form does
+not fit the claim yet: four bodies leave too few failures, and the failures of the dozer are those of
+a training that did not end. The options of section 9 stay as written. The decision is for Munish:
+
+- for the four bodies: a harder layout (inner walls, a mover) or the next task;
+- for the dozer: a longer training first (12,000 steps cost 16 minutes), then a shorter chain, a
+  discount nearer to 1, or a share of the reward for each crate.

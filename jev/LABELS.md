@@ -247,3 +247,9 @@ Munish: "We can try a seed 0 for all 5 robots on on task." The task is Deliver. 
 training of each body, seed 0, with no labels and no loop. It answers three questions: does each body
 learn the task, where is its ceiling, and how long does one training take. The world, the five bodies,
 the task Deliver, its scripted controllers, and a form of the learner for one robot must exist first.
+
+Result (2026-12-12, `WORKSHOP.md` section 11): four bodies learn Deliver in 12,000 steps (`omni` 1.000,
+`diff` 1.000, `reach` 0.990, `car` 0.979 with the search, 2,048 scenes), and the dozer does not
+(0.170, its training did not end). One training of one body takes 16 minutes. So Deliver in this form
+leaves too few failures on four bodies for the claim of section 5. The next step is a decision of
+Munish: a harder layout, the next task, or a longer training of the dozer first.
