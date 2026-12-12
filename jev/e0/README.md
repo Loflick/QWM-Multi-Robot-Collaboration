@@ -495,14 +495,14 @@ Source: `results/e0b_s0.json`. The hold values of the lag 8 teams are in the run
 - The message table caps the age at 8, so at lag 8 a late message and a message from a closed link
   have the same age (fact 6 of E0a).
 
-## E0b: the second training seed (2026-12-12, three of four variants)
+## E0b: the second training seed (2026-12-12)
 
 ### Setting
 
 - Seed 1 of the base, lag 8, and lag 4 conditions, from commit `c014745`. The offline data have the
   seed 1 too. The evaluation uses the same 2,048 episodes as for seed 0.
-- Done on 2026-12-12 at 00:35: slow movers, fast movers, and `2d`. The `2d_momentum` set follows
-  after the `p1` conditions of seed 0.
+- Done on 2026-12-12: slow movers, fast movers, and `2d` at 00:35, and `2d_momentum` at 05:20. The
+  facts below were written before the `2d_momentum` set ended.
 - A difference in this section comes from the table values with three decimals.
 
 ### Result
@@ -513,6 +513,8 @@ Team success with the present roll, seed 0 / seed 1:
 |---|---|---|---|---|---|
 | `2d` | trained at lag 1 | 0.839 / 0.840 | 0.806 / 0.839 | 0.652 / 0.690 | 0.528 / 0.586 |
 | `2d` | trained at the lag of the test | | | 0.845 / 0.874 | 0.785 / 0.668 |
+| `2d_momentum` | trained at lag 1 | 0.557 / 0.628 | 0.502 / 0.572 | 0.373 / 0.483 | 0.318 / 0.283 |
+| `2d_momentum` | trained at the lag of the test | | | 0.568 / 0.607 | 0.571 / 0.597 |
 | movers slow | trained at lag 1 | 0.849 / 0.823 | 0.857 / 0.848 | 0.713 / 0.737 | 0.555 / 0.635 |
 | movers slow | trained at the lag of the test | | | 0.771 / 0.777 | 0.717 / 0.765 |
 | movers fast | trained at lag 1 | 0.518 / 0.867 | 0.556 / 0.888 | 0.451 / 0.846 | 0.343 / 0.815 |
@@ -523,6 +525,7 @@ Team success with hold for the teams that are trained at the lag of the test, se
 | Variant | lag 4 | lag 8 |
 |---|---|---|
 | `2d` | 0.763 / 0.837 | 0.798 / 0.739 |
+| `2d_momentum` | 0.581 / 0.606 | 0.626 / 0.604 |
 | movers slow | 0.781 / 0.714 | 0.741 / 0.757 |
 | movers fast | 0.785 / 0.790 | 0.596 / 0.787 |
 
@@ -532,6 +535,7 @@ the room that J0 measures a velocity against. Seed 0 / seed 1:
 | Variant | lag 4 | lag 8 |
 |---|---|---|
 | `2d` | -0.6 / -3.4 | 5.4 / 17.2 |
+| `2d_momentum` | -1.1 / 2.1 | -1.4 / 3.1 |
 | movers slow | 7.8 / 4.6 | 13.2 / 5.8 |
 | movers fast | no reference / 2.1 | no reference / 5.2 |
 
@@ -655,3 +659,62 @@ the comparison of J0. Source: `results/e0b_s0.json`.
 
 - One training seed. Each contrast of two teams holds the training noise of fact 4.
 - The fast mover row has no valid base for seed 0.
+
+## E0b: a longer training with slow movers (2026-12-12)
+
+### Setting
+
+- Question: is the loss of a team that trains at the lag of the test a loss of information, or a
+  training that did not end? Fact 8 of the section on the second seed gave the cause for the question.
+- Slow movers, seed 0, 24,000 steps in place of 12,000, commit `c014745`, no other change. Three
+  trainings: lag 8, lag 1 (base), lag 4. The run folder is `runs/e0b_24k`.
+- The training is deterministic. The training evaluation of each run at step 12,000 is equal to that
+  of the 12,000 step run. So a 24,000 step run is the 12,000 step run that continues.
+- The best checkpoint is the one with the highest training evaluation (128 episodes, no search).
+- This is an exploration. It is not a condition of `DESIGN.md`, and it changes no rule.
+
+### Result
+
+Team success with the roll, search depth 2, 2,048 episodes, each team at the lag of its training:
+
+| Team | 12,000 steps | 24,000 steps, best checkpoint | 24,000 steps, last checkpoint |
+|---|---|---|---|
+| trained at lag 1, at lag 1 | 0.849 | 0.849 | 0.849 |
+| trained at lag 4, at lag 4 | 0.771 | 0.875 | |
+| trained at lag 8, at lag 8 | 0.717 | 0.887 | 0.907 |
+
+- With hold, the 24,000 step teams have 0.860 at lag 4 and 0.881 at lag 8.
+- The best checkpoint of the lag 1 team is the checkpoint of step 12,000 in the two runs, so its
+  values are equal. Its last checkpoint is another team with the same success (528 of the 2,048
+  episodes differ).
+- The best checkpoint of the lag 4 team is from step 16,000, and that of the lag 8 team from step
+  22,500.
+- The two values of a last checkpoint come from the CPU. Each other value comes from the GPU.
+
+### Facts
+
+1. With 24,000 steps the team trained at lag 4 gains 10.4 points and the team trained at lag 8 gains
+   17.0 points. The lag 1 team does not gain.
+2. With 24,000 steps the loss against the lag 1 team is gone at lag 4 and at lag 8. The two teams are
+   2.6 and 3.8 points above the lag 1 team. With 12,000 steps the loss was 7.8 and 13.2 points.
+3. A team that trains at a longer lag learns more slowly. Its training evaluation reaches 0.6 near
+   step 8,000 to 10,000, and it rises again after step 12,000.
+
+### What it means
+
+- For this variant and seed, the loss that stays after a training at the lag was a training that did
+  not end. It was not a loss of information. This is the failure row of `DESIGN.md` section 12:
+  "Training at the test lag (C10) removes the staleness loss".
+- The room for a velocity in the sections above (5 to 8 points at lag 4, 6 to 13 points at lag 8 with
+  slow movers) does not hold. Each value of a team trained at lag 4 or lag 8 with 12,000 steps is a
+  lower limit.
+- The loss of 5.4 and 17.2 points in `2d` at lag 8 can have the same cause. It is not tested.
+- A comparison of teams that train at different lags needs 24,000 steps or more.
+
+### Limits
+
+- One variant and one seed.
+- The two teams with a lag are above the lag 1 team. No test explains this. One training has a
+  standard deviation of about 3.9 points.
+- The CPU evaluations ran beside the GPU trainings and made them about two times slower.
+

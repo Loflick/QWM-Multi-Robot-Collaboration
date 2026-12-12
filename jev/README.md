@@ -11,7 +11,9 @@ points at lag 4, a team trained at lag 4 has no such loss in three of the four v
 trained at lag 8 keeps a loss of 6 to 13 points in three (`e0/README.md`). A second seed of three
 variants gives the same order: the loss at lag 4 is 0 to 8 points and at lag 8 it is 5 to 17 points,
 and one training has a noise of about 4 points. The first velocity condition (P1, seed 0) is 7 to 21 points below the comparison of
-J0 at lag 4 in each variant; it trains at lag 1, so the comparison is not like for like. Three tests
+J0 at lag 4 in each variant; it trains at lag 1, so the comparison is not like for like. A training
+with 24,000 steps (slow movers, seed 0) removes the loss of the teams trained at lag 4 and lag 8, so
+that loss was a training that did not end (`e0/README.md`, last section). Three tests
 without training show where a stale message matters
 (`e0/README.md`). A gap test refuted the first proposal for P2 and P3, and seven points wait for a
 decision (`e0/ORACLE.md` sections 5.6 and 5.7). Logan started the perception side (`perception/`).
