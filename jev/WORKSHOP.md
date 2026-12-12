@@ -1,0 +1,193 @@
+# The workshop world: design
+
+Status on 2026-12-12: design only. No code exists. `LABELS.md` section 8 holds the decision for this
+world, the five bodies, and the five tasks. This document is the specification of the first build: the
+world, the five bodies, the task Deliver, and its scripted controllers. The other four tasks, the camera,
+the labels, and the loop are not in this build.
+
+## 1. Problem
+
+The idea of `LABELS.md` needs robots of different body that each learn a long task from scratch, with a
+plain training that reaches a real ceiling. No public simulator gives that inside our compute
+(`LABELS.md` section 8.1). This world gives it in the stack of this repository, so that the present
+learner trains one robot with no change to its code.
+
+## 2. System boundary
+
+### 2.1 The contract with the learner
+
+The learner already trains a team of one robot (checked on 2026-12-12 with the team `p1g0s0`). The world
+keeps the contract of `qwm/env.py`, so `qwm/rlpd.py`, `qwm/nets.py`, `qwm/search.py`, `qwm/belief.py`,
+`qwm/buffer.py`, and `qwm/rollout.py` do not change.
+
+| Item | Contract |
+|---|---|
+| Robots | `K = 1`. `env.types` is a tensor `[0]`. |
+| `reset()` | Returns `obs`. |
+| `step(action)` | Returns `obs, reward, terminated, truncated, info`. A scene that ends resets inside `step`. |
+| `obs` | A dict: `local` `[E, 1, local_dim]`, `full` `[E, 1, full_dim]` (equal to `local`), `comm` `[E, 1, 1]` bool, true. |
+| `action` | `[E, 1, 3]`, each value in -1 to 1. A wrong shape or a value that is not finite raises `ValueError`. |
+| `reward` | `[E]`, 1 at the step of success, else 0. The critic of the learner clamps its target to 0 to 1. |
+| `terminated`, `truncated` | `[E]` bool. Success terminates. The horizon truncates. |
+| `info` | `success`, `final_local`, `final_full`, `final_pos_error`, `final_angle_error` (zeros). |
+| `state()` | A dict with `decoder_target` `[E, 1, 6]` and the physical tensors of section 3. |
+| Attributes | `num_envs`, `device`, `types`, `local_dim`, `full_dim`, `cfg` with `horizon`, `dt`, `v_max`, `arena_half`. |
+
+Two scripts get one new branch each: `scripts/common.py` (`make_env` builds this world when
+`QWM_SIM=workshop`; `QWM_BODY` names the body) and `scripts/collect_offline.py` (it builds the scripted
+controller of this world).
+
+### 2.2 Data model
+
+The state is a set of tensors with the scene as the first dimension. No Python loop runs over scenes.
+
+| Tensor | Shape | Meaning |
+|---|---|---|
+| `robot` | `[E, 3]` | x, y, heading |
+| `crates` | `[E, N, 2]` | centre of each crate, `N = cfg.num_crates` (default 3) |
+| `bays` | `[E, N, 2]` | centre of the bay of each crate |
+| `held` | `[E]` long | index of the crate that the robot holds, or -1 |
+| `hold_offset` | `[E, 2]` | position of the held crate in the robot frame (grip), unused for tow |
+| `step_count` | `[E]` long | control steps since the reset |
+
+`snapshot()` returns a copy of these tensors. `restore(snapshot, env_ids=None)` writes them back. After a
+restore, equal actions give equal states, bit for bit. The loop of `LABELS.md` needs this for a retry and
+for a restart before the first fault.
+
+### 2.3 Failure modes
+
+| Failure | What the code does |
+|---|---|
+| An action of a wrong shape, or with a value that is not finite | `step` raises `ValueError` with the shape or the count of bad values. No state changes. |
+| A body name that the table does not hold | The constructor raises `ValueError` and lists the valid names. |
+| The sampler of scenes finds no valid place for a point in 20 tries | That scene gets a fixed layout that is valid for each body. A counter `fallback_layouts` counts these scenes. A test asserts that the share is below 1 percent. |
+| A crate or the robot ends inside a wall after the contact steps | The contact code moves it to the nearest free point. A test asserts that no centre is outside the arena after 2,000 random steps. |
+| A restore with a snapshot of another scene count | `restore` raises `ValueError`. |
+| A value that is not finite in the state | `step` raises `RuntimeError` at the end of the step, with the name of the tensor. This is a bug, not an expected failure. |
+
+## 3. The world
+
+- The arena is a square with half size 4.2 m and walls at its edge. Deliver has no inner wall.
+- A crate is a disc of radius 0.3 m. A crate moves only when a robot pushes, carries, or tows it.
+- A bay is a point. A crate is in its bay when its centre is within 0.35 m of the bay.
+- A control step is 0.25 s and holds 2 physics steps. The horizon is 200 control steps (50 s).
+- Order of one physics step: move the robot by its drive model; move the held crate with it; push the
+  robot out of the arena edge, and when a gripped crate is past the edge, move the robot and the crate
+  back together; push each free crate out of the robot (the body disc, the blade discs, and a held
+  crate); push each free crate out of the edge; push free crates apart; push the robot out of each crate
+  that could not move. Each contact is a disc against a disc or a disc against the arena edge.
+- The arm of `reach` is not a body in this build. Only the crate at its end touches things.
+
+## 4. The five bodies
+
+One table holds each body. A new body is a new row.
+
+| Body | Drive | Top speed | Turn | Radius | Handle | Detail |
+|---|---|---|---|---|---|---|
+| `omni` | In each direction: velocity = top speed times (a0, a1). The heading does not change | 1.5 m/s | none | 0.20 m | grip | Grips a crate whose edge is within 0.15 m of the body, in each direction |
+| `diff` | Forward speed a0, turn rate a1 | 1.5 m/s | 2.0 rad/s | 0.20 m | grip | The grip point is 0.5 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
+| `car` | Forward speed a0, steering a1, wheel base 0.5 m, steering limit 0.6 rad | 1.8 m/s | radius of 0.73 m or more | 0.25 m | tow | The hitch is 0.25 m behind the centre; it takes a crate whose centre is within 0.45 m of the hitch; the crate follows at 0.6 m from the hitch |
+| `dozer` | Forward speed a0, turn rate a1 | 0.9 m/s | 1.2 rad/s | 0.35 m | push | A blade of 5 discs of radius 0.12 m across 1.0 m, 0.45 m ahead, with the two end discs 0.1 m further ahead. No grip. a2 has no effect |
+| `reach` | Forward speed a0, turn rate a1 | 1.0 m/s | 1.5 rad/s | 0.25 m | grip | The grip point is 1.2 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
+
+Rules for a handle.
+
+- grip: when a2 is above 0, nothing is held, and a crate is in range, the robot holds the nearest such
+  crate. The crate keeps its position in the robot frame. When a2 is 0 or less, the robot releases it and
+  the crate stays where it is. With a crate, the top speed is 0.6 times the value of the table.
+- tow: the same latch rule at the hitch. The crate then moves to the point at 0.6 m from the hitch on the
+  line from the hitch to the crate. With a crate, the top speed is 0.6 times the value of the table.
+- push: no latch. The blade and the body push a crate by contact.
+- Each body pushes a crate that it does not hold by contact with its body disc. So a robot can knock a
+  crate out of its bay.
+
+## 5. The task Deliver
+
+- A scene has `N` crates and `N` bays. Crate `i` belongs to bay `i`.
+- Success: each crate is in its bay at the same step and the robot holds none. The scene terminates with
+  reward 1.
+- A crate in its bay is not fixed. The robot can push it out again.
+- Layout: the start of the robot, the crates, and the bays are uniform in the arena, each at 1.5 m or more
+  from the arena edge and at 1.1 m or more from each other point of the scene. The sampler places one
+  point after the other, with up to 20 tries for a point. The margin from the edge
+  leaves room for the dozer to get behind a crate and for the car to pull past a bay.
+- The heading of the robot at the start is uniform.
+
+## 6. Observation
+
+`local` has 28 columns. Positions are divided by the arena half size.
+
+| Columns | Content |
+|---|---|
+| 0:2 | position of the robot |
+| 2:4 | cos and sin of the heading |
+| 4 | 1 when the robot holds a crate |
+| 5:7 | vector to the next target: the bay of the held crate, else the nearest crate that is not in its bay |
+| 7:9 | unit vector of columns 5:7 |
+| 9:24 | for each of 3 crates: crate minus robot (2), bay minus crate (2), 1 when the crate is in its bay |
+| 24:27 | one-hot of the held crate |
+| 27 | step count divided by the horizon |
+
+With fewer than 3 crates the unused columns are 0. Columns 5:9 keep the place of the goal columns of
+`qwm/env.py`, because `qwm/rollout.py` reads them there.
+
+`decoder_target` has 6 values for the crate of columns 5:7 (the held crate, else the nearest crate that is
+not in its bay): crate minus robot (2), bay minus crate (2), the held flag, the share of crates in their
+bays.
+
+## 7. Scripted controllers
+
+One class, `WorkshopScript(env, noise)`, with `act()` that returns `[E, 1, 3]`. It reads `env.state()`. It
+has one routine for each handle. Each routine works on the nearest crate that is not in its bay.
+
+- grip: go to the crate until it is in grip range (a body with a heading turns to face it first), hold,
+  move until the crate is within 0.15 m of the bay, release, back off 0.6 m.
+- tow: drive to a point 0.9 m past the crate on the line from the robot through the crate, so that the
+  hitch passes the crate; hold when the crate is in range; drive toward a point 1.2 m past the bay on the
+  line from the crate through the bay; release when the crate is within 0.2 m of the bay.
+- push: go to the point 0.9 m behind the crate on the line from the bay through the crate, turn to face
+  the bay, drive forward until the crate is within 0.2 m of the bay, back off 0.7 m. When the crate is
+  more than 0.25 m off the line, go to the point behind the crate again.
+
+`noise` adds Gaussian noise to the action, as `qwm/scripted.py` does. The controllers have two uses: their
+success shows that the scenes have a solution for each body (`LABELS.md` decision 8), and their episodes
+are the prior data of the learner.
+
+## 8. Tests (the acceptance criteria)
+
+`tests/test_workshop.py`, on the CPU, each under 60 s.
+
+1. Contract: the shapes and keys of section 2.1 for each body; a bad action raises `ValueError`.
+2. Drive: `omni` moves in each direction; `diff`, `dozer`, and `reach` do not move sideways; the path of
+   `car` at full steering has a radius of 0.70 m or more.
+3. Handle: a grip holds and releases; a towed crate stays at 0.6 m from the hitch; a blade pushes a crate
+   forward; a `dozer` that reverses leaves the crate; a robot knocks a free crate out of a bay.
+4. Bounds: after 2,000 random steps in 64 scenes, each centre is inside the arena and each value is finite.
+5. Restore: a snapshot, 50 steps, a restore, and the same 50 actions give equal tensors.
+6. Seeds: the same seed gives the same scenes.
+7. Layout: the share of fallback layouts in 4,096 resets is below 1 percent.
+8. Script: for each body, the scripted success on 256 scenes is 0.9 or more with 1 crate and 0.7 or more
+   with 3 crates, with no noise. The measured values go into section 10.
+9. Learner: for each body, 5 updates of the learner run on the CPU with this world and prior data of 20
+   scripted steps.
+
+## 9. The first run
+
+After the tests pass: for each body, collect the prior data with the script (as `scripts/collect_offline.py`
+does), train with seed 0 for 12,000 steps, and evaluate the best checkpoint with the search at depth 2 on
+2,048 scenes. One job at a time on the GPU. The run reports for each body: the scripted success, the
+success of the learner with and without the search, the training curve, and the time.
+
+What the run decides.
+
+- Each body learns the task, and the success is below 1: the world fits the claim. The next build is the
+  camera, the labels, and the loop.
+- A body stays near 0: the task is too hard for a plain training with the reward at the end. Then the
+  options are a shorter chain (2 crates), a discount nearer to 1, or a share of the reward for each
+  crate. This is a decision for Munish.
+- Each body reaches 1: the task has no failure to label. Then the options are a harder layout (inner
+  walls, a mover) or the next task.
+
+## 10. Measured values
+
+Empty until the build.
