@@ -12,12 +12,16 @@ import math
 import torch
 from torch import Tensor
 
-from qwm.workshop import WorkshopEnv, heading_vec
+from qwm.workshop import WorkshopEnv, heading_vec, rotate
 
 RELEASE_AT = 0.15  # grip: let go when the crate is this near to its bay (the bay accepts 0.35 m)
 NEAR_BAY = 0.2  # push: stop when the crate is this near to its bay
 TOW_RELEASE = 0.25  # tow: let go when the crate is this near to its bay
 DETOUR = 1.3  # a detour point lies at this factor of the clearance from the crate in the way
+VIEW_MARGIN = 0.1  # a straight way is free when it keeps the clearance less this margin from each wall
+JAM_STEPS = 16  # with walls or pillars: a robot that moved less than 0.3 m in these steps is in a jam
+ESCAPE_STEPS = 6  # it then lets go of its crate and moves away for these steps
+TOW_TURNS = (0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0)  # degrees, in the order of the tries
 
 
 def wrap(angle: Tensor) -> Tensor:
@@ -41,10 +45,32 @@ class WorkshopScript:
         self._gen = torch.Generator(device=env.device)
         self._gen.manual_seed(int(seed))
         self._back = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)  # push routine only
+        # Clearance of a way from a wall, for the centre of the robot: without a crate, and with one.
+        body, cfg = env.body, env.cfg
+        wide = cfg.blade_half + cfg.blade_radius if body.handle == "push" else body.radius
+        self._clear_free = wide + 0.15
+        if body.drive == "omni":
+            # The crate sits at a side of the body. The way is planned for the point between them
+            # from which the body and the crate reach equally far.
+            self._mid = 0.5 + (body.radius - cfg.crate_radius) / (2 * body.catch)
+            self._clear_hold = (1 - self._mid) * body.catch + cfg.crate_radius + 0.1
+        elif body.handle == "tow":
+            self._clear_hold = 0.6  # the crate cuts a corner behind the car
+        else:
+            self._clear_hold = max(self._clear_free, cfg.crate_radius + 0.15)
+        self._graphs: dict[float, tuple[Tensor, Tensor]] = {}
+        # Memory of the jam rule: the place where the count started, the count, the steps of the
+        # escape that remain, and the count of the jams of the scene.
+        self._ref = torch.zeros(env.num_envs, 2, device=env.device)
+        self._still = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
+        self._escape = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
+        self._jams = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
 
     def act(self) -> Tensor:
         routine = {"grip": self._grip, "tow": self._tow, "push": self._push}[self.env.body.handle]
         action = routine()
+        if self.env._static:
+            action = self._unjam(action)
         if self.noise > 0:
             action = action + self.noise * torch.randn(action.shape, device=action.device, generator=self._gen)
         return action.clamp(-1.0, 1.0)[:, None, :]
@@ -62,22 +88,146 @@ class WorkshopScript:
         return env.robot[:, :2], env.robot[:, 2], crate, bay, others, env.held >= 0
 
     def _detour(self, xy: Tensor, way: Tensor, active: Tensor, clearance: Tensor | float) -> Tensor:
-        """Return `way`, or a point that goes round the first active crate on the straight path."""
-        env = self.env
+        """Return `way`, or a point that goes round the first active crate or the first pillar on the
+        straight path. `clearance` is the distance to keep from the centre of a crate."""
+        env, cfg = self.env, self.env.cfg
+        pillars = env.pillars.shape[1]
+        discs = torch.cat((env.crates, env.pillars), dim=1)
+        active = torch.cat((active, torch.ones(env.num_envs, pillars, dtype=torch.bool, device=env.device)), dim=1)
+        extra = torch.zeros(discs.shape[1], device=env.device)
+        extra[cfg.num_crates :] = cfg.pillar_radius - cfg.crate_radius
         seg = way - xy
-        rel = env.crates - xy[:, None, :]
+        rel = discs - xy[:, None, :]
         t = ((rel * seg[:, None, :]).sum(-1) / (seg * seg).sum(-1).clamp(min=1e-6)[:, None]).clamp(0.0, 1.0)
-        away = xy[:, None, :] + t[..., None] * seg[:, None, :] - env.crates
+        away = xy[:, None, :] + t[..., None] * seg[:, None, :] - discs
         dist = torch.linalg.vector_norm(away, dim=-1)
-        radius = torch.as_tensor(clearance, dtype=dist.dtype, device=env.device).expand(env.num_envs)[:, None]
+        radius = torch.as_tensor(clearance, dtype=dist.dtype, device=env.device).expand(env.num_envs)[:, None] + extra
         block = active & (dist < radius) & (t > 0.02) & (t < 0.98)
         first = torch.where(block, t, torch.full_like(t, math.inf)).argmin(dim=1)
-        # The side of the crate on which the path passes. A path through the centre goes left.
+        # The side of the disc on which the path passes. A path through the centre goes left.
         left = unit(torch.stack((-seg[:, 1], seg[:, 0]), dim=-1), heading_vec(torch.zeros_like(seg[:, 0])))
         side = unit(away[env._rows, first], left)
-        point = env.crates[env._rows, first] + DETOUR * radius * side
-        limit = env.cfg.arena_half - env.body.radius - 0.05
-        return torch.where(block.any(dim=1)[:, None], point.clamp(-limit, limit), way)
+        reach = DETOUR * radius[env._rows, first][:, None] * side
+        limit = cfg.arena_half - env.body.radius - 0.05
+        point = (discs[env._rows, first] + reach).clamp(-limit, limit)
+        blocked = block.any(dim=1)
+        if env.walls.shape[0]:
+            # A point that a wall holds: go round the disc on its other side. With no free side, go straight.
+            room = env.body.radius + 0.15
+            other = (discs[env._rows, first] - reach).clamp(-limit, limit)
+            free_point = env._wall_distance(point) >= room
+            free_other = env._wall_distance(other) >= room
+            point = torch.where(free_point[:, None], point, other)
+            blocked = blocked & (free_point | free_other)
+        return torch.where(blocked[:, None], point, way)
+
+    def _unjam(self, action: Tensor) -> Tensor:
+        """Return the action, or the action of an escape for a robot in a jam.
+
+        Between walls and pillars a routine can press a crate against a thing with no end. A robot
+        that moved less than 0.3 m in JAM_STEPS steps lets go of its crate and moves away for
+        ESCAPE_STEPS steps, to the left and to the right in turn. It then comes back from another side."""
+        env = self.env
+        xy = env.robot[:, :2]
+        start = env.step_count == 0
+        fresh = start | (torch.linalg.vector_norm(xy - self._ref, dim=-1) > 0.3)
+        self._ref = torch.where(fresh[:, None], xy, self._ref)
+        self._still = torch.where(fresh, torch.zeros_like(self._still), self._still + 1)
+        self._escape = torch.where(start, torch.zeros_like(self._escape), self._escape)
+        self._jams = torch.where(start, torch.zeros_like(self._jams), self._jams)
+        jam = (self._still >= JAM_STEPS) & (self._escape == 0)
+        self._escape = torch.where(jam, torch.full_like(self._escape, ESCAPE_STEPS), self._escape)
+        self._still = torch.where(jam, torch.zeros_like(self._still), self._still)
+        self._jams = self._jams + jam.to(torch.long)
+        side = torch.where(self._jams % 2 == 1, 1.0, -1.0)
+        if env.body.drive == "omni":
+            # Move round the crate: the way from the crate to the robot, turned by 100 degrees.
+            crate = env.crates[env._rows, env._target()]
+            out = unit(xy - crate, heading_vec(torch.zeros_like(side)))
+            escape = torch.cat((0.6 * rotate(out, side * math.radians(100.0)), -torch.ones_like(side)[:, None]), dim=-1)
+        elif env.body.handle == "tow":
+            escape = torch.stack((torch.ones_like(side), 0.5 * side, -torch.ones_like(side)), dim=-1)
+        else:
+            escape = torch.stack((-0.8 * torch.ones_like(side), 0.8 * side, -torch.ones_like(side)), dim=-1)
+        escaping = self._escape > 0
+        self._escape = (self._escape - 1).clamp(min=0)
+        return torch.where(escaping[:, None], escape, action)
+
+    # ---- walls ----------------------------------------------------------------------------
+
+    def _crosses(self, a: Tensor, b: Tensor, grow: Tensor | float) -> Tensor:
+        """Return true where the straight line from a to b [..., 2] touches a wall that is `grow`
+        [...] larger on each side."""
+        walls = self.env.walls
+        grow = torch.as_tensor(grow, dtype=a.dtype, device=a.device)[..., None, None]
+        lo, hi = walls[:, :2] - grow, walls[:, 2:] + grow  # [..., W, 2]
+        start, line = a[..., None, :], (b - a)[..., None, :]
+        line = torch.where(line.abs() < 1e-9, torch.full_like(line, 1e-9), line)
+        t0, t1 = (lo - start) / line, (hi - start) / line
+        enter = torch.minimum(t0, t1).amax(dim=-1)
+        leave = torch.maximum(t0, t1).amin(dim=-1)
+        return ((enter <= leave) & (leave >= 0.0) & (enter <= 1.0)).any(dim=-1)
+
+    def _room(self, points: Tensor) -> Tensor:
+        """Return for each point [..., 2] how far each wall can grow on each side before it holds the
+        point. `_crosses` grows a wall to a larger box, so this is the larger of the two distances
+        along the axes, not the straight distance to the wall."""
+        walls = self.env.walls
+        gap = torch.maximum(walls[:, :2] - points[..., None, :], points[..., None, :] - walls[:, 2:])
+        return gap.amax(dim=-1).amin(dim=-1)
+
+    def _graph(self, clearance: float) -> tuple[Tensor, Tensor]:
+        """Return the nodes [n, 2] and the length of the shortest way between each pair [n, n]. A
+        node is a corner of a wall, moved out by `clearance` along both axes."""
+        key = round(clearance, 3)
+        if key not in self._graphs:
+            env = self.env
+            lo, hi = env.walls[:, :2] - clearance, env.walls[:, 2:] + clearance
+            corners = torch.stack(
+                (lo, torch.stack((lo[:, 0], hi[:, 1]), dim=-1), torch.stack((hi[:, 0], lo[:, 1]), dim=-1), hi), dim=1
+            ).reshape(-1, 2)
+            in_arena = corners.abs().amax(dim=-1) <= env.cfg.arena_half - clearance
+            nodes = corners[in_arena & (env._wall_distance(corners) >= clearance - 1e-4)]
+            n = nodes.shape[0]
+            a, b = nodes[:, None, :].expand(n, n, 2), nodes[None, :, :].expand(n, n, 2)
+            length = torch.linalg.vector_norm(a - b, dim=-1)
+            way = torch.where(self._crosses(a, b, clearance - VIEW_MARGIN), torch.full_like(length, math.inf), length)
+            for k in range(n):  # the shortest way through each node k in turn
+                way = torch.minimum(way, way[:, k, None] + way[None, k, :])
+            self._graphs[key] = (nodes, way)
+        return self._graphs[key]
+
+    def _route(self, xy: Tensor, goal: Tensor, clearance: float) -> Tensor:
+        """Return the next point on the way from xy to goal [E, 2] round the walls: the goal when the
+        straight line is free, else the node with the shortest way. With no wall it is the goal."""
+        env = self.env
+        if env.walls.shape[0] == 0:
+            return goal
+        nodes, way = self._graph(clearance)
+        n = nodes.shape[0]
+        if n == 0:
+            return goal
+        # A robot or a goal that is near a wall is seen with the clearance that it has itself.
+        view = clearance - VIEW_MARGIN
+        near_xy = (self._room(xy) - 0.05).clamp(max=view)
+        near_goal = (self._room(goal) - 0.05).clamp(max=view)
+        direct = ~self._crosses(xy, goal, torch.minimum(near_xy, near_goal))
+        node = nodes[None, :, :].expand(env.num_envs, n, 2)
+        first = xy[:, None, :].expand(-1, n, -1)
+        last = goal[:, None, :].expand(-1, n, -1)
+        inf = torch.full((env.num_envs, n), math.inf, device=env.device)
+        to_node = torch.where(self._crosses(first, node, near_xy[:, None].expand(-1, n)), inf, torch.linalg.vector_norm(first - node, dim=-1))
+        to_goal = torch.where(self._crosses(node, last, near_goal[:, None].expand(-1, n)), inf, torch.linalg.vector_norm(last - node, dim=-1))
+        total = to_node + (way[None, :, :] + to_goal[:, None, :]).amin(dim=-1)
+        best = total.argmin(dim=1)
+        found = torch.isfinite(total.amin(dim=1))
+        return torch.where((direct | ~found)[:, None], goal, nodes[best])
+
+    def _route_held(self, xy: Tensor, goal: Tensor, holding: Tensor) -> Tensor:
+        """Return `_route` with the clearance of a robot with a crate where `holding` is true."""
+        if self.env.walls.shape[0] == 0:
+            return goal
+        return torch.where(holding[:, None], self._route(xy, goal, self._clear_hold), self._route(xy, goal, self._clear_free))
 
     def _goto(self, xy: Tensor, theta: Tensor, way: Tensor) -> tuple[Tensor, Tensor]:
         """Forward speed and turn for a body with a heading that goes to a point."""
@@ -103,7 +253,15 @@ class WorkshopScript:
 
         if body.drive == "omni":
             # With a crate, the robot moves by the vector that brings the crate to its bay.
-            way = self._detour(xy, torch.where(holding[:, None], xy + bay - crate, crate), others, clearance)
+            goal = torch.where(holding[:, None], xy + bay - crate, crate)
+            if env.walls.shape[0]:
+                # With a crate, the way is that of the point between the body and the crate, so that
+                # both keep the clearance from a wall.
+                mid = torch.where(holding[:, None], xy + self._mid * (crate - xy), xy)
+                routed = xy + self._route_held(mid, mid + goal - xy, holding) - mid
+            else:
+                routed = goal
+            way = self._detour(xy, routed, others, clearance)
             line = way - xy
             dist = torch.linalg.vector_norm(line, dim=-1, keepdim=True)
             vel = line / dist.clamp(min=1e-6) * (dist / 0.3).clamp(max=1.0)
@@ -114,7 +272,7 @@ class WorkshopScript:
         arm = torch.linalg.vector_norm(offset, dim=-1)
         arm_angle = torch.atan2(offset[:, 1], offset[:, 0])
         goal = torch.where(holding[:, None], bay, crate)
-        way = self._detour(xy, goal, others, clearance)
+        way = self._detour(xy, self._route_held(xy, goal, holding), others, clearance)
         direct = (way == goal).all(dim=-1)
         line = goal - xy
         dist = torch.linalg.vector_norm(line, dim=-1)
@@ -145,11 +303,22 @@ class WorkshopScript:
         backing = rear_err.abs() < 0.6
         free_forward = torch.where(backing, -((dist - 0.6) / 0.5).clamp(0.15, 1.0), torch.ones_like(dist))
         free_steer = torch.where(backing, (-2.0 * rear_err).clamp(-1.0, 1.0), torch.sign(rear_err))
+        if env._static:
+            # Round a wall or a pillar the car drives forward to the next point of the way.
+            no_crate = torch.zeros_like(env.in_bay())
+            way = self._detour(xy, self._route(xy, crate, self._clear_free), no_crate, body.radius + cfg.crate_radius + 0.2)
+            far = (way != crate).any(dim=-1)
+            line = way - xy
+            err = wrap(torch.atan2(line[:, 1], line[:, 0]) - theta)
+            free_forward = torch.where(far, torch.ones_like(dist), free_forward)
+            free_steer = torch.where(far, (2.0 * err).clamp(-1.0, 1.0), free_steer)
 
         # With a crate: drive forward through the bay, to the point where the crate is on the bay.
         behind = body.reach + cfg.tow_link
         limit = cfg.arena_half - body.radius - 0.05
         point = (bay + behind * unit(bay - crate, ahead)).clamp(-limit, limit)
+        if env._static:
+            point = self._tow_point(xy, crate, bay, point, behind, limit)
         line = point - xy
         err = wrap(torch.atan2(line[:, 1], line[:, 0]) - theta)
         tow_forward = (torch.linalg.vector_norm(line, dim=-1) / 0.5).clamp(0.3, 1.0)
@@ -158,6 +327,27 @@ class WorkshopScript:
         forward = torch.where(holding, tow_forward, free_forward)
         steer = torch.where(holding, tow_steer, free_steer)
         return torch.stack((forward, steer, hold), dim=-1)
+
+    def _tow_point(self, xy: Tensor, crate: Tensor, bay: Tensor, point: Tensor, behind: float, limit: float) -> Tensor:
+        """Return the point that the car with a crate drives to, with walls and pillars.
+
+        `point` lies past the bay on the line from the crate through the bay. When a wall holds it,
+        the direction turns in the steps of TOW_TURNS until the point is free. For a turned point
+        the car first drives over the bay, so that the crate follows through the bay."""
+        env = self.env
+        turns = torch.tensor(TOW_TURNS, device=env.device) * (math.pi / 180.0)
+        base = (point - bay)[:, None, :].expand(-1, turns.shape[0], -1)
+        cands = bay[:, None, :] + rotate(base, turns[None, :].expand(env.num_envs, -1))
+        room = env.body.radius + 0.15
+        ok = (cands.abs().amax(dim=-1) <= limit) & (env._wall_distance(cands) >= room)
+        pick = ok.to(torch.float32).argmax(dim=1)  # the first free point, or the point of no turn
+        turned = pick > 0
+        to_car = torch.linalg.vector_norm(xy - bay, dim=-1)
+        to_crate = torch.linalg.vector_norm(crate - bay, dim=-1)
+        before_bay = turned & (to_car >= 0.4) & (to_crate - to_car >= 0.5)
+        goal = torch.where(before_bay[:, None], bay, cands[env._rows, pick])
+        no_crate = torch.zeros_like(env.in_bay())
+        return self._detour(xy, self._route(xy, goal, self._clear_hold), no_crate, self._clear_hold + env.cfg.crate_radius)
 
     # ---- push -----------------------------------------------------------------------------
 
@@ -183,7 +373,9 @@ class WorkshopScript:
         bay = env.bays[env._rows, target]
         others = torch.arange(cfg.num_crates, device=env.device)[None, :] != target[:, None]
 
-        along_bay = unit(bay - crate, ahead)
+        # With walls the crate goes to the next point of its way round them, then to the bay.
+        aim = self._route(crate, bay, self._clear_free)
+        along_bay = unit(aim - crate, ahead)
         rel = xy - crate
         along = (rel * along_bay).sum(-1)
         lateral = rel[:, 0] * along_bay[:, 1] - rel[:, 1] * along_bay[:, 0]
@@ -194,13 +386,14 @@ class WorkshopScript:
         # Push: the crate moves the way the robot faces, so face the way from the crate to its bay.
         # A sharp turn sweeps the crate off the blade, so the turn is limited. Near the bay that
         # direction changes fast, so the robot drives straight there.
-        to_bay = torch.linalg.vector_norm(bay - crate, dim=-1)
+        to_bay = torch.linalg.vector_norm(aim - crate, dim=-1)
         push_turn = torch.where(to_bay > 0.5, (1.5 * face_err).clamp(-0.5, 0.5), torch.zeros_like(face_err))
 
         # Else go to the point behind the crate, round the other crates and round the crate itself.
         point = crate - (sweep + 0.05) * along_bay
-        way = self._detour(xy, point, others, sweep + 0.05)
-        way = torch.where((way == point).all(dim=-1, keepdim=True), self._detour(xy, point, ~others, sweep), way)
+        routed = self._route(xy, point, self._clear_free)
+        way = self._detour(xy, routed, others, sweep + 0.05)
+        way = torch.where((way == routed).all(dim=-1, keepdim=True), self._detour(xy, routed, ~others, sweep), way)
         forward, turn = self._goto(xy, theta, way)
         at_point = torch.linalg.vector_norm(point - xy, dim=-1) < 0.15
         forward = torch.where(at_point, torch.zeros_like(forward), forward)

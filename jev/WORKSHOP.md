@@ -322,3 +322,148 @@ a training that did not end. The options of section 9 stay as written. The decis
 - for the four bodies: a harder layout (inner walls, a mover) or the next task;
 - for the dozer: a longer training first (12,000 steps cost 16 minutes), then a shorter chain, a
   discount nearer to 1, or a share of the reward for each crate.
+
+## 12. Walls and pillars: the layout `door` (design of 2026-12-12)
+
+Munish after the first run: "Let's make the tasks harder with walls and obstacles. Then try again."
+
+### 12.1 Problem
+
+Deliver in the open arena leaves too few failures on four bodies (section 11). The world gets inner
+walls and obstacles, so that a robot must find a way, pass a door, and go round things that change
+from scene to scene. The open arena stays as it is: no body changes there, and the numbers of
+section 11 stay valid for the present code.
+
+### 12.2 Data model
+
+| Item | Form | Meaning |
+|---|---|---|
+| `cfg.layout` | `"open"` or `"door"` | The name of the wall map. `LAYOUTS` holds one function for each name. It returns the walls and the doors. A new map is a new entry |
+| `walls` | `[W, 4]`, constant | Each wall is a box with sides along the axes: x0, y0, x1, y1 in metres. The same boxes in each scene |
+| doors | boxes, constant | A door is the open box between two walls. Nothing stops there. No point of a scene starts there |
+| `pillars` | `[E, M, 2]`, `M = cfg.num_pillars` | Centre of each pillar. A pillar is a fixed disc of radius 0.3 m at a random place of the scene. Part of a snapshot |
+| `local` | `28 + 2 M` columns | The new columns hold pillar minus robot for each pillar, divided by the arena half size. They follow the time column |
+
+The layout `door`: one wall along the line x = 0, 0.6 m thick, from the lower arena edge to the upper
+one, with a door of 2.4 m in its middle. The run uses an arena half size of 5.0 m, a horizon of 300
+steps, and 2 pillars: `QWM_WS_OPTS="layout=door,arena_half=5.0,horizon=300,num_pillars=2"`. The
+larger arena gives the two rooms the room that the open arena has. The longer horizon gives the time
+for the longer ways.
+
+The observation does not hold the walls. They are equal in each scene, so the learner can learn them
+from the position of the robot.
+
+### 12.3 Rules of the physics
+
+- A wall and a pillar stop the body disc, each disc of the blade, and each crate. The arm of a grip
+  (the line from the body to the grip point) passes above them. So `reach` can take a crate from the
+  other side of a wall, and no other body can.
+- The robot with its blade and a gripped crate is one rigid group. A wall or a pillar moves the group
+  out by the largest overlap of its parts, two times in a physics step. When the group still overlaps
+  after that (a place between two walls, or a wall and a pillar, that is too narrow), the robot goes
+  back to its pose at the start of the physics step.
+- A free crate leaves a pillar, then a wall, then the arena edge. So a wall wins against a pillar.
+  A crate that a wall holds stops the robot, by the rule of section 3.
+- A towed crate moves at most 0.25 m toward its place on the link in one physics step, and then leaves
+  the walls and the pillars. When it is then more than 0.15 m past the link length from the hitch, the
+  link breaks: the robot holds no crate, and the crate stays. So a towed crate cannot pass through a
+  wall, and a car that pulls its crate against a door post loses the crate.
+- The blade passes the arena edge, as before. This is a known limit: the edge stops the body and a
+  crate only.
+
+The wall is 0.6 m thick because a part moves at most 0.33 m in one physics step (the end of the blade
+in a turn). So a part that enters a wall is nearer to the side that it came from, and the wall moves
+it back to that side.
+
+### 12.4 Layout rules and failure modes
+
+The robot, each crate, and each bay start 0.8 m or more from each wall and each door. A pillar is
+1.6 m or more from them: the blade is 1.24 m wide, and it must pass between a pillar and a door post.
+The points keep the gap of 1.1 m from each other. The pillars are the last points of the sampler.
+A crate in a door would close the door for a body that cannot lift it over, so no crate and no bay
+starts there. A crate that a robot loses can still end in a door.
+
+| Failure | What the code does |
+|---|---|
+| A layout name that `LAYOUTS` does not hold | The constructor raises `ValueError` and lists the names |
+| `num_pillars` below 0 or above 4 | The constructor raises `ValueError` |
+| A wall that is thinner than 0.5 m | The constructor raises `ValueError`: a part could pass through it |
+| The sampler finds no place for a point in 20 tries | With walls or pillars, the scene is sampled again, up to 50 times. `fallback_layouts` counts these scenes. The fixed layout of the open arena does not fit a wall map, so it is not used. After 50 times the reset raises `RuntimeError`: the map has no room for the points |
+| The robot group finds no free place in a physics step | The robot goes back to its pose at the start of that step (rule above). No error |
+| A wall stretches the tow link | The link breaks (rule above). No error. A later label can name this event |
+
+### 12.5 Scripted controllers
+
+- A way round the walls: the script holds the corners of the walls, moved out by the clearance of the
+  body, as nodes, and the shortest way between each pair of nodes. For a robot and a goal it tests
+  which nodes each of them sees (a straight line that crosses no wall, with the clearance). It goes
+  straight to a goal that it sees, else to the node with the shortest way.
+- A robot or a goal that is nearer to a wall than the clearance is seen with the clearance that it has.
+- The detour of section 7 round a crate also goes round a pillar. When a wall holds the detour
+  point, the script takes the other side of the crate or pillar. With no free side it goes straight.
+- grip, `omni`: with a crate, the script plans the way of the point between the body and the crate
+  from which both reach equally far, so that both keep the clearance.
+- The jam rule, for each body: a robot that moved less than 0.3 m in 16 steps lets go of its crate
+  and moves away for 6 steps, to the left and to the right in turn. It then comes back from another
+  side. This rule is a second memory of the controllers (a place, two counters, and the count of
+  the jams of the scene). It is active with walls or pillars only, so the controllers of the open
+  arena are as before.
+- push: the script plans the way of the crate, with the half width of the blade as the clearance. It
+  pushes the crate to the next node of that way, and gets behind it again for the next leg.
+- tow: with a crate, the car drives to the point past the bay as before. When a wall holds that
+  point, the script turns the direction in steps of 30 degrees until the point is free, and the car
+  first drives over the bay.
+
+### 12.6 Tests (the acceptance criteria)
+
+1. Contract: the shapes of section 2.1 with `28 + 2 M` columns, for each body. A bad layout name, a
+   bad pillar count, and a thin wall raise `ValueError`.
+2. Walls: after 2,000 random steps in 64 scenes of the layout `door`, for each body: no body disc and no
+   crate overlaps a wall or a pillar by more than 0.07 m, each centre is inside the arena, and the
+   robot and each crate change the room only inside the door.
+3. Tow: a wall between the hitch and the crate breaks the link, and the crate stays in its room. A car
+   that reverses a crate against a wall keeps the crate in its room. Free towing with random drive
+   actions for 600 steps does not break the link. `reach` takes a crate from the other side of a wall
+   and cannot pull it through.
+4. Layout: in 4,096 resets each point keeps the gaps to the walls, to the doors, and to the other
+   points, and no reset raises.
+5. Restore: a snapshot, 50 steps, a restore, and the same 50 actions give equal tensors, pillars
+   included.
+6. Open arena: with the layout `open` and no pillar, 300 random steps give the tensors of the code
+   before this change, bit for bit, for each body (checked once against commit `68483fe`).
+7. Script: for each body, the scripted success on 256 scenes of the layout `door` is at or above a
+   floor: 0.9 for `omni`, `diff`, and `car`, 0.85 for `reach`, 0.05 for `dozer`. The measured values
+   are in section 13.
+8. Learner: for each body, 5 updates of the learner run on the CPU with the layout `door`.
+
+### 12.7 Review of 2026-12-12 (walls and pillars)
+
+Two agents reviewed the build before the run, each told to refute, with a different lens.
+
+The lens of the physics found no part that passes through a wall or a pillar: 500 to 700 random steps
+in 256 scenes for each body on two seeds, and aimed cases (`reach` in a turn with its crate at a wall,
+the car round a door post, the dozer into a post corner, a crate between two pillars). The largest
+overlap with a wall or a pillar was 0.01 m. No robot was stuck with no way out. Free towing gave no
+break of the link. A replay across a reset and a link break was equal bit for bit.
+
+| Finding | Action |
+|---|---|
+| The sampler tests the centre of the robot, so a blade started inside a pillar or a wall in 3.6 percent of the dozer scenes, and the first step moved the dozer with no action | The reset moves the robot out before the first observation. A test checks it |
+| Near a door post corner the way-finding measured the clearance by the straight distance, and its line test grows a wall to a box. A robot on the diagonal saw no node and drove at the post | The clearance of a point is now the measure of the line test. The case of the reviewer gives the door point |
+| The run script records the commit of HEAD, and the tree had changes that were not committed | The run starts from a clean checkout of the commit, as the first run did |
+
+Known limits, accepted for the run:
+
+- The dozer script. In 22 percent of its steps the place behind the crate is at a wall or in it, so
+  the dozer cannot push from there. Its prior data hold a solved scene in 7 percent of the episodes.
+  The design has no rule for this case. It belongs to the dozer question that Munish parked.
+- A towed crate is not pushed out of the body of the car. A car that reverses its crate into a wall
+  sinks up to 0.23 m into the crate. The open arena does the same at its edge.
+- A crate in the pocket where the wall meets the arena edge stops the dozer in part only: the blade
+  ends a step up to 0.33 m inside it. The points of a scene start 1.8 m from that pocket.
+- The blade passes the arena edge (section 12.3), so above the edge it can enter the range of the wall.
+
+The lens of the learner ran the collection, the training, and both evaluations on the CPU with the
+layout `door` and found no place that assumes 28 columns, a horizon of 200, or an arena half size of
+4.5. In the open arena the controllers give the same actions as before (largest difference 0 in
+32 scenes and 420 steps, with and without noise).

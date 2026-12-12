@@ -325,3 +325,191 @@ def test_state_returns_copies():
     env.restore(env.snapshot(), torch.tensor([1]))
     assert all(torch.equal(state[name], kept[name]) for name in kept)
     assert not torch.equal(env.crates, kept["crates"])
+
+
+# ---- walls and pillars: the layout door (jev/WORKSHOP.md section 12) ------------------------
+
+DOOR = WorkshopConfig(layout="door", arena_half=5.0, horizon=300, num_pillars=2)
+DOOR_BARE = dataclasses.replace(DOOR, num_pillars=0, num_crates=1)
+DOOR_FLOORS = {"omni": 0.9, "diff": 0.9, "car": 0.9, "reach": 0.85, "dozer": 0.05}
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_door_contract(body):
+    env = WorkshopEnv(4, body, DEV, DOOR, seed=0)
+    obs = env.reset()
+    width = LOCAL_DIM + 2 * DOOR.num_pillars
+    assert obs["local"].shape == (4, 1, width) and env.local_dim == env.full_dim == width
+    pillars = (env.pillars - env.robot[:, None, :2]) / DOOR.arena_half
+    assert torch.allclose(obs["local"][:, 0, LOCAL_DIM:], pillars.flatten(1))
+    state = env.state()
+    assert state["pillars"].shape == (4, 2, 2) and state["walls"].shape == (2, 4)
+    assert state["decoder_target"].shape == (4, 1, TARGET_DIM)
+
+
+def test_bad_wall_settings_raise():
+    with pytest.raises(ValueError, match="layout must be one of"):
+        WorkshopEnv(2, "omni", DEV, dataclasses.replace(DOOR, layout="maze"))
+    with pytest.raises(ValueError, match="num_pillars must be"):
+        WorkshopEnv(2, "omni", DEV, dataclasses.replace(DOOR, num_pillars=5))
+    with pytest.raises(ValueError, match="thick or more"):
+        WorkshopEnv(2, "omni", DEV, dataclasses.replace(DOOR, wall_half=0.2))
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_walls_and_pillars_stop_each_part(body):
+    env = WorkshopEnv(64, body, DEV, DOOR, seed=5)
+    gen = torch.Generator().manual_seed(11)
+    action = torch.zeros(64, 1, 3)
+    radius, crate_radius, door = env.body.radius, DOOR.crate_radius, DOOR.door_half
+    wrong_room = torch.zeros((), dtype=torch.bool)
+    overlap = torch.zeros(())
+    furthest = torch.zeros(())
+    for step in range(2000):
+        if step % 8 == 0:  # an action that lasts 8 steps takes a robot further than noise does
+            action = torch.rand(64, 1, 3, generator=gen) * 2 - 1
+            action[:, :, 2] = (action[:, :, 2] > -0.7).float() * 2 - 1
+        robot, crates = env.robot[:, :2].clone(), env.crates.clone()
+        env.step(action)
+        live = env.step_count > 0  # the scene did not start in this step
+        now, crates_now = env.robot[:, :2], env.crates
+        # A change of the room happens inside the door only.
+        moved = live & (torch.sign(robot[:, 0]) != torch.sign(now[:, 0]))
+        wrong_room |= (moved & (robot[:, 1].abs() > door) & (now[:, 1].abs() > door)).any()
+        moved = live[:, None] & (torch.sign(crates[..., 0]) != torch.sign(crates_now[..., 0]))
+        wrong_room |= (moved & (crates[..., 1].abs() > door) & (crates_now[..., 1].abs() > door)).any()
+        # The largest overlap with a wall or a pillar, and the largest distance from the middle.
+        robot_pillar = torch.linalg.vector_norm(now[:, None, :] - env.pillars, dim=-1)
+        crate_pillar = torch.linalg.vector_norm(crates_now[:, :, None, :] - env.pillars[:, None, :, :], dim=-1)
+        overlap = torch.stack(
+            (
+                overlap,
+                (radius - env._wall_distance(now)).max(),
+                (crate_radius - env._wall_distance(crates_now)).max(),
+                (radius + DOOR.pillar_radius - robot_pillar).max(),
+                (crate_radius + DOOR.pillar_radius - crate_pillar).max(),
+            )
+        ).max()
+        furthest = torch.stack((furthest, now.abs().max(), crates_now.abs().max())).max()
+    assert not bool(wrong_room)
+    assert float(overlap) <= 0.07
+    assert math.isfinite(float(furthest)) and float(furthest) <= DOOR.arena_half + 1e-5
+
+
+def test_a_wall_between_the_hitch_and_the_crate_breaks_the_link():
+    env = WorkshopEnv(2, "car", DEV, DOOR_BARE, seed=0)
+    place(env, (0.9, 3.0, 0.0), (-0.75, 3.0))  # the car right of the wall, the crate left of it
+    env.held[:] = 0
+    env.step(act(env, 1.0, 0.0, 1.0))
+    assert bool((env.held == -1).all())
+    assert float(env.crates[:, 0, 0].max()) < -0.3 - DOOR.crate_radius + 0.07  # the crate stays in its room
+
+
+def test_a_car_that_reverses_keeps_the_crate_in_its_room():
+    env = WorkshopEnv(2, "car", DEV, DOOR_BARE, seed=0)
+    place(env, (1.6, 3.0, 0.0), (1.0, 3.0))  # the crate between the car and the wall
+    env.step(act(env, 0.0, 0.0, 1.0))
+    assert bool((env.held == 0).all())
+    for _ in range(40):
+        env.step(act(env, -1.0, 0.0, 1.0))
+        assert float(env.crates[:, 0, 0].min()) > 0.3 + DOOR.crate_radius - 0.07
+        assert float(env.robot[:, 0].min()) > 0.3 + env.body.radius - 0.07
+
+
+def test_free_towing_does_not_break_the_link():
+    cfg = WorkshopConfig(num_pillars=1, num_crates=1, horizon=2000)  # the wall rules are on, with no wall
+    env = WorkshopEnv(64, "car", DEV, cfg, seed=3)
+    env.pillars[:] = torch.tensor([40.0, 40.0])  # out of the way
+    place(env, (0.0, 0.0, 0.0), (-0.6, 0.0))
+    env.step(act(env, 0.0, 0.0, 1.0))
+    assert bool((env.held == 0).all())
+    gen = torch.Generator().manual_seed(4)
+    for _ in range(600):
+        action = torch.rand(64, 1, 3, generator=gen) * 2 - 1
+        action[:, :, 2] = 1.0
+        env.step(action)
+    assert bool((env.held == 0).all())
+
+
+def test_reach_takes_a_crate_from_the_other_side_of_a_wall():
+    env = WorkshopEnv(2, "reach", DEV, DOOR_BARE, seed=0)
+    place(env, (0.6, 3.0, math.pi), (-0.62, 3.0))  # the arm passes above the wall
+    env.step(act(env, 0.0, 0.0, 1.0))
+    assert bool((env.held == 0).all())
+    for _ in range(20):  # the crate does not come through the wall
+        env.step(act(env, -1.0, 0.0, 1.0))
+    assert float(env.crates[:, 0, 0].max()) < -0.3 - DOOR.crate_radius + 0.07
+
+
+def test_door_layouts_keep_the_gaps():
+    env = WorkshopEnv(4096, "omni", DEV, DOOR, seed=1)
+    n = DOOR.num_crates
+    points = torch.cat((env.robot[:, None, :2], env.crates, env.bays, env.pillars), dim=1)
+    gaps = torch.linalg.vector_norm(points[:, :, None] - points[:, None], dim=-1)
+    gaps = gaps + 99.0 * torch.eye(points.shape[1])
+    assert float(gaps.min()) >= DOOR.min_gap - 1e-4
+    assert float(points.abs().max()) <= DOOR.arena_half - DOOR.edge_margin + 1e-4
+    assert float(env._wall_distance(points[:, : 1 + 2 * n], doors=True).min()) >= DOOR.wall_gap - 1e-4
+    assert float(env._wall_distance(env.pillars, doors=True).min()) >= DOOR.pillar_gap - 1e-4
+    assert env.fallback_layouts < 0.5 * 4096  # these scenes were sampled again
+
+
+def test_a_blade_starts_outside_the_walls_and_the_pillars():
+    env = WorkshopEnv(4096, "dozer", DEV, DOOR, seed=1)
+    _, depth = env._overlap()
+    assert float((depth > 0.01).float().mean()) < 0.002  # a blade between a wall and a pillar can stay
+    start = env.robot.clone()
+    env.step(torch.zeros(4096, 1, 3))
+    moved = torch.linalg.vector_norm(env.robot[:, :2] - start[:, :2], dim=-1)
+    assert float((moved > 0.01).float().mean()) < 0.002
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_a_restore_repeats_the_same_steps_with_walls(body):
+    env = WorkshopEnv(8, body, DEV, DOOR, seed=2)
+    gen = torch.Generator().manual_seed(0)
+    actions = [torch.rand(8, 1, 3, generator=gen) * 2 - 1 for _ in range(50)]
+    saved = env.snapshot()
+    for a in actions:
+        env.step(a)
+    first = env.snapshot()
+    env.restore(saved)
+    for a in actions:
+        env.step(a)
+    assert all(torch.equal(first[name], getattr(env, name)) for name in env._SAVED)
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_the_script_solves_the_door_scenes(body):
+    env = WorkshopEnv(256, body, DEV, DOOR, seed=1)
+    script = WorkshopScript(env)
+    done = torch.zeros(256, dtype=torch.bool)
+    solved = torch.zeros(256, dtype=torch.bool)
+    for _ in range(env.cfg.horizon):
+        action = script.act()
+        assert torch.isfinite(action).all() and float(action.abs().max()) <= 1.0
+        _, _, terminated, truncated, _ = env.step(action)
+        solved |= terminated & ~done
+        done |= terminated | truncated
+    assert bool(done.all())
+    assert float(solved.float().mean()) >= DOOR_FLOORS[body]
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_the_learner_updates_with_walls(body):
+    torch.manual_seed(0)
+    env = WorkshopEnv(4, body, DEV, DOOR, seed=0)
+    agent = Agent(env.types, RLPDConfig(local_dim=env.local_dim), DEV)
+    prior = Buffer(4, 64, env.types, DEV, 0, env.local_dim)
+    scripted = Runner(env, prior, BeliefConfig(lag=1))
+    script = WorkshopScript(env, noise=0.2)
+    for _ in range(20):
+        scripted.step("scripted", scripted=script)
+    online = Buffer(4, 64, env.types, DEV, 0, env.local_dim)
+    runner = Runner(env, online, BeliefConfig(lag=1), agent.nets, "belief")
+    for _ in range(20):
+        runner.step("sample")
+    for _ in range(5):
+        out = agent.update(prior, online)
+    assert all(math.isfinite(float(v)) for v in out.values())
+    runner.step("search", search_cfg=SearchConfig())
