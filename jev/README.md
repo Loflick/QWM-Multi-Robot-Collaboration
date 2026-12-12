@@ -4,12 +4,14 @@ Research design for one pivot idea: an image model that gives each robot, in rea
 each object relative to the robot with a calibrated confidence, and a QWM team that uses it to keep
 stale messages useful.
 
-Status on 2026-12-11, noon: the literature is read in full (`LITERATURE.md` section 1). E0a ran. The mover
+Status on 2026-12-12: the literature is read in full (`LITERATURE.md` section 1). E0a ran. The mover
 option, the oracle path P1, and the first form of P2 are built. E0b runs on the first machine
 (`e0/e0b_queue.sh`); for seed 0 an old message costs each team trained at lag 1 7 to 19
 points at lag 4, a team trained at lag 4 has no such loss in three of the four variants, and a team
-trained at lag 8 keeps a loss of 6 to 13 points in three (`e0/README.md`). A second seed runs; with
-slow movers it gives the same order. No velocity condition has run. Three tests without training show where a stale message matters
+trained at lag 8 keeps a loss of 6 to 13 points in three (`e0/README.md`). A second seed of three
+variants gives the same order: the loss at lag 4 is 0 to 8 points and at lag 8 it is 5 to 17 points,
+and one training has a noise of about 4 points. The first velocity condition runs. Three tests
+without training show where a stale message matters
 (`e0/README.md`). A gap test refuted the first proposal for P2 and P3, and seven points wait for a
 decision (`e0/ORACLE.md` sections 5.6 and 5.7). Logan started the perception side (`perception/`).
 
