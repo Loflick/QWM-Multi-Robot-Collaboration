@@ -92,9 +92,16 @@ def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, 
 
         # One robot of the body QWM_BODY. QWM_WS_OPTS="num_crates=1" overrides WorkshopConfig fields.
         # The team option has no effect here. See jev/WORKSHOP.md.
+        # No default body: data and checkpoints do not record the body, so a silent default would
+        # let a run mix two bodies.
+        body = os.environ.get("QWM_BODY")
+        if not body:
+            raise ValueError("QWM_SIM=workshop needs QWM_BODY: omni, diff, car, dozer, or reach.")
+        if os.environ.get("QWM_ENV_OPTS"):
+            raise ValueError("QWM_ENV_OPTS has no effect on the workshop world. Use QWM_WS_OPTS, or remove it.")
         ws = WorkshopConfig()
         ws = dataclasses.replace(ws, **parse_opts(ws, os.environ.get("QWM_WS_OPTS", "")))
-        return WorkshopEnv(n, body=os.environ.get("QWM_BODY", "omni"), device=device, cfg=ws, seed=seed)
+        return WorkshopEnv(n, body=body, device=device, cfg=ws, seed=seed)
     if SIM == "mjlab" and env_config().num_movers:
         raise ValueError("The mover option exists on the 2D simulators only. Set QWM_SIM=2d, or remove num_movers.")
     if SIM == "mjlab" and env_config().object_record:

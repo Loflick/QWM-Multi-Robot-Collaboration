@@ -50,8 +50,10 @@ The state is a set of tensors with the scene as the first dimension. No Python l
 | `hold_offset` | `[E, 2]` | position of the held crate in the robot frame (grip), unused for tow |
 | `step_count` | `[E]` long | control steps since the reset |
 
-`snapshot()` returns a copy of these tensors. `restore(snapshot, env_ids=None)` writes them back. After a
-restore, equal actions give equal states, bit for bit. The loop of `LABELS.md` needs this for a retry and
+`snapshot()` returns a copy of these tensors and of the state of the random generator.
+`restore(snapshot, env_ids=None)` writes them back. After a restore of every scene, equal actions give
+equal states, bit for bit, also when a scene ends and a new one starts. A restore of some rows leaves
+the generator as it is, because the rows share it. `state()` returns copies. The loop of `LABELS.md` needs this for a retry and
 for a restart before the first fault.
 
 ### 2.3 Failure modes
@@ -96,7 +98,8 @@ Rules for a handle.
   crate. The crate keeps its position in the robot frame. When a2 is 0 or less, the robot releases it and
   the crate stays where it is. With a crate, the top speed is 0.6 times the value of the table.
 - tow: the same latch rule at the hitch. The crate then moves to the point at 0.6 m from the hitch on the
-  line from the hitch to the crate. With a crate, the top speed is 0.6 times the value of the table.
+  line from the hitch to the crate. The angle of that line from the line straight behind the robot stops
+  at 1.96 rad, where the crate touches the body. With a crate, the top speed is 0.6 times the value of the table.
 - push: no latch. The blade and the body push a crate by contact.
 - Each body pushes a crate that it does not hold by contact with its body disc. So a robot can knock a
   crate out of its bay.
@@ -192,7 +195,7 @@ What the run decides.
 
 ## 10. Measured values
 
-Build of 2026-12-12. `tests/test_workshop.py`: 48 tests pass on the CPU in 23 s.
+Build of 2026-12-12. `tests/test_workshop.py`: 52 tests pass on the CPU in 24 s.
 
 Scripted success on 256 scenes, seed 1, no noise, and the mean count of control steps of a solved scene:
 
@@ -200,9 +203,12 @@ Scripted success on 256 scenes, seed 1, no noise, and the mean count of control 
 |---|---|---|
 | `omni` | 1.000, 23 steps | 0.996, 70 steps |
 | `diff` | 1.000, 26 steps | 1.000, 80 steps |
-| `car` | 1.000, 26 steps | 0.973, 95 steps |
-| `dozer` | 1.000, 32 steps | 0.730, 118 steps |
+| `car` | 1.000, 25 steps | 0.984, 95 steps |
+| `dozer` | 1.000, 32 steps | 0.762, 117 steps |
 | `reach` | 1.000, 27 steps | 1.000, 83 steps |
+
+With the action noise of the prior data (0.2), 3 crates: `omni` 1.000, `diff` 1.000, `car` 0.938,
+`dozer` 0.629, `reach` 1.000 (measured before the fixes of the review below).
 
 The sampler used no fixed layout in these runs.
 
@@ -216,7 +222,46 @@ What the build changed against the first design.
 - The dozer was too slow for three crates in 200 steps at 0.9 m/s. Its top speed is 1.2 m/s and its
   turn rate is 1.6 rad/s.
 
-Known limit. The script of the dozer fails 27 percent of the scenes with three crates. In the scenes
-that were read, it had knocked a crate to the arena edge, where a body that only pushes cannot get
-behind it, or it ran out of time. So the script does not show a solution for each scene of the dozer.
-The prior data of the dozer hold fewer solved scenes than those of the other bodies.
+Known limit: the script of the dozer. It fails 24 percent of the scenes with three crates. A reviewer
+measured the failures before the fixes below (69 of 256 scenes): in 29 of them the robot stands still
+for the last 50 steps. The dozer had knocked a crate outward, the point 1.37 m behind that crate is then
+outside the arena, and the script waits at a point that it cannot leave. In 4 of the 69 a crate is at
+the arena edge. A failed scene has 1.23 knocks of a crate out of its bay, a solved scene 0.39. So the
+script does not show a solution for each scene of the dozer, and the prior data of the dozer hold fewer
+solved scenes than those of the other bodies. A crate near the edge is a dead end for a body that only
+pushes and turns on the spot.
+
+### Review of 2026-12-12
+
+Two agents reviewed commit `975a5fb`, each told to refute, with a different lens.
+
+The lens of the learner found no defect on the default path: the collection, the training, and the
+evaluation with the search ran on the CPU for `diff` and `dozer`, and each item of section 2.1 holds.
+Its points and what was done:
+
+| Point | Action |
+|---|---|
+| No file records the body, and `QWM_BODY` had the default `omni` | `make_env` now stops when `QWM_BODY` is not set or `QWM_ENV_OPTS` is set. `jev/workshop/first_run.sh` writes one folder for each body with the settings in `run.env` |
+| The options `--lag`, `--no-roll`, `--no-messages`, `--dropout`, `--mode`, `--team` have no effect with one robot | The run script does not set them |
+| `--scorer decoded` and `--message-record` read columns with another meaning | Do not use them on this world. The default scorer does not read these columns |
+| `--obs full` gives no more than `--obs belief`, because `full` equals `local` | Not used |
+
+The lens of the physics found defects. Fixed:
+
+| Defect | Fix |
+|---|---|
+| A towed crate could pass through the body of the car (2,069 scene steps in 102,400 random steps) | The link angle stops where the crate touches the body. A test checks it |
+| A restore did not repeat a scene that started inside the replay, because the snapshot did not hold the random generator | The snapshot holds it. A test checks a replay across a reset |
+| `state()` returned the tensors of the world, and a later step changed them in place | `state()` returns copies. A test checks it |
+| A restore of a snapshot from another device moved the state to that device | `restore` moves the values to the device of the world |
+| The push script stopped at 0.35 m from the bay, not at 0.2 m, so a small knock took the crate out | A crate in the blade stays the target until 0.2 m |
+| A physics step waited for the GPU twice to test whether a crate is held | Removed |
+
+Not fixed, and accepted for the first run:
+
+- The counter of the push script is not in a snapshot. A retry with that script can differ.
+- Two free crates can overlap by up to 0.06 m for two steps, and by up to 0.11 m when the dozer pushes
+  them into a corner. No robot passes through a free crate.
+- After the arena edge stops a towed crate, the link has a wrong length (up to 0.04 m) until the next step.
+- The scripts of `omni` and `car` can loop in rare scenes (the success values above include them).
+- In the last observation of a solved scene the target columns name crate 0.

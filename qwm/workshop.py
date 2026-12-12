@@ -110,6 +110,10 @@ class WorkshopEnv:
         self._gen = torch.Generator(device=self.device)
         self._gen.manual_seed(int(seed))
         self._blade = self._blade_offsets()
+        # tow: the largest angle of the link from the line straight behind, with the crate at the body.
+        touch = self.body.radius + cfg.crate_radius
+        cos_limit = (touch**2 - self.body.reach**2 - cfg.tow_link**2) / (2 * max(self.body.reach, 1e-6) * cfg.tow_link)
+        self._link_limit = math.acos(max(-1.0, min(1.0, cos_limit))) - 0.02
         self._reset_masked(torch.ones(num_envs, dtype=torch.bool, device=self.device))
 
     # ---- geometry -------------------------------------------------------------------------
@@ -273,19 +277,21 @@ class WorkshopEnv:
 
     def _carry(self) -> None:
         """Put the held crate where the handle rule says."""
-        holding = self.held >= 0
-        if self.body.handle == "push" or not bool(holding.any()):
+        if self.body.handle == "push":
             return
+        holding = self.held >= 0
         index = self.held.clamp(min=0)
         if self.body.handle == "grip":
             place = self.robot[:, :2] + rotate(self.hold_offset, self.robot[:, 2])
         else:
+            # The link turns about the hitch. Its angle from the line straight behind the robot
+            # stops where the crate touches the body, as the angle of a trailer does.
             hitch = self.handle_point()
             line = self.crates[self._rows, index] - hitch
-            length = torch.linalg.vector_norm(line, dim=-1, keepdim=True)
-            behind = -heading_vec(self.robot[:, 2])
-            unit = torch.where(length > 1e-6, line / length.clamp(min=1e-6), behind)
-            place = hitch + self.cfg.tow_link * unit
+            back = self.robot[:, 2] + math.pi
+            angle = torch.atan2(line[:, 1], line[:, 0]) - back
+            angle = torch.atan2(torch.sin(angle), torch.cos(angle)).clamp(-self._link_limit, self._link_limit)
+            place = hitch + self.cfg.tow_link * heading_vec(back + angle)
         current = self.crates[self._rows, index]
         self.crates[self._rows, index] = torch.where(holding[:, None], place, current)
 
@@ -310,7 +316,7 @@ class WorkshopEnv:
         self.robot = torch.cat((xy, self.robot[:, 2:]), dim=-1)
         self._carry()
         holding = self.held >= 0
-        if self.body.handle != "push" and bool(holding.any()):
+        if self.body.handle != "push":
             index = self.held.clamp(min=0)
             crate = self.crates[self._rows, index]
             inside = crate.clamp(-limit_crate, limit_crate)
@@ -414,11 +420,12 @@ class WorkshopEnv:
             ),
             dim=-1,
         )[:, None, :]
+        # Copies: a step writes into the tensors of the world in place.
         return {
-            "robot": self.robot,
-            "crates": self.crates,
-            "bays": self.bays,
-            "held": self.held,
+            "robot": self.robot.clone(),
+            "crates": self.crates.clone(),
+            "bays": self.bays.clone(),
+            "held": self.held.clone(),
             "in_bay": in_bay,
             "target": self._target(),
             "decoder_target": decoder_target,
@@ -429,11 +436,18 @@ class WorkshopEnv:
     _SAVED = ("robot", "crates", "bays", "held", "hold_offset", "step_count")
 
     def snapshot(self) -> dict[str, Tensor]:
-        """Return a copy of the state of every env."""
-        return {name: getattr(self, name).clone() for name in self._SAVED}
+        """Return a copy of the state of every env, with the state of the random generator."""
+        saved = {name: getattr(self, name).clone() for name in self._SAVED}
+        saved["generator"] = self._gen.get_state()
+        return saved
 
     def restore(self, saved: dict[str, Tensor], env_ids: Tensor | None = None) -> None:
-        """Write a snapshot back, for every env or for the rows of env_ids."""
+        """Write a snapshot back, for every env or for the rows of env_ids.
+
+        A restore of every env also restores the random generator, so a scene that starts after the
+        restore is the scene that started after the snapshot. A restore of some rows leaves the
+        generator as it is, because the rows share it.
+        """
         for name in self._SAVED:
             if saved[name].shape != getattr(self, name).shape:
                 raise ValueError(
@@ -441,7 +455,11 @@ class WorkshopEnv:
                     f"{tuple(getattr(self, name).shape)}. Restore a snapshot of the same world size."
                 )
         for name in self._SAVED:
+            value = saved[name].to(self.device)
             if env_ids is None:
-                setattr(self, name, saved[name].clone())
+                setattr(self, name, value.clone())
             else:
-                getattr(self, name)[env_ids] = saved[name][env_ids]
+                rows = env_ids.to(self.device)
+                getattr(self, name)[rows] = value[rows]
+        if env_ids is None:
+            self._gen.set_state(saved["generator"])

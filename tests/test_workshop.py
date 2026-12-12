@@ -59,7 +59,7 @@ def test_bad_input_raises_and_changes_nothing():
         env.step(torch.zeros(2, 3))
     with pytest.raises(ValueError, match="not finite"):
         env.step(torch.full((2, 1, 3), float("nan")))
-    assert all(torch.equal(before[name], getattr(env, name)) for name in before)
+    assert all(torch.equal(before[name], getattr(env, name)) for name in env._SAVED)
 
 
 def test_omni_moves_in_each_direction():
@@ -185,7 +185,7 @@ def test_a_restore_repeats_the_same_steps(body):
     env.restore(saved)
     for a in actions:
         env.step(a)
-    assert all(torch.equal(first[name], getattr(env, name)) for name in first)
+    assert all(torch.equal(first[name], getattr(env, name)) for name in env._SAVED)
     with pytest.raises(ValueError, match="same world size"):
         WorkshopEnv(4, body, DEV).restore(saved)
 
@@ -274,3 +274,54 @@ def test_the_learner_updates_on_this_world(body):
         out = agent.update(prior, online)
     assert all(math.isfinite(float(v)) for v in out.values())
     runner.step("search", search_cfg=SearchConfig())
+
+
+def test_a_towed_crate_does_not_enter_the_body():
+    env = WorkshopEnv(64, "car", DEV, seed=4)
+    gen = torch.Generator().manual_seed(0)
+    touch = BODIES["car"].radius + env.cfg.crate_radius
+    limit = env.cfg.arena_half - env.cfg.crate_radius
+    towed = 0
+    for _ in range(400):
+        action = torch.rand(64, 1, 3, generator=gen) * 2 - 1
+        action[..., 2] = action[..., 2].abs()  # the car always wants to tow
+        env.step(action)
+        rows = (env.held >= 0).nonzero()[:, 0]
+        crate = env.crates[rows, env.held[rows]]
+        gap = torch.linalg.vector_norm(crate - env.robot[rows, :2], dim=-1)
+        assert bool((gap >= touch - 1e-4).all())
+        # The link has its length, but for a crate that the arena edge stopped in this step.
+        free = (crate.abs() < limit - 1e-4).all(dim=-1)
+        link = torch.linalg.vector_norm(crate - env.handle_point()[rows], dim=-1)
+        assert torch.allclose(link[free], torch.tensor(env.cfg.tow_link), atol=1e-4)
+        towed += len(rows)
+    assert towed > 1000  # the test saw many towed steps
+
+
+@pytest.mark.parametrize("body", ["diff", "dozer"])
+def test_a_restore_repeats_a_reset(body):
+    env = WorkshopEnv(8, body, DEV, seed=2)
+    env.step_count[:] = env.cfg.horizon - 10  # every scene ends inside the window
+    gen = torch.Generator().manual_seed(0)
+    actions = [torch.rand(8, 1, 3, generator=gen) * 2 - 1 for _ in range(30)]
+    saved = env.snapshot()
+    for a in actions:
+        env.step(a)
+    first = env.snapshot()
+    assert bool((env.step_count < 30).all())  # each scene started again
+    env.restore(saved)
+    for a in actions:
+        env.step(a)
+    assert all(torch.equal(first[name], getattr(env, name)) for name in env._SAVED)
+
+
+def test_state_returns_copies():
+    env = WorkshopEnv(2, "omni", DEV, ONE, seed=0)
+    place(env, (0.0, 0.0, 0.0), (0.6, 0.0))
+    env.step(act(env, 0.0, 0.0, 1.0))
+    state = env.state()
+    kept = {name: state[name].clone() for name in ("robot", "crates", "bays", "held")}
+    env.step(act(env, 1.0, 0.0, 1.0))
+    env.restore(env.snapshot(), torch.tensor([1]))
+    assert all(torch.equal(state[name], kept[name]) for name in kept)
+    assert not torch.equal(env.crates, kept["crates"])
