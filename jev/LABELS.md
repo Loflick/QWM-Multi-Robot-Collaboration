@@ -2,8 +2,8 @@
 
 Status on 2026-12-12: this file records a talk between Munish and Claude. It holds decisions of Munish
 in his own words, and proposals of Claude that are marked as proposals. No experiment has run. No code
-exists. The view of Logan is not recorded. The checks of prior work and of the simulator are running;
-sections 7 and 8 get their results.
+exists. The view of Logan is not recorded. Section 7 holds the check of prior work and section 8 the
+decision on the simulator, both of 2026-12-12.
 
 ## 1. Where this comes from
 
@@ -122,14 +122,128 @@ the robot fixes a failure with no training.
 
 ## 7. Prior work
 
-Not written yet. Three agents search on 2026-12-12, each told to refute: robot failure diagnosis and
-correction; rule memories of language agents and the System One class; the training claim from the
-side of reinforcement learning.
+Three agents searched on 2026-12-12 (26, 30, and 24 tool calls). Each had the instruction to refute and
+its own lens: robot failure diagnosis and correction; rule memories of language agents and the System
+One class; the training claim from the side of reinforcement learning. No agent saw the report of
+another. Most works of 2026 are read from the abstract only, and some older works from the memory of
+the agent. Check each source before a citation.
+
+The parts: P1 a label from a closed list. P2 the time of the first fault. P3 a probability that the
+system uses. P4 a correction through a planner penalty with no weight change. P5 a rule memory with
+measured evidence, promotion, and retirement. P6 escalation to training after repeated failures, with
+practice that restarts before the fault. P7 one failure list across robot bodies. P8 a higher final
+success than training alone.
+
+| Part | State | Nearest works (read mark) |
+|---|---|---|
+| P1, P2 | Published as typed failures and a located fault, with text output | RoboFAC, arXiv 2505.12224 (excerpt): 6 failure types, "failure locating", corrections to a VLA. AHA, arXiv 2410.00371 (excerpt): 7 modes. ViFailback, arXiv 2512.02787 (abstract): "Diagnose, Correct, and Learn". CorrectVLA, arXiv 2608.29967 (abstract): 4 modes |
+| P3 | Published for detection, not for a label list | VLA-Tug, arXiv 2611.08425 (abstract): calibrated detection, top-3 failure mode. JiL, arXiv 2611.30188 (abstract): a calibrated success probability schedules a takeover |
+| P4 | Published | Sharma and others, arXiv 2204.05186 (excerpt): a correction becomes a residual cost of a planner. Objectives as Policies, arXiv 2611.18298 (abstract): a VLM writes costs from a cost library. CorrectVLA: an action bias on a frozen policy. DoReMi, Code-as-Monitor, ReKep (memory) |
+| P5 | Published for the memory of language agents. Not found for a robot planner | BetaMem, arXiv 2610.26554 (full text, pages 10 to 12): one rule is promoted only if it beats a set gain on its failure class on held-out cases, other errors do not rise, and a canary test passes; rollback and versions. ExpeL, ACE (counters). arXiv 2610.17544 (abstract): a certificate of utility for each memory |
+| P6 | Published in parts | FAR, arXiv 2607.01111 (full text in part): a retry keeps the scene, and successful retries feed continual training; restart from a fixed start pose. Fail2Progress, arXiv 2509.01746; F4R, arXiv 2609.35575. For language agents: ELPO, arXiv 2602.09598 (abstract): rollouts find the first step with no recovery, and the updates focus there |
+| P7 | Not found with a correction | AHA and FailSafe generalize a failure model across arms. SnowBall, arXiv 2612.05284 (abstract): an experience library of one arm reused on two others. Failure taxonomies across bodies exist with no correction loop |
+| P8 | No support and no refutation found | DemoStart, arXiv 2409.06613 and OmniReset, arXiv 2603.15789 (large part of the text): restarts with no label lift the plateau of plain training from 0. "No Regrets", arXiv 2408.15099 (excerpt): a focus on failed levels does not beat random levels. Backplay and CAP report speed only |
+
+Not found after the three searches:
+
+- The join: a fixed list, the first fault, and a probability, read from a scene camera, that switch a
+  penalty written by a person in a planner over the robot's own learned model.
+- A rule that is retired because a later training made it unnecessary. The nearest work removes a
+  safety shield slowly after training (Carr and others, arXiv 2204.00755, excerpt).
+- One failure list of a task that serves several robot bodies, with a correction.
+- Escalation after a count of retries, with practice that restarts just before the first fault, and a
+  comparison against plain training at equal compute.
+
+What a reviewer will say.
+
+1. "The loop of diagnose, correct, and learn exists: ViFailback, RoboFAC, FAR, with a cost library."
+   The idea is a new join. No single part is new.
+2. "Labels are not necessary. Restarts from generic states lift the plateau."
+3. "Equal compute does not hold. Retries on one scene measure the best of several tries, and a search at
+   test time trades against training."
+4. "The rule file is BetaMem." Cite it and use its gate.
+
+Baselines that the claim needs, from the third agent:
+
+1. Plain training to its plateau at equal total compute: simulator steps, planner calls, and labeller
+   calls in one budget.
+2. The same number of retries with no label (new planner noise or a larger search).
+3. A restart from a random earlier step of the failed attempt, and restarts from generic states.
+4. A priority by learnability and a replay of failed scenes on the same scene pool.
+5. The planner with no penalty (PILOT, arXiv 2610.14335, is this planner without the label loop).
+6. A shuffled label.
+
+One limit from the same report: a penalty acts on predicted object states, so it cannot fix a failure
+that the learned model predicts wrongly.
 
 ## 8. Simulator, tasks, robots
 
-Not written yet. Munish: "You need to research and decide the simulator and 5 tasks with 5 robots."
-Two agents collect facts on 2026-12-12 against one requirement list. Claude decides.
+Munish: "You need to research and decide the simulator and 5 tasks with 5 robots." Two agents collected
+facts on 2026-12-12 against one requirement list (28 tool calls each). Claude made the decision of this
+section. Munish can change it.
 
-One fact is known. The 2D task of this repository does not fit as it is. Its task needs a team (the
-force of several robots moves the payload), so one robot cannot do it alone, and decision 8 fails.
+### 8.1 The facts
+
+| Group | Candidates | What rules them out |
+|---|---|---|
+| 3D robot benchmarks | ManiSkill3, ManiSkill-HAB, Isaac Lab, RoboCasa, BEHAVIOR-1K, Habitat 3, LIBERO, CALVIN, mjlab, MuJoCo Playground, Genesis | None ships five different robots that can each do five long tasks. None has a published result of learning its long tasks from scratch. The nearest, ManiSkill-HAB, trains separate skills with a dense reward, a perfect task planner, and a teleport for navigation, and no task passes 20 percent. Several have one robot or imitation only |
+| Suites with several bodies | Safety-Gymnasium (Point, Car, Racecar, Doggo, Ant on Goal, Button, Push, Circle) | The bodies fit a full grid, but none can hold an object, the tasks are short, the simulation runs on the CPU, and the documentation names no state restore |
+| 2D physics with free bodies | Kinetix | No bodies and no chains ship: we would build both. One objective (one shape touches another). Learning from scratch failed one of its levels in 1 billion steps. JAX has no GPU support on native Windows, and the second machine runs Windows |
+| Worlds for cooking or building | Craftax, Overcooked (JaxMARL), XLand-MiniGrid, MiniGrid, Mini-BEHAVIOR | One agent body. A body difference would be a change of the action set with no physics |
+
+The 2D task of this repository does not fit as it is. The payload needs a force above 3.5 and one pusher
+gives 1.0, so one robot cannot do the task alone, and decision 8 fails.
+
+### 8.2 The decision
+
+A new 2D world in the stack of this repository (PyTorch, many scenes in parallel on the GPU, a view from
+above). Working name: the workshop world. Reasons:
+
+1. Each public candidate breaks one decision of section 3 or more: five bodies that can each do every
+   task (8, 13), long tasks (13), or learning with the robot's own model inside our compute (15).
+2. The claim (decision 12) needs a plain training that reaches a real ceiling below 100 percent. With a
+   plain training at zero, any restart method lifts it, and the labels show nothing (section 7).
+3. The stack has what the loop needs: a learner with a learned model and a search (about 30 to 45
+   minutes for one training), exact save and restore (the state is a set of tensors), scripted
+   controllers for the check of decision 8, a renderer for a view from above (`perception/render.py`),
+   and it runs on both machines.
+
+The cost of this decision: the world is not a public benchmark. Three measures answer that. The task
+designs follow public tasks (a cooking chain as in Overcooked, key and door routes as in BabyAI). The
+world is released with the paper. One outside check on a public suite can follow later; the candidate
+is Safety-Gymnasium, because its five bodies fit a full grid.
+
+### 8.3 The five robots
+
+One robot acts in a scene. Nothing in the world blocks a team later (the point is not decided). Each
+body can move in the space and can handle an object. The bodies differ in how they move and how they
+hold.
+
+| Body | How it moves | How it handles an object | What goes wrong for it |
+|---|---|---|---|
+| Omni | In each direction | A grip at the front | The plain case |
+| Diff | Two wheels: it turns on the spot and cannot move sideways | A grip at the front | It must face the object |
+| Car | Steering with a turn radius; it can reverse | A hitch at the back: it tows | Wide turns, an object that swings out |
+| Dozer | Two wheels, wide, strong, slow | A blade: it pushes and cannot pull | An object that slips off or sits at a wall |
+| Reach | Slow, in each direction | A grip at the end of an arm that turns | A slow base, an arm that hits a wall |
+
+### 8.4 The five tasks
+
+Each task is a chain of steps with the reward at the end. Each layout must have a solution for the
+Dozer (push only) and for the Car (tow only). A scripted controller for each body shows that each scene
+has a solution, and its episodes are the prior data of the learner.
+
+| Task | Kind | Chain |
+|---|---|---|
+| Deliver | Moving things | Three crates, each to its own bay |
+| Route | Navigating a space | Pad A opens door 1, pad B opens door 2, reach the exit; a door closes after a time; a mover crosses a corridor |
+| Fetch | Navigation with moving things | Open a door, find the item in a room, bring it back through the door |
+| Cook | Cooking | Ingredient A to the pot, then ingredient B, wait until it is done and not longer, bring the dish to the counter |
+| Build | Building | Three parts into a frame in the order that keeps the next slot free |
+
+### 8.5 The first run
+
+Munish: "We can try a seed 0 for all 5 robots on on task." The task is Deliver. The run is a plain
+training of each body, seed 0, with no labels and no loop. It answers three questions: does each body
+learn the task, where is its ceiling, and how long does one training take. The world, the five bodies,
+the task Deliver, its scripted controllers, and a form of the learner for one robot must exist first.
