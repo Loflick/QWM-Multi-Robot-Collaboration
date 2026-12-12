@@ -1,0 +1,276 @@
+"""The workshop world: five bodies and the task Deliver. jev/WORKSHOP.md section 8."""
+
+import dataclasses
+import math
+
+import pytest
+import torch
+
+from qwm.belief import BeliefConfig
+from qwm.buffer import Buffer
+from qwm.rlpd import Agent, RLPDConfig
+from qwm.rollout import Runner
+from qwm.search import SearchConfig
+from qwm.workshop import BODIES, LOCAL_DIM, TARGET_DIM, WorkshopConfig, WorkshopEnv
+from qwm.workshop_script import WorkshopScript
+
+# The tests run on the CPU, so that they do not disturb a training on the GPU.
+DEV = "cpu"
+ONE = dataclasses.replace(WorkshopConfig(), num_crates=1)
+ALL = sorted(BODIES)
+HEADING = ["diff", "dozer", "reach"]
+
+
+def act(env: WorkshopEnv, a0: float = 0.0, a1: float = 0.0, a2: float = -1.0) -> torch.Tensor:
+    return torch.tensor([a0, a1, a2]).expand(env.num_envs, 1, 3).clone()
+
+
+def place(env: WorkshopEnv, robot, crate, bay=(3.0, 3.0)) -> None:
+    """Put the robot, the first crate, and its bay of every env at known places."""
+    env.robot[:] = torch.tensor(robot)
+    env.crates[:, 0] = torch.tensor(crate)
+    env.bays[:, 0] = torch.tensor(bay)
+    env.held[:] = -1
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_contract_with_the_learner(body):
+    env = WorkshopEnv(4, body, DEV, seed=0)
+    obs = env.reset()
+    assert obs["local"].shape == (4, 1, LOCAL_DIM) and obs["full"].shape == (4, 1, LOCAL_DIM)
+    assert obs["comm"].shape == (4, 1, 1) and bool(obs["comm"].all())
+    assert env.types.tolist() == [0] and env.local_dim == env.full_dim == LOCAL_DIM
+    obs, reward, terminated, truncated, info = env.step(act(env))
+    assert reward.shape == terminated.shape == truncated.shape == (4,)
+    for key in ("success", "final_local", "final_full", "final_pos_error", "final_angle_error"):
+        assert key in info
+    assert env.state()["decoder_target"].shape == (4, 1, TARGET_DIM)
+    assert torch.isfinite(obs["local"]).all()
+
+
+def test_bad_input_raises_and_changes_nothing():
+    with pytest.raises(ValueError, match="body must be one of"):
+        WorkshopEnv(2, "crane", DEV)
+    with pytest.raises(ValueError, match="num_crates"):
+        WorkshopEnv(2, "omni", DEV, dataclasses.replace(WorkshopConfig(), num_crates=4))
+    env = WorkshopEnv(2, "omni", DEV, seed=0)
+    before = env.snapshot()
+    with pytest.raises(ValueError, match="shape"):
+        env.step(torch.zeros(2, 3))
+    with pytest.raises(ValueError, match="not finite"):
+        env.step(torch.full((2, 1, 3), float("nan")))
+    assert all(torch.equal(before[name], getattr(env, name)) for name in before)
+
+
+def test_omni_moves_in_each_direction():
+    env = WorkshopEnv(2, "omni", DEV, ONE, seed=0)
+    place(env, (0.0, 0.0, 0.0), (3.0, -3.0))
+    env.step(act(env, 0.0, 1.0))
+    assert torch.allclose(env.robot[:, :2], torch.tensor([0.0, BODIES["omni"].v_max * ONE.dt]), atol=1e-5)
+    env.step(act(env, -1.0, 0.0))
+    assert torch.allclose(env.robot[:, 0], torch.tensor(-BODIES["omni"].v_max * ONE.dt), atol=1e-5)
+
+
+@pytest.mark.parametrize("body", HEADING)
+def test_a_body_with_a_heading_does_not_move_sideways(body):
+    env = WorkshopEnv(2, body, DEV, ONE, seed=0)
+    place(env, (0.0, 0.0, 0.0), (3.0, -3.0))
+    env.step(act(env, 0.0, 1.0))  # a turn on the spot
+    assert torch.allclose(env.robot[:, :2], torch.zeros(2, 2), atol=1e-6)
+    assert bool((env.robot[:, 2] > 0).all())
+    place(env, (0.0, 0.0, 0.0), (3.0, -3.0))
+    env.step(act(env, 1.0, 0.0))
+    assert torch.allclose(env.robot[:, 1], torch.zeros(2), atol=1e-6)
+    assert torch.allclose(env.robot[:, 0], torch.tensor(BODIES[body].v_max * ONE.dt), atol=1e-5)
+
+
+def test_the_car_has_a_turn_radius():
+    env = WorkshopEnv(1, "car", DEV, ONE, seed=0)
+    place(env, (0.0, 0.0, 0.0), (3.0, -3.0))
+    path, turned = 0.0, 0.0
+    for _ in range(4):
+        before = env.robot.clone()
+        env.step(act(env, 1.0, 1.0))
+        path += float(torch.linalg.vector_norm(env.robot[0, :2] - before[0, :2]))
+        turned += float(torch.atan2(torch.sin(env.robot[0, 2] - before[0, 2]), torch.cos(env.robot[0, 2] - before[0, 2])))
+    assert turned > 0
+    # The chord of each step is shorter than its arc, so this bound holds with a margin.
+    assert path / turned >= 0.70 * 0.95
+
+
+@pytest.mark.parametrize("body", ["omni", "diff", "reach"])
+def test_a_grip_holds_and_releases(body):
+    env = WorkshopEnv(2, body, DEV, ONE, seed=0)
+    ahead = BODIES[body].reach if body != "omni" else 0.6
+    place(env, (0.0, 0.0, 0.0), (ahead, 0.0))
+    for _ in range(3):
+        env.step(act(env, 1.0, 0.0, 1.0))
+    assert env.held.tolist() == [0, 0]
+    assert torch.allclose(env.crates[:, 0, 0] - env.robot[:, 0], torch.tensor(ahead), atol=1e-5)
+    env.step(act(env, 0.0, 0.0, -1.0))
+    left_at = env.crates.clone()
+    assert env.held.tolist() == [-1, -1]
+    env.step(act(env, -1.0, 0.0, -1.0))
+    assert torch.equal(env.crates, left_at)
+
+
+def test_a_towed_crate_stays_at_the_link_length():
+    env = WorkshopEnv(2, "car", DEV, ONE, seed=0)
+    place(env, (0.0, 0.0, 0.0), (-0.65, 0.0))
+    for _ in range(8):
+        env.step(act(env, 1.0, 0.5, 1.0))
+        link = torch.linalg.vector_norm(env.crates[:, 0] - env.handle_point(), dim=-1)
+        assert env.held.tolist() == [0, 0]
+        assert torch.allclose(link, torch.tensor(ONE.tow_link), atol=1e-4)
+
+
+def test_a_blade_pushes_and_does_not_pull():
+    env = WorkshopEnv(2, "dozer", DEV, ONE, seed=0)
+    place(env, (0.0, 0.0, 0.0), (1.0, 0.0))
+    for _ in range(6):
+        env.step(act(env, 1.0, 0.0))
+    pushed = env.crates[:, 0].clone()
+    # The crate settles between two discs of the blade, a little off the middle.
+    assert bool((pushed[:, 0] > 1.5).all()) and bool((pushed[:, 1].abs() < 0.2).all())
+    for _ in range(6):
+        env.step(act(env, -1.0, 0.0))
+    assert torch.equal(env.crates[:, 0], pushed)
+    assert bool((env.robot[:, 0] < pushed[:, 0] - 1.5).all())
+
+
+def test_a_robot_knocks_a_free_crate_out_of_its_bay():
+    env = WorkshopEnv(2, "omni", DEV, dataclasses.replace(WorkshopConfig(), num_crates=2), seed=0)
+    place(env, (0.0, 0.0, 0.0), (1.0, 0.0), bay=(1.0, 0.0))
+    env.crates[:, 1] = torch.tensor([-3.0, -3.0])
+    env.bays[:, 1] = torch.tensor([3.0, 3.0])
+    assert bool(env.in_bay()[:, 0].all())
+    for _ in range(4):
+        env.step(act(env, 1.0, 0.0))
+    assert not bool(env.in_bay()[:, 0].any())
+
+
+def test_success_needs_a_release():
+    env = WorkshopEnv(2, "omni", DEV, ONE, seed=0)
+    place(env, (0.0, 0.0, 0.0), (0.6, 0.0), bay=(0.6, 0.0))
+    _, reward, terminated, _, _ = env.step(act(env, 0.0, 0.0, 1.0))
+    assert env.held.tolist() == [0, 0] and not bool(terminated.any()) and float(reward.sum()) == 0.0
+    _, reward, terminated, _, info = env.step(act(env, 0.0, 0.0, -1.0))
+    assert bool(terminated.all()) and reward.tolist() == [1.0, 1.0] and bool(info["success"].all())
+    assert env.step_count.tolist() == [0, 0]  # the scene reset inside step
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_random_steps_stay_inside_the_arena(body):
+    env = WorkshopEnv(64, body, DEV, seed=1)
+    gen = torch.Generator().manual_seed(0)
+    for _ in range(2000):
+        env.step(torch.rand(64, 1, 3, generator=gen) * 2 - 1)
+    for tensor in (env.robot[:, :2], env.crates):
+        assert torch.isfinite(tensor).all()
+        assert float(tensor.abs().max()) <= env.cfg.arena_half + 1e-5
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_a_restore_repeats_the_same_steps(body):
+    env = WorkshopEnv(8, body, DEV, seed=2)
+    gen = torch.Generator().manual_seed(0)
+    actions = [torch.rand(8, 1, 3, generator=gen) * 2 - 1 for _ in range(50)]
+    saved = env.snapshot()
+    ended = torch.zeros(8, dtype=torch.bool)
+    for a in actions:
+        _, _, terminated, truncated, _ = env.step(a)
+        ended |= terminated | truncated
+    first = env.snapshot()
+    assert not bool(ended.any())  # a reset draws a new scene, which a restore does not repeat
+    env.restore(saved)
+    for a in actions:
+        env.step(a)
+    assert all(torch.equal(first[name], getattr(env, name)) for name in first)
+    with pytest.raises(ValueError, match="same world size"):
+        WorkshopEnv(4, body, DEV).restore(saved)
+
+
+def test_a_restore_of_some_rows_leaves_the_others():
+    env = WorkshopEnv(4, "diff", DEV, seed=2)
+    saved = env.snapshot()
+    for _ in range(5):
+        env.step(act(env, 1.0, 0.3))
+    moved = env.robot.clone()
+    env.restore(saved, torch.tensor([1, 3]))
+    assert torch.equal(env.robot[[1, 3]], saved["robot"][[1, 3]])
+    assert torch.equal(env.robot[[0, 2]], moved[[0, 2]])
+
+
+def test_the_same_seed_gives_the_same_scenes():
+    a, b, c = (WorkshopEnv(16, "diff", DEV, seed=s) for s in (5, 5, 6))
+    assert torch.equal(a.robot, b.robot) and torch.equal(a.crates, b.crates) and torch.equal(a.bays, b.bays)
+    assert not torch.equal(a.crates, c.crates)
+
+
+def test_layouts_keep_the_margins():
+    env = WorkshopEnv(4096, "diff", DEV, seed=0)
+    cfg = env.cfg
+    assert env.fallback_layouts < 0.01 * 4096
+    points = torch.cat((env.robot[:, None, :2], env.crates, env.bays), dim=1)
+    assert float(points.abs().max()) <= cfg.arena_half - cfg.edge_margin + 1e-5
+    gap = torch.cdist(points, points) + torch.eye(points.shape[1]) * 1e3
+    assert float(gap.min()) >= cfg.min_gap - 1e-5
+
+
+def test_the_fixed_layout_keeps_the_margins():
+    env = WorkshopEnv(4, "diff", DEV, dataclasses.replace(WorkshopConfig(), min_gap=9.0), seed=0)
+    assert env.fallback_layouts == 4  # no place has a gap of 9 m, so every scene gets the fixed layout
+    points = torch.cat((env.robot[:, None, :2], env.crates, env.bays), dim=1)
+    gap = torch.cdist(points, points) + torch.eye(points.shape[1]) * 1e3
+    assert float(gap.min()) >= WorkshopConfig().min_gap
+    assert float(points.abs().max()) <= env.cfg.arena_half - env.cfg.edge_margin
+
+
+def test_the_observation_names_the_next_target():
+    env = WorkshopEnv(1, "omni", DEV, dataclasses.replace(WorkshopConfig(), num_crates=2), seed=0)
+    place(env, (0.0, 0.0, 0.0), (1.0, 0.0), bay=(2.0, 2.0))
+    env.crates[:, 1] = torch.tensor([0.0, -2.0])
+    env.bays[:, 1] = torch.tensor([-2.0, -2.0])
+    local = env._observe()["local"][0, 0]
+    scale = env.cfg.arena_half
+    assert torch.allclose(local[5:7] * scale, torch.tensor([1.0, 0.0]), atol=1e-5)  # the nearest crate
+    assert torch.allclose(local[7:9], torch.tensor([1.0, 0.0]), atol=1e-5)
+    env.crates[:, 0] = env.bays[:, 0]  # crate 0 is in its bay, so crate 1 is the target
+    local = env._observe()["local"][0, 0]
+    assert torch.allclose(local[5:7] * scale, torch.tensor([0.0, -2.0]), atol=1e-5)
+    assert local[13] == 1.0 and local[18] == 0.0 and float(local[19:24].abs().sum()) == 0.0
+
+
+@pytest.mark.parametrize("body", ALL)
+@pytest.mark.parametrize("crates,floor", [(1, 0.9), (3, 0.7)])
+def test_the_script_solves_the_scenes(body, crates, floor):
+    env = WorkshopEnv(256, body, DEV, dataclasses.replace(WorkshopConfig(), num_crates=crates), seed=1)
+    script = WorkshopScript(env)
+    done = torch.zeros(256, dtype=torch.bool)
+    solved = torch.zeros(256, dtype=torch.bool)
+    for _ in range(env.cfg.horizon):
+        _, _, terminated, truncated, _ = env.step(script.act())
+        solved |= terminated & ~done
+        done |= terminated | truncated
+    assert bool(done.all())
+    assert float(solved.float().mean()) >= floor
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_the_learner_updates_on_this_world(body):
+    torch.manual_seed(0)
+    env = WorkshopEnv(4, body, DEV, seed=0)
+    agent = Agent(env.types, RLPDConfig(local_dim=env.local_dim), DEV)
+    prior = Buffer(4, 64, env.types, DEV, 0, env.local_dim)
+    scripted = Runner(env, prior, BeliefConfig(lag=1))
+    script = WorkshopScript(env, noise=0.2)
+    for _ in range(20):
+        scripted.step("scripted", scripted=script)
+    online = Buffer(4, 64, env.types, DEV, 0, env.local_dim)
+    runner = Runner(env, online, BeliefConfig(lag=1), agent.nets, "belief")
+    for _ in range(20):
+        runner.step("sample")
+    for _ in range(5):
+        out = agent.update(prior, online)
+    assert all(math.isfinite(float(v)) for v in out.values())
+    runner.step("search", search_cfg=SearchConfig())

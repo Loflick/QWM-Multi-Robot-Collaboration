@@ -12,7 +12,7 @@ import sys
 import torch
 
 sys.path.insert(0, os.path.dirname(__file__))
-from common import make_env, setup, write_json  # noqa: E402
+from common import SIM, make_env, setup, write_json  # noqa: E402
 
 from qwm.belief import BeliefConfig  # noqa: E402
 from qwm.buffer import Buffer  # noqa: E402
@@ -37,7 +37,12 @@ def main() -> None:
     types = env.types
     buf = Buffer(env.num_envs, args.steps, types, dev, env.full_dim, env.local_dim)
     runner = Runner(env, buf, BeliefConfig(lag=1))
-    ctrl = ScriptedController(env, noise=args.noise)
+    if SIM == "workshop":
+        from qwm.workshop_script import WorkshopScript
+
+        ctrl = WorkshopScript(env, noise=args.noise, seed=args.seed)
+    else:
+        ctrl = ScriptedController(env, noise=args.noise)
     successes = 0
     episodes = 0
     for t in range(args.steps):

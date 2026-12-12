@@ -85,8 +85,16 @@ def parse_opts(obj, text: str) -> dict:
 
 
 def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, device: str = "cuda"):
-    """Build the task on the simulator named by the QWM_SIM environment variable (2d or mjlab)."""
+    """Build the task on the simulator named by the QWM_SIM environment variable (2d, mjlab, or workshop)."""
     n = clamp_envs(num_envs, training)
+    if SIM == "workshop":
+        from qwm.workshop import WorkshopConfig, WorkshopEnv
+
+        # One robot of the body QWM_BODY. QWM_WS_OPTS="num_crates=1" overrides WorkshopConfig fields.
+        # The team option has no effect here. See jev/WORKSHOP.md.
+        ws = WorkshopConfig()
+        ws = dataclasses.replace(ws, **parse_opts(ws, os.environ.get("QWM_WS_OPTS", "")))
+        return WorkshopEnv(n, body=os.environ.get("QWM_BODY", "omni"), device=device, cfg=ws, seed=seed)
     if SIM == "mjlab" and env_config().num_movers:
         raise ValueError("The mover option exists on the 2D simulators only. Set QWM_SIM=2d, or remove num_movers.")
     if SIM == "mjlab" and env_config().object_record:
@@ -100,7 +108,7 @@ def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, 
             setattr(mj, key, value)
         return MjlabTransportEnv(n, team=parse_team(team), device=device, cfg=env_config(), seed=seed, mj=mj)
     if SIM not in ("2d", "2d_momentum"):
-        raise ValueError(f"QWM_SIM must be 2d, 2d_momentum, or mjlab, got {SIM}")
+        raise ValueError(f"QWM_SIM must be 2d, 2d_momentum, mjlab, or workshop, got {SIM}")
     return TransportEnv(n, team=parse_team(team), device=device, cfg=env_config(), seed=seed)
 
 

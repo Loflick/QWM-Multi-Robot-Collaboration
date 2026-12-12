@@ -1,6 +1,6 @@
 # The workshop world: design
 
-Status on 2026-12-12: design only. No code exists. `LABELS.md` section 8 holds the decision for this
+Status on 2026-12-12: the first build exists and its tests pass (section 10). No training has run. `LABELS.md` section 8 holds the decision for this
 world, the five bodies, and the five tasks. This document is the specification of the first build: the
 world, the five bodies, the task Deliver, and its scripted controllers. The other four tasks, the camera,
 the labels, and the loop are not in this build.
@@ -67,7 +67,7 @@ for a restart before the first fault.
 
 ## 3. The world
 
-- The arena is a square with half size 4.2 m and walls at its edge. Deliver has no inner wall.
+- The arena is a square with half size 4.5 m and walls at its edge. Deliver has no inner wall.
 - A crate is a disc of radius 0.3 m. A crate moves only when a robot pushes, carries, or tows it.
 - A bay is a point. A crate is in its bay when its centre is within 0.35 m of the bay.
 - A control step is 0.25 s and holds 2 physics steps. The horizon is 200 control steps (50 s).
@@ -87,7 +87,7 @@ One table holds each body. A new body is a new row.
 | `omni` | In each direction: velocity = top speed times (a0, a1). The heading does not change | 1.5 m/s | none | 0.20 m | grip | Grips a crate whose edge is within 0.15 m of the body, in each direction |
 | `diff` | Forward speed a0, turn rate a1 | 1.5 m/s | 2.0 rad/s | 0.20 m | grip | The grip point is 0.5 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
 | `car` | Forward speed a0, steering a1, wheel base 0.5 m, steering limit 0.6 rad | 1.8 m/s | radius of 0.73 m or more | 0.25 m | tow | The hitch is 0.25 m behind the centre; it takes a crate whose centre is within 0.45 m of the hitch; the crate follows at 0.6 m from the hitch |
-| `dozer` | Forward speed a0, turn rate a1 | 0.9 m/s | 1.2 rad/s | 0.35 m | push | A blade of 5 discs of radius 0.12 m across 1.0 m, 0.45 m ahead, with the two end discs 0.1 m further ahead. No grip. a2 has no effect |
+| `dozer` | Forward speed a0, turn rate a1 | 1.2 m/s | 1.6 rad/s | 0.35 m | push | A blade of 5 discs of radius 0.12 m across 1.0 m on a curve: the middle is 0.45 m ahead and the ends are 0.3 m further ahead. No grip. a2 has no effect |
 | `reach` | Forward speed a0, turn rate a1 | 1.0 m/s | 1.5 rad/s | 0.25 m | grip | The grip point is 1.2 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
 
 Rules for a handle.
@@ -107,7 +107,7 @@ Rules for a handle.
 - Success: each crate is in its bay at the same step and the robot holds none. The scene terminates with
   reward 1.
 - A crate in its bay is not fixed. The robot can push it out again.
-- Layout: the start of the robot, the crates, and the bays are uniform in the arena, each at 1.5 m or more
+- Layout: the start of the robot, the crates, and the bays are uniform in the arena, each at 1.8 m or more
   from the arena edge and at 1.1 m or more from each other point of the scene. The sampler places one
   point after the other, with up to 20 tries for a point. The margin from the edge
   leaves room for the dozer to get behind a crate and for the car to pull past a bay.
@@ -145,9 +145,11 @@ has one routine for each handle. Each routine works on the nearest crate that is
 - tow: drive to a point 0.9 m past the crate on the line from the robot through the crate, so that the
   hitch passes the crate; hold when the crate is in range; drive toward a point 1.2 m past the bay on the
   line from the crate through the bay; release when the crate is within 0.2 m of the bay.
-- push: go to the point 0.9 m behind the crate on the line from the bay through the crate, turn to face
-  the bay, drive forward until the crate is within 0.2 m of the bay, back off 0.7 m. When the crate is
-  more than 0.25 m off the line, go to the point behind the crate again.
+- push: go to the point 1.37 m behind the crate on the line from the bay through the crate, turn to face
+  the bay, drive forward with a limited turn until the crate is within 0.2 m of the bay, then reverse for
+  three steps. When the crate is more than 0.35 m off the line, go to the point behind the crate again.
+  The distance of 1.37 m keeps the crate outside the circle that the ends of the blade sweep in a turn
+  on the spot. The reverse needs a counter, which is the only memory of the controllers.
 
 `noise` adds Gaussian noise to the action, as `qwm/scripted.py` does. The controllers have two uses: their
 success shows that the scenes have a solution for each body (`LABELS.md` decision 8), and their episodes
@@ -190,4 +192,31 @@ What the run decides.
 
 ## 10. Measured values
 
-Empty until the build.
+Build of 2026-12-12. `tests/test_workshop.py`: 48 tests pass on the CPU in 23 s.
+
+Scripted success on 256 scenes, seed 1, no noise, and the mean count of control steps of a solved scene:
+
+| Body | 1 crate | 3 crates |
+|---|---|---|
+| `omni` | 1.000, 23 steps | 0.996, 70 steps |
+| `diff` | 1.000, 26 steps | 1.000, 80 steps |
+| `car` | 1.000, 26 steps | 0.973, 95 steps |
+| `dozer` | 1.000, 32 steps | 0.730, 118 steps |
+| `reach` | 1.000, 27 steps | 1.000, 83 steps |
+
+The sampler used no fixed layout in these runs.
+
+What the build changed against the first design.
+
+- Contacts have no friction. A flat blade let a crate slide off its end in a straight push, so the
+  blade is a curve now.
+- A turn on the spot at the first place behind the crate (0.97 m) knocked the crate with the end of the
+  blade. The place is at 1.37 m now, and the edge margin is 1.8 m so that this place is inside the
+  arena.
+- The dozer was too slow for three crates in 200 steps at 0.9 m/s. Its top speed is 1.2 m/s and its
+  turn rate is 1.6 rad/s.
+
+Known limit. The script of the dozer fails 27 percent of the scenes with three crates. In the scenes
+that were read, it had knocked a crate to the arena edge, where a body that only pushes cannot get
+behind it, or it ran out of time. So the script does not show a solution for each scene of the dozer.
+The prior data of the dozer hold fewer solved scenes than those of the other bodies.
