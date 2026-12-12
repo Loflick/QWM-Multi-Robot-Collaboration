@@ -18,12 +18,16 @@ without training show where a stale message matters
 (`e0/README.md`). A gap test refuted the first proposal for P2 and P3, and seven points wait for a
 decision (`e0/ORACLE.md` sections 5.6 and 5.7). Logan started the perception side (`perception/`).
 
+Change of direction on 2026-12-12 (afternoon): Munish said to drop the QWM integration and gave a new
+idea, which `LABELS.md` records. `DESIGN.md` is not rewritten yet.
+
 ## Files
 
 | File | Content |
 |---|---|
 | `DESIGN.md` | Problem, hypotheses J0 to J4, environment, the form of the model, experiments E0 to E6 with expected and hoped findings, controls, failure modes, open decisions |
 | `LOGAN.md` | The tasks for the second machine, with the scene format that both machines use |
+| `LABELS.md` | A new idea of Munish of 2026-12-12: a Jev model labels the failures of a robot from a fixed list for the task, and the labels drive a rule file and a practice loop. Record of the talk, with the decisions |
 | `LITERATURE.md` | The synthesis: what the literature decides for the design, the baselines to compare against, the nearest prior work for each part of the claim, the points that are not verified, and the reading list |
 | `literature/part_A_class_and_calibration.md` | 44 entries: the System One class, open training recipes, robot uses, calibration of a continuous output |
 | `literature/part_B_perception.md` | 63 entries: perception methods with speed and licence, data sets, metrics, uncertainty for motion |
