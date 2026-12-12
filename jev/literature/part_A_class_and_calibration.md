@@ -198,6 +198,86 @@ Geuter, Cheng and Alvarez-Melis show that answer-letter logits of open instructi
 | jev-highlight-cutter | scores of transcript segments for a highlight cut | interview transcripts | no |
 | S1Arena-MM | a benchmark, not a model (entry above) | image, video, audio | yes, as a benchmark task: a choice of motion direction, not a velocity |
 
+## A7. Works added by the agent pass of 2026-12-12
+
+Two agents searched on 2026-12-12. One mapped the works that use a model of the class with a robot, an
+embodied agent, or the training of a policy (26 tool calls). One collected the results on a probability
+that a decision maker acts on (30 tool calls). No person read an entry of this section in full. Most
+numbers are claims of the authors. Check each source before a citation.
+
+Read marks of this section: "summary" is a tool summary of the full text, "abstract" is the arXiv
+abstract page, "excerpt" is a search excerpt, "memory" is background knowledge of the agent with no
+read in this pass.
+
+### A7.1 Uses of the class with robots and in training
+
+| Work | Read | Role of the model | Use of the probability | Calibration test | Time for one call (claim) | Consumer |
+|---|---|---|---|---|---|---|
+| Code Owns the Simulation, Jev Owns the Evaluation, arXiv 2610.01834 v3 | summary | Scores options; coded lookahead or physics gives the effects; in one variant Jev is the policy on raw torques (ALFWorld, DM Control Stacker) | Argmax, averaged over option orders; a repeat call changes the probability by 0.04 and the choice in 12 percent | None | About 0.4 s over the API | Skill code, not trained |
+| ReSOAR, arXiv 2612.02952 | summary | Guards, gates, and reflexes for one humanoid | A threshold with no stated value; consecutive frames must agree | None | Mean 635 ms, median 580 ms (686 calls) | An interrupt hierarchy and a task graph, not trained |
+| RoboJev, arXiv 2610.33718 | summary | Judge of success or failure from robot video (LoRA on a 27B member) | Reward use and data filter use are proposed; the effect on policy learning is "not yet measured" | ECE and Brier on fixed sets only: 0.032 in its domain, 0.148 on unseen domains | Median 0.257 s on one H100 | None in a loop |
+| MemJev, arXiv 2611.35688 | summary | High-level policy: selects the subgoal and the object, with a visual memory (9B and 4B) | Argmax; training with cross-entropy | None | Median 158 ms on one RTX PRO 6000 | A frozen low-level policy, not trained together |
+| LATCH-VLA, arXiv 2612.01416 | summary | Judge of the event history (frozen VideoJev-4B) | Two option orders averaged; argmax, then a rank by p(Yes) | None | Not stated; a new query after 64 steps | The action expert of a VLA through goal tokens |
+| JEV-WAM, arXiv 2612.09104 | summary | Selects the next segment of a human demonstration, in closed loop (own model, 4B with LoRA) | Training with cross-entropy; the use at inference is not stated | None | "multi-second" for one control round | A world action model that trains apart |
+| Learning and Transferring Closed-Loop Robot Software, arXiv 2609.19906 v3 | summary | Finds target regions in images for generated robot code | Not stated | None | Not stated; the policy runs at 50 Hz | Generated code, not trained together |
+| jev-embodied-reward (repository) | README | Process reward: progress, neutral, regression as +1, 0, -1 (LIBERO, structured state) | Confidence filter off; an offline form uses the expectation | None | Not stated | DrQ-v2; no online result yet |
+| DM-PRM, arXiv 2611.27068 v2 | abstract | Process reward without tuning (ALFWorld, WebShop) | Yes and no probabilities, standardised, added to the advantage | None stated | Not stated | A 1.5B policy |
+| Actor, Judge, or Teacher?, arXiv 2611.17167 | abstract | Actor, judge, or teacher (reward) on text environments | Not stated | None stated | Not stated | A 1.5B policy: 72.8 to 82.9 percent |
+| RLiD, arXiv 2611.02455 | abstract | The policy itself, trained with RL "in the decision plane" | The option probabilities are the policy | None stated | Training: 12.7 H100 GPU hours | The environment |
+| Can Jev be Your Q or Policy in RL?, arXiv 2610.11692 | excerpt | A frozen Jev selects landmarks; a reached landmark gives an added reward | Not verified | Not verified | Not verified | PPO with RND |
+| The Value of Thinking, arXiv 2611.16961 | abstract | A learned gate between a fast path and a slow path; Jev is a baseline (MiniWoB) | A "value of thinking" against a price set for each request | None | 0.179 s for its 4B model, 0.652 s for Jev | A router that trains with a frozen backbone |
+
+Corrections to earlier entries of the record.
+
+- "Code Owns the Simulation" and arXiv 2610.01834 are one paper.
+- JevVLA is arXiv 2610.35010. It does not use Jev: "reproducing Jev's internal model is outside this scope".
+- "Learning Robot Metareasoning" (arXiv 2610.23662) names no model of the class.
+- `lgt/NEXT.md` section 4.10.1 states that a use for training was not found. This pass finds such uses
+  (RoboJev, jev-embodied-reward, DM-PRM, "Actor, Judge, or Teacher?", RLiD, arXiv 2610.11692). The
+  measured results are on text environments. On robots the reward use is proposed and not measured.
+- `LITERATURE.md` section 3.5 states that no robot work has a learned world model. In JEV-WAM the
+  consumer is a world action model that trains apart from the decision model.
+
+What the table shows.
+
+1. No work measures the calibration in closed loop. RoboJev alone reports ECE and Brier, on fixed sets.
+2. In the control loop the probability passes through an argmax or a threshold with no stated value.
+3. The training losses are cross-entropy. A Brier term appears only in arXiv 2612.07552, without a robot.
+4. Reward and judge uses on real robots are proposed and not measured.
+5. No work trains a consumer together with the model. No work studies an answer that is stale. ReSOAR
+   names network delay and a dropped connection as a failure.
+
+Not found: a robot use of NanoJev, Jev-Omni, OmniJev, or PlayJev. Not confirmed: a search excerpt says
+that a survey of robot reward models (arXiv 2611.20741) tested Jev 1.14. Not read: the survey arXiv
+2610.20442, the README files of the list repositories.
+
+### A7.2 A probability that a decision maker acts on
+
+| Group | Works (read mark) |
+|---|---|
+| (a) Calibration for a fixed decision maker | Decision calibration, arXiv 2107.05719 (excerpt); U-calibration, arXiv 2307.00168 (excerpt); Hu and Wu, arXiv 2404.13503 (excerpt); Omnipredictors, arXiv 2109.05389 (memory); Noarov and others, arXiv 2310.17651 (abstract); Kiyani and others, arXiv 2510.23471 (abstract) |
+| (b) Predictions that change the next inputs | Performative prediction, arXiv 2002.06673 (excerpt); Kim and Perdomo, arXiv 2210.01745 (excerpt); van Amsterdam and others, arXiv 2312.01210 (excerpt); calibrated model-based RL, arXiv 1906.08312 (excerpt); HopCast, arXiv 2501.16587 (excerpt); Huang and others, arXiv 2502.06221 (abstract); Preciado, arXiv 2611.21203 (abstract) |
+| (c) Coverage kept online in a control loop | Adaptive conformal inference, arXiv 2106.00170 (memory); Conformal PID, arXiv 2307.16895 (memory); conformal decision theory, arXiv 2310.05921 (excerpt); Dixit and others, arXiv 2212.00278 (abstract); SI-OCP, arXiv 2604.06058 (abstract); CoCoNav, arXiv 2608.07751 (abstract); Wang, Zhou, Dobriban, arXiv 2611.38217 (abstract); label delay: arXiv 2609.07251, 2611.17059, 2410.13115 (excerpts) |
+| (d) Tests with a language planner or a VLA | KnowNo, arXiv 2307.01928 (excerpt); CoFineLLM, arXiv 2511.06575 (excerpt); Zollo and Zemel, arXiv 2507.17383 (abstract); TD calibration, arXiv 2604.20472 (abstract); CalVLA, arXiv 2611.00394 (abstract); Jev in an agent harness, arXiv 2609.28940 (abstract; no calibration measure) |
+| (e) The age of a prediction | Omidi and others, arXiv 2611.07964 (abstract): a success model with the launch delay as an index has ECE 0.009 against 0.239, and a static model said 99 percent where 63 percent succeeded at 0.2 s latency on a real arm; Iqbal, arXiv 2611.26858 (abstract): a deadline for a stale plan; the repository SlowTrack (excerpt) |
+
+Statements of the agent.
+
+1. Decision calibration, U-calibration, or omniprediction makes "act on the forecast as given" near
+   optimal for a fixed decision maker, when the outcomes do not depend on the predictions. No result
+   covers a decision maker whose actions change the next inputs.
+2. Calibrated predictions exist when only the outcome depends on the prediction. They can be harmful.
+   No loss guarantee for a controller follows.
+3. Online conformal methods keep coverage or risk on a long-run average, also with a late label. No
+   result covers one step, or a sequence that the controller drives.
+4. The confidence of a VLA or of a language planner can be calibrated offline, for one task
+   distribution or for one fixed policy. No work tests a model of the class in closed loop.
+5. One robot study (arXiv 2611.07964) shows that a predictor without the delay as an input is
+   overconfident at 100 to 300 ms. No work tests the calibration of a typed answer against its age.
+
+A third agent (robotics that uses a judgment with a probability, without the class) was stopped before
+its report. That part is not covered.
+
 ## Not covered
 
 - No open recipe outputs a calibrated continuous value per object (for example a velocity with an interval). The full reads confirm this: Jeveration trains depth with ℓ1 and no variance, MJev-Spatial bins scalars as choices, and d3 `track` gives timed boxes with no velocity (A6).

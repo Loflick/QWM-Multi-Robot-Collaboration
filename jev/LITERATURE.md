@@ -155,6 +155,11 @@ No source gives a speed on an RTX 5090.
 - `system1-agents` uses a text game, not a robot.
 - "Code Owns the Simulation" finds that Jev fails when one call must predict and judge.
 - No robot work has more than one robot, a learned world model, or a motion estimate from the class.
+- Update of 2026-12-12 (an agent pass; summaries and abstracts only): `literature/part_A_class_and_calibration.md`
+  section A7 adds 13 works. The class is now used as a judge of success, as a process reward, as a
+  high-level policy, and with a world action model that trains apart (JEV-WAM). So "a learned world
+  model" above no longer holds. No work has more than one robot, and none measures the calibration in
+  closed loop.
 
 ## 4. Perception: objects with velocity
 
