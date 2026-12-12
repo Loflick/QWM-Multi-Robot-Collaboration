@@ -494,3 +494,51 @@ Source: `results/e0b_s0.json`. The hold values of the lag 8 teams are in the run
 - The limits of the lag 4 section hold here.
 - The message table caps the age at 8, so at lag 8 a late message and a message from a closed link
   have the same age (fact 6 of E0a).
+
+## E0b: the second training seed (2026-12-11, in progress)
+
+### Setting
+
+- Seed 1 of the base, lag 8, and lag 4 conditions, from commit `c014745`. The offline data have the
+  seed 1 too. The evaluation uses the same 2,048 episodes as for seed 0.
+- Done on 2026-12-11 at 21:30: the three conditions with slow movers, and the base condition with
+  fast movers. The rest of the fast movers and `2d` follow in the night.
+
+### Result
+
+Team success with the present roll, seed 0 / seed 1:
+
+| Variant | Team | lag 1 | lag 2 | lag 4 | lag 8 |
+|---|---|---|---|---|---|
+| movers slow | trained at lag 1 | 0.849 / 0.823 | 0.857 / 0.848 | 0.713 / 0.737 | 0.555 / 0.635 |
+| movers slow | trained at the lag of the test | | | 0.771 / 0.777 | 0.717 / 0.765 |
+| movers fast | trained at lag 1 | 0.518 / 0.867 | 0.556 / 0.888 | 0.451 / 0.846 | 0.343 / 0.815 |
+
+With hold, the slow mover teams of seed 1 that are trained at the lag of the test have 0.714 at lag 4
+and 0.757 at lag 8.
+
+Source: `results/e0b_s0.json`, `results/e0b_s1.json`.
+
+### Facts
+
+1. With slow movers the two seeds agree within 2.6 points at lag 1, lag 2, and lag 4, and for the team
+   trained at lag 4. At lag 8 they differ by 4.8 to 8.0 points.
+2. With slow movers a team that is trained and tested at the same lag loses success with the lag in
+   both seeds: 0.849, 0.771, 0.717 and 0.823, 0.777, 0.765 at lag 1, 4, 8. The mean loss is 6.2 points
+   at lag 4 and 9.5 points at lag 8.
+3. With fast movers the base team of seed 1 has 0.867 at lag 1. The base team of seed 0 (0.518) was a
+   failed training. It is the one clear failure in 16 trainings.
+4. The fast mover base team of seed 1 loses 2.1 points at lag 4 and 5.2 points at lag 8 without a
+   training at the lag. The slow mover base team of the same seed loses 8.6 and 18.8 points. So a
+   large loss of a lag 1 team at a longer lag is not a rule.
+5. The training evaluation of the slow mover team at lag 8, seed 1, rose from 0.28 to 0.65 in the last
+   2,000 steps. 12,000 steps do not end each training.
+
+### What it means
+
+- At lag 8 the room for a velocity is 6 to 13 points with slow movers, and about 5 points with fast
+  movers in the one good base training. J0 needs 5 points. A velocity must recover most of the room.
+- At lag 4 the room is 5 to 8 points with slow movers and about 2 points with fast movers.
+- The seed 0 rows of the fast mover base team do not describe the variant. Each comparison with them
+  in the sections above (the 38 and 42 points of the lag 4 and lag 8 teams) is void.
+- A rule for a failed training is not in `DESIGN.md`. The five seeds need one before they are read.
