@@ -572,3 +572,86 @@ Source: `results/e0b_s0.json`, `results/e0b_s1.json`.
 - The seed 0 rows of the fast mover base team do not describe the variant. Each comparison with them
   in the sections above (the 38 and 42 points of the lag 4 and lag 8 teams) is void.
 - A rule for a failed training is not in `DESIGN.md`. The five seeds need one before they are read.
+
+## E0b: the velocity in the own observation (P1), training seed 0 (2026-12-12)
+
+### Setting
+
+- P1 of `ORACLE.md` section 3: `object_record` is on. The local observation of each robot gains the
+  exact relative velocity of the payload and of the two nearest seen movers (9 columns).
+- One training at lag 1 for each variant, seed 0, commit `c014745`. The evaluation uses lag 1, 2, 4, 8
+  with the roll, and the same 2,048 episodes as the other conditions.
+- P1 does not move a message forward. The world model still rolls each message. P2 moves the record
+  of a message forward, and P2 has not run.
+
+### Result
+
+Team success with the roll, seed 0:
+
+| Variant | Team | lag 1 | lag 2 | lag 4 | lag 8 |
+|---|---|---|---|---|---|
+| `2d` | base (lag 1) | 0.839 | 0.806 | 0.652 | 0.528 |
+| `2d` | trained at the lag of the test | | | 0.845 | 0.785 |
+| `2d` | P1 (lag 1) | 0.793 | 0.744 | 0.771 | 0.671 |
+| `2d_momentum` | base (lag 1) | 0.557 | 0.502 | 0.373 | 0.318 |
+| `2d_momentum` | trained at the lag of the test | | | 0.568 | 0.571 |
+| `2d_momentum` | P1 (lag 1) | 0.504 | 0.500 | 0.478 | 0.438 |
+| movers slow | base (lag 1) | 0.849 | 0.857 | 0.713 | 0.555 |
+| movers slow | trained at the lag of the test | | | 0.771 | 0.717 |
+| movers slow | P1 (lag 1) | 0.775 | 0.778 | 0.692 | 0.582 |
+| movers fast | base (lag 1), failed training | 0.518 | 0.556 | 0.451 | 0.343 |
+| movers fast | trained at the lag of the test | | | 0.833 | 0.758 |
+| movers fast | P1 (lag 1) | 0.643 | 0.683 | 0.624 | 0.565 |
+
+P1 minus another team, in points. The interval of a base contrast resamples the episodes only:
+
+| Variant | P1 minus base, lag 1 | lag 4 | lag 8 | P1 minus the better roll, lag 4 | lag 8 |
+|---|---|---|---|---|---|
+| `2d` | -4.6 (-6.8 to -2.4) | +12.0 (+9.5 to +14.4) | +14.3 (+11.8 to +16.7) | -7.4 | -11.4 |
+| `2d_momentum` | -5.2 (-8.0 to -2.5) | +10.5 (+7.8 to +13.1) | +12.0 (+9.3 to +14.6) | -9.0 | -13.3 |
+| movers slow | -7.4 (-9.5 to -5.3) | -2.1 (-4.6 to +0.3) | +2.7 (+0.0 to +5.3) | -7.9 | -13.5 |
+| movers fast | void | void | void | -20.9 | -19.3 |
+
+"The better roll" is the better of the base team and the team trained at the lag of the test. It is
+the comparison of J0. Source: `results/e0b_s0.json`.
+
+### Facts
+
+1. Against the better roll, P1 is below at lag 4 and at lag 8 in each variant: 7.4 to 20.9 points at
+   lag 4, and 11.4 to 19.3 points at lag 8.
+2. Against the base team, which has the same training lag, P1 is above at lag 4 and lag 8 without
+   movers: 12.0 and 14.3 points in `2d`, 10.5 and 12.0 points in `2d_momentum`. With slow movers it is
+   not above (-2.1 and +2.7).
+3. The P1 team loses little from lag 1 to lag 4 without movers: 2.2 points in `2d` and 2.6 points in
+   `2d_momentum`. The base team loses 18.7 and 18.4 points. With slow movers the P1 team loses 8.3
+   points and the base team 13.6.
+4. At lag 1 the P1 team is below the base team in the three variants with a valid base: 4.6, 5.2, and
+   7.4 points. One training has a standard deviation of about 3.9 points, so a contrast of two
+   trainings has about 5.5. Three contrasts with one sign are a hint, not a result.
+5. In the training evaluation, which has no search, the P1 team is above the base team in `2d` (best
+   0.672 against 0.547). With search depth 2 it is below (0.793 against 0.839). The loss of the world
+   model at the end of the training is higher with P1 in each variant (0.0018 against 0.0011 in `2d`,
+   0.0033 against 0.0019 with slow movers). A possible cause: the record columns make the world model
+   less exact, and the search gains less. This is not tested.
+6. With fast movers the P1 team has 0.643 at lag 1. The good trainings of that variant have 0.867
+   (base, seed 1) and 0.833 (lag 4 team, seed 0).
+
+### What it means
+
+- P1 alone does not pass J0 in any variant for seed 0. It is 7 to 21 points below the comparison of
+  J0 at lag 4.
+- The stop rule of E0b is not decided by this. Two of the three oracle conditions have not run (P1
+  and P2; P1, P2, and P3), and their revised design waits for a decision (`ORACLE.md` section 5.7).
+- The comparison is not like for like. The P1 team trains at lag 1, and the better roll trains at the
+  lag of the test. A P1 team that trains at the lag of the test is not in the design.
+- If the value of the P1 team at lag 1 is its upper limit, then a P1 team without any loss from the
+  lag has -5.2 (`2d`), -6.4 (`2d_momentum`), and +0.4 (slow movers) points against the better roll at
+  lag 4, and +0.8, -6.7, and +5.8 points at lag 8. So the loss of P1 at lag 1 uses up the room. More
+  seeds must show if that loss is real.
+- A velocity in the own observation makes a lag 1 team tolerant of a lag that it did not train with,
+  in the variants without movers. A plain team that trains at the lag is better still.
+
+### Limits
+
+- One training seed. Each contrast of two teams holds the training noise of fact 4.
+- The fast mover row has no valid base for seed 0.
