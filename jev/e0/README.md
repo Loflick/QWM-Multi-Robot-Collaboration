@@ -718,3 +718,24 @@ Team success with the roll, search depth 2, 2,048 episodes, each team at the lag
   standard deviation of about 3.9 points.
 - The CPU evaluations ran beside the GPU trainings and made them about two times slower.
 
+
+## E0b: the teams trained at lag 2, training seed 0 (2026-12-12)
+
+The last queue of E0b trained one team at lag 2 for each variant (12,000 steps, seed 0) and evaluated it
+at lag 2 with the roll (2,048 episodes, search depth 2). `results/e0b_s0.json` holds the rows.
+
+| Variant | Team trained at lag 1, at lag 1 | Team trained at lag 1, at lag 2 | Team trained at lag 2, at lag 2 |
+|---|---|---|---|
+| `2d` | 0.839 | 0.806 | 0.832 |
+| `2d_momentum` | 0.557 | 0.502 | 0.543 |
+| movers slow | 0.849 | 0.857 | 0.803 |
+| movers fast | 0.518 (training failed) | 0.556 | 0.887 |
+
+- In `2d` and `2d_momentum` the team trained at lag 2 is within 1.4 points of the lag 1 team at lag 1.
+- With slow movers it is 4.6 points below. One training has a standard deviation of about 3.9 points, and
+  the longer training of the section above removes a larger loss at lag 4 and lag 8. So this value does
+  not show a loss from the delay.
+- With fast movers the lag 1 training failed, so the row has no reference.
+
+This completes seed 0 of E0b for the rows hold, roll, roll at the lag, and P1. On 2026-12-12 Munish
+moved the work to the idea of `../LABELS.md`. No further E0b run is planned.
