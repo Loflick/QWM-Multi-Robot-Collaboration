@@ -8,6 +8,11 @@ Since 2026-12-12 the active direction is another one: a model that labels the fa
 fixed list for the task (`LABELS.md`), on a new 2D world (`WORKSHOP.md`). The status below first
 describes the earlier direction and then the change.
 
+**SECOND IDEA, 2026-12-13 (`SECOND_IDEA_WIFI.md`).** Munish named a second idea: data sets for
+robot simulation from Wi-Fi sensing of people who do household tasks at home. It is the idea to come
+back to when the labels work does not give a result: a possible pivot for ICML, or a second paper.
+The labels work stays the active direction.
+
 Status on 2026-12-12: the literature is read in full (`LITERATURE.md` section 1). E0a ran. The mover
 option, the oracle path P1, and the first form of P2 are built. E0b runs on the first machine
 (`e0/e0b_queue.sh`); for seed 0 an old message costs each team trained at lag 1 7 to 19
@@ -41,6 +46,7 @@ loop are in `LABELS.md` section 9.
 | `DESIGN.md` | Problem, hypotheses J0 to J4, environment, the form of the model, experiments E0 to E6 with expected and hoped findings, controls, failure modes, open decisions |
 | `LOGAN.md` | The tasks for the second machine, with the scene format that both machines use |
 | `LABELS.md` | A new idea of Munish of 2026-12-12: a Jev model labels the failures of a robot from a fixed list for the task, and the labels drive a rule file and a practice loop. Record of the talk, with the decisions |
+| `SECOND_IDEA_WIFI.md` | **The second idea**, of Munish, of 2026-12-13: robot simulation data from Wi-Fi sensing of people at home. A possible pivot or a second paper. Nothing is built; the file holds the idea in his words, the prior work, and the open questions |
 | `design/` | The design files of 2026-12-13 for the three pieces of `LABELS.md` decision 30: the task seam and the kit, the four new tasks (Route, Fetch, Cook, Build), the fixed camera, and the planner hook for a penalty. Not built yet. `design/README.md` holds the index and the frame decisions |
 | `WORKSHOP.md` | The workshop world for the idea of `LABELS.md`: the contract with the learner, five bodies, the task Deliver, scripted controllers, tests, the result of the first run (section 11), the walls and pillars (section 12), and the result of the door run (section 13) |
 | `workshop/first_run.sh`, `workshop/first_run_summary.py`, `workshop/results/` | The run script of the five bodies, the script that collects the numbers of a run, and the numbers of the two runs |
