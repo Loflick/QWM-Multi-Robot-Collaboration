@@ -597,3 +597,41 @@ The settings of the two new baselines are those of the Deliver baseline: seed 0,
 steps, the stop rule with a window of 12,000 steps and a gain of 0.01, a sampled action in the
 evaluation during the training, the checkpoint selection scenes 2000 and the rule selection scenes
 3000. The option lines of the tasks are in `jev/design/ROUTE.md` and `jev/design/COOK.md`.
+
+### 10.7 The labelling model: options (search of 2026-12-13, question 5 of section 9)
+
+Munish accepts a paid service for the labeller (decision 34) and asked for options. Three agents
+searched, each from primary sources: the hosted Jev API of its maker, the open models of the class
+that run on one RTX 5090, and general vision models. Read marks: FT a page read in full, EX an
+excerpt or a page read through a summary, SN a search snippet, MEM the memory of an agent. Check
+each source before a citation. No option is decided.
+
+The job: 1 to 8 frames of a clip from the camera, a list of 4 to 8 labels for the task, one choice
+with a probability, and if possible the time of the first fault as a second question.
+
+| Option | Model | Cost | What fits | What does not fit or is not known |
+|---|---|---|---|---|
+| A. The hosted Jev model, as it comes | `jev-1.14.0` of TypeSafe (FT) | $0.042 for a million input tokens, output free; the tokens of an image are not stated, so 10,000 calls with 8 frames are $0.5 to $5 (an estimate) | A list of frames with `seconds_ago` is the maker's own pattern "What changed". A Choice has up to 255 options and returns a probability for each. A second question in the same call costs almost nothing | Each image side must be 280 to 1568 px, so the camera must draw at 280 px or more. Image input is a preview that "can change between releases". The maker warns that "none of the above" "may not work well", that the order of the options pulls the answer to the first, and that the model is weak with numbers. No calibration on pictures is published. The terms forbid training a model that imitates the output. Retirement of a version is not stated |
+| B. An open model of the class, trained on our clips | OneJev-0.8B with the PlayJev recipe (Apache-2.0, public training code, held-out calibration error about 0.02, EX and file reads); or OmniJev 0.8B or 4B through a public trainer with LoRA at about 14 GiB (EX) | GPU hours on one 5090; an agent estimates 3 to 5 hours for 100,000 clips (MEM, not measured) | The exact labels of the written tests are free training data. The weights stay ours, so a result can be repeated. The probability comes from the model itself. Train on four bodies and test on the fifth | Training work. Whether the calibration holds on a body or a task that the model did not see is not known. The frame limit of OneJev is not stated |
+| C. A general hosted vision model, as it comes | Claude Haiku 5.5, `gpt-6-luna`, or `gemini-3.5-flash-lite` for volume; Claude Sonnet 5.5 or Opus 5.5 as a strong reference (FT and EX) | 10,000 calls with 8 frames of 224 px: about $1.3 for Haiku 5.5 or `gpt-6-luna`, $4 to $9 for the Gemini model, $25 for Sonnet 5.5, $50 for Opus 5.5; a batch is half price | No training. It reads any list. An answer from a fixed list is guaranteed by the service | No probability of the answer is documented for the Claude and OpenAI models, so a confidence needs 5 to 10 calls for each clip and is coarse. Published results: general models as they come are weak at the choice of a failure type (below) |
+| D. An open general vision model, trained on our clips | Qwen3-VL-8B or a Gemma 4 model with LoRA (EX, SN) | GPU hours | This is what the failure labelling papers did. The probability comes from the model | Not a model of the Jev class. A LoRA recipe on 32 GB is not documented for the newest models |
+
+What the published works on failure labelling show (EX; the column mapping of one table was
+inferred by the reader):
+
+- RoboFAC (arXiv 2505.12224): a model trained on the task reaches 63.8 percent on a choice among
+  six failure types in simulation. GPT-4o reaches 21.1 and Gemini-2.0 reaches 27.1 as they come.
+- FailBench (arXiv 2609.03611): of 13 detectors of success or failure, the best has a balanced
+  accuracy of 0.77, and "Models fine-tuned for failure detection consistently underperform
+  general-purpose VLMs" outside their own data.
+- A benchmark of the class with robot failure data gives the 27B models of the class 60 to 64
+  percent as they come (file reads of 2026-12-10).
+
+So a model trained on its own kind of data wins there by a wide margin, and it can lose on other
+data. Our test of a fifth body measures exactly that.
+
+The lean of Claude, not a decision: use A and B together, keep the exact labels of the written
+tests as the upper bound, and add one model of C as a baseline for a few dollars. A is "a Jev
+model labels failures" with no training and can start at once. B is the open form that another
+group can repeat. A first test needs no label list: questions whose answer the simulator knows
+(does the robot hold a crate, in which room is it), at 280 px, with 1, 4, and 8 frames.
