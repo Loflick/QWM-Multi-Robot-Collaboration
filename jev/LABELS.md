@@ -58,12 +58,18 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 23 | The page of clips for the notes | The page keeps one short line on how each body works. | "Go with 1." (2026-12-13; option 1 of Claude was to keep the lines, because they say how a robot works and not what went wrong, and both persons read the same lines) |
 | 24 | The small room above the baseline | The task stays as it is. A larger scale follows only after a positive result. | "Let's keep the small room, we can always scale up if we get positive results" (2026-12-13; the answer to point 1 of section 10.5) |
 | 25 | Which model predicts the move for the read-out of decision 19 | The small motion model (`move_action` of `readout.py`). The present pose is the pose that the robot observes. | "It has to be B." (2026-12-13; B in the table of Claude of that day was the small motion model, and A was the world model of the planner. A run with A as a comparison is not decided. Munish wants an answer to the objection that the motion model is a second model beside the planner.) |
+| 26 | An ablation for the motion model | The work goes on with the motion model of decision 25. An ablation experiment must show that the gain comes from the labels and not from the motion model. Its design comes later. | "We'll push forward with the solution. We need to run an ablation experiment to show that the gains come from the labels not the outside model but that can be designed later." (2026-12-13) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
 select it. "Flatten" needs a stop rule with a number, and no number is set.
 
 Not decided by Munish:
+
+- An answer to the objection "the penalty does not read the own prediction of the robot, because
+  the motion model is a second model beside the planner". Munish on 2026-12-13: "Version 1 but
+  version 2 made me even more worried." Version 1 is "the gain comes from the model and not from
+  the labels" (decision 26 answers it with an ablation). Version 2 is this objection.
 
 - One robot or a team. "I'm not decided on that yet."
 - A failure that fits no label. "I'm not sure what to do if it fits no label. We could either opt to
