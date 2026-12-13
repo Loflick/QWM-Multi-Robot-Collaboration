@@ -90,6 +90,7 @@ class Cook(Task):
             "prev_held": long.clone() - 1,
             "events": torch.zeros(e, len(EVENTS), dtype=torch.bool, device=d),
             "event_crate": long.clone() - 1,  # the crate of latch_on, latch_off, and drop_miss, else -1
+            "event_place": torch.zeros(e, 2, device=d),  # the place of event_crate before the rules move it
         }
 
     def gaps(self, env: WorkshopEnv) -> Tensor:
@@ -103,7 +104,7 @@ class Cook(Task):
         env.counter[mask] = points[:, 3]
         env.crates[mask] = torch.stack((points[:, 1], points[:, 2], pot), dim=1)
         env.crate_on[mask, DISH] = False
-        for name in ("stage", "timer", "fault", "events"):
+        for name in ("stage", "timer", "fault", "events", "event_place"):
             getattr(env, name)[mask] = 0
         env.prev_held[mask] = -1
         env.event_crate[mask] = -1
@@ -124,6 +125,15 @@ class Cook(Task):
         b_in = (stage == 1) & free[:, B] & near[:, B]
         stage, timer = torch.where(b_in, 2, stage), torch.where(b_in, 0, timer)
 
+        # latch_off and drop_miss fire for each loss of the hold, also for a tow link that breaks.
+        # The core gives no flag for a link break yet, so drop_miss also holds a link break of the car.
+        latch_on = (held >= 0) & (prev < 0)
+        latch_off = (prev >= 0) & (held != prev)
+        event_crate = torch.where(latch_on, held, torch.where(latch_off, prev, torch.full_like(prev, -1)))
+        # The place comes before the move below, because an absorbed ingredient moves to the pot centre.
+        place = env.crates[env._rows, event_crate.clamp(min=0)]
+        env.event_place = torch.where((event_crate >= 0)[:, None], place, torch.zeros_like(place))
+
         # An ingredient that goes off rests at the pot centre. The dish spawns there.
         moved = torch.stack((a_in, b_in, b_in), dim=1)
         env.crates = torch.where(moved[..., None], env.pot[:, None, :], env.crates)
@@ -142,8 +152,6 @@ class Cook(Task):
         env.stage, env.timer = stage, timer
         env.fault = torch.where(wrong, WRONG_ORDER, torch.where(raw, RAW, torch.where(burnt, BURNT, NO_FAULT)))
 
-        latch_on = (held >= 0) & (prev < 0)
-        latch_off = (prev >= 0) & (held != prev)
         let_go = prev.clamp(min=0)
         ingredient_miss = (prev < DISH) & ~near[env._rows, let_go]
         counter_miss = (prev == DISH) & (stage == 4) & (_dist(env.crates[:, DISH], env.counter) > C.COUNTER_TOL)
@@ -155,7 +163,7 @@ class Cook(Task):
             "drop_miss": latch_off & (ingredient_miss | counter_miss),
         }
         env.events = torch.stack([flags[k] for k in EVENTS], dim=1)
-        env.event_crate = torch.where(latch_on, held, torch.where(latch_off, prev, torch.full_like(prev, -1)))
+        env.event_crate = event_crate
         env.prev_held = held.clone()
         return env.fault > NO_FAULT
 
@@ -205,10 +213,8 @@ class Cook(Task):
         state = {name: getattr(env, name).clone() for name in ("stage", "timer", "fault", "pot", "counter")}
         for k, name in enumerate(EVENTS):
             state[name] = env.events[:, k].clone()
-        has = env.event_crate >= 0
-        place = env.crates[env._rows, env.event_crate.clamp(min=0)]
         state["event_crate"] = env.event_crate.clone()
-        state["event_place"] = torch.where(has[:, None], place, torch.zeros_like(place))
+        state["event_place"] = env.event_place.clone()
         return state
 
     def final(self, env: WorkshopEnv) -> dict[str, Tensor]:

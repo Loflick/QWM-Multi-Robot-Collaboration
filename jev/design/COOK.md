@@ -64,8 +64,9 @@ Crates: index 0 is ingredient A, index 1 is ingredient B, index 2 is the dish.
 | `fault` | task | [E] long | 0 none, 1 wrong order, 2 raw, 3 burnt. Set at the step of a failed end |
 | `prev_held` | task | [E] long | The held crate at the end of the last step, for the event flags |
 
-The core parks an absent crate at the pot centre. Absent crates must not enter the contact, the
-latch, the detour of the script, or the observation.
+The task puts an absent crate at the pot centre: the reset puts the dish there, and the rules move
+an ingredient there when it goes off. Absent crates must not enter the contact, the latch, the
+detour of the script, or the observation.
 
 Constants (FD7, a frozen dataclass in the task file):
 
@@ -246,8 +247,13 @@ step ([E] bool):
 - `wrong_order`, `raw_out`, `burnt`: one for each fault.
 - `entered_by_push`: an ingredient entered, and `prev_held` was not that crate.
 - `dish_spawn`, `cook_done`, `dish_out`, `success`.
-- `latch_on`, `latch_off`, with the place of the crate.
+- `latch_on`, `latch_off`, with the place of the crate before the rules move it. An ingredient
+  that goes into the pot moves to the pot centre, so the place is the place of the release.
 - `drop_miss`: a release outside `POT_IN` (ingredient) or outside `COUNTER_TOL` (dish in stage 4).
+
+`latch_off` and `drop_miss` fire for each loss of the hold, also for a tow link that breaks. The
+core gives no flag for a link break yet. Until it does, `drop_miss` also holds a link break of the
+car.
 
 Generic flags that the core gives: link break, knock (a free crate moved by contact by more than
 0.05 m), blocked (the robot moved less than 0.02 m under a drive action).
@@ -272,12 +278,13 @@ Generic flags that the core gives: link break, knock (a free crate moved by cont
 
 1. Contract: the shapes of the core with T = 29 for each body.
 2. Absent crates: no contact, no latch, no push, no detour. A drive over the pot moves nothing.
+   This holds for the dish before it appears, and for A and B after they went into the pot.
 3. Each rule of section 4 in an aimed case:
    - A into the pot gives stage 1;
    - B first ends the scene as failed with fault 1;
    - B after A gives stage 2 and the dish at the pot centre;
    - a held crate over the pot is not absorbed;
-   - a push-in counts;
+   - a push-in counts: A in stage 0 gives stage 1, B in stage 1 gives stage 2 and the dish;
    - A and B in one step give stage 2;
    - the dish out at the step of done gives raw;
    - `T_COOK` gives done;
@@ -298,7 +305,9 @@ Generic flags that the core gives: link break, knock (a free crate moved by cont
    each body. Record the share of the car separately (section 8).
 10. Observation: each task column, `decoder_target`, and columns 5:9 equal the values that the
     test computes from the tensors and section 7.
-11. Each event flag of section 11 fires in its aimed case, and in no other case of test 3.
+11. Each event flag of section 11 fires in its aimed case, and in no other case of test 3. The
+    place of a latch event is the place where the test put the crate. B knocked in first gives
+    `wrong_order` and `entered_by_push`.
 12. Deliver: its tensors are equal bit for bit before and after the build.
 13. Learner: for each body, 5 updates of the learner run on the CPU with Cook.
 
@@ -335,6 +344,16 @@ and burnt.
   3 of 256 dishes are raw. Each raw dish of the car and of `reach` leaves the pot while the robot
   holds it in TAKE, 12 to 20 steps into the wait. The speed cap does not cap the noise or the
   turn, so the noise turns the arm and moves the dish (1.2 m arm for `reach`).
+- Test 9 asserts the car on its own: raw below 0.02 with no noise (measured 0). The fault shares
+  with noise 0.2 are values, not a test limit: `omni` 0, `diff` 0, `car` raw 0.012 (3 of 256),
+  `reach` raw 0.070 (18 of 256), `fork` 0. Wrong order and burnt are 0 for each body.
+- Known limit (review of 2026-12-13): in TAKE the speed cap limits the drive only, not the turn
+  and not the noise. So with noise 0.2 the long arm of `reach` swings the dish out of the pot in
+  about 0.07 of the scripted scenes. In each of the 18 raw dishes of the review, the robot held the
+  dish, moved 0.02 to 0.32 m, and turned 0.42 to 0.70 rad, 11 to 19 steps into the wait. The
+  script does not change: the prior data of a learner hold these ends.
+- A record frame of `jev/workshop/record_scenes.py` holds each value that `Cook.draw` needs. A
+  test draws one frame from the record and from `state()` at the same step and gets equal pixels.
 - The scenes with no success and no fault end at the horizon. Most of them stop in stage 0, 1, or
   4, on a leg, as in Deliver.
 - Layout: 4,096 resets keep each gap of section 2. 9.5 % of the scenes need a second sampling
@@ -346,12 +365,17 @@ Choices of the build that this file did not fix:
 - An ingredient that goes off rests at the pot centre. The task moves it there, not the core.
 - `entered_by_push` also fires for B that enters an empty pot without a release (the wrong order
   of section 9, "B knocked in").
-- The event flags are one task tensor `events` [E, 13] and `event_crate` [E]. `extra_state` gives
-  each flag by name, and `event_crate` and `event_place` for `latch_on`, `latch_off`, and
+- The event flags are one task tensor `events` [E, 13], with `event_crate` [E] and `event_place`
+  [E, 2]. The rules write `event_place` before they move an ingredient into the pot. `extra_state`
+  gives each flag by name, and `event_crate` and `event_place` for `latch_on`, `latch_off`, and
   `drop_miss`.
 - The colours of section 12 are a table `PAINT` in the task file. They have no palette check.
 - The map `door` uses the constants `WALL_HALF` and `DOOR_HALF` of the task file. Cook reads no
   field outside CORE_FIELDS, so `door_half` or `wall_half` in the run options raises ValueError.
 
-Open: the core gives no generic flags (link break, knock, blocked) of section 11. A later step of
-the core or of the label tool must add them.
+Open:
+
+- The core gives no generic flags (link break, knock, blocked) of section 11. A later step of the
+  core or of the label tool must add them.
+- Until the core gives the link break flag, `latch_off` and `drop_miss` also fire when the tow link
+  of the car breaks. When the flag comes, `drop_miss` must exclude a link break (section 11).

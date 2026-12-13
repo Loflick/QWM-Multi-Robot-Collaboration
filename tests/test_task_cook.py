@@ -52,6 +52,7 @@ def put(env, robot, a=FAR_A, b=FAR_B, dish=P, stage=0, timer=0, held=-1) -> None
     env.pillars[:] = torch.tensor(PILLARS)
     crates = torch.tensor([a, b, dish])
     env.crates[:] = crates
+    env.aimed = crates  # the places where the test put the crates, for the place check of test 11
     env.crate_on[:] = torch.tensor([stage == 0, stage <= 1, stage >= 2])
     env.stage[:], env.timer[:], env.fault[:], env.step_count[:] = stage, timer, 0, 0
     env.held[:], env.prev_held[:] = held, held
@@ -73,7 +74,7 @@ def fired(env) -> set[str]:
 
 def case_a_in():
     env = make()
-    put(env, add(P, 0.55), a=P, held=A)
+    put(env, add(P, 0.85), a=add(P, 0.3), held=A)
     return env, env.step(act(env, 0, 0, -1))[4], []
 
 
@@ -85,7 +86,7 @@ def case_wrong_order():
 
 def case_b_in():
     env = make()
-    put(env, add(P, 0.55), a=P, b=P, stage=1, held=B)
+    put(env, add(P, 0.85), a=P, b=add(P, 0.3), stage=1, held=B)
     return env, env.step(act(env, 0, 0, -1))[4], []
 
 
@@ -99,6 +100,18 @@ def case_push_in():
     env = make()
     put(env, add(P, -1.0), a=add(P, -0.55))
     return env, env.step(act(env, 1, 0, -1))[4], []
+
+
+def case_push_in_b():
+    env = make()
+    put(env, add(P, -1.0), a=P, b=add(P, -0.55), stage=1)
+    return env, env.step(act(env, 1, 0, -1))[4], []
+
+
+def case_knock_in_b_first():
+    env = make()
+    put(env, add(P, -1.0), b=add(P, -0.55))
+    return env, env.step(act(env, 1, 0, -1)), []
 
 
 def case_a_and_b():
@@ -172,6 +185,8 @@ FLAGS = {
     case_b_in: {"b_in", "dish_spawn", "latch_off"},
     case_held_over_pot: set(),
     case_push_in: {"a_in", "entered_by_push"},
+    case_push_in_b: {"b_in", "dish_spawn", "entered_by_push"},
+    case_knock_in_b_first: {"wrong_order", "entered_by_push"},
     case_a_and_b: {"a_in", "b_in", "dish_spawn", "entered_by_push"},
     case_raw_at_done: {"raw_out"},
     case_cook_done: {"cook_done"},
@@ -228,6 +243,16 @@ def test_2_absent_crates_take_no_part(body):
     assert not bool(others[:, DISH].any())  # no detour round the absent dish
     sub = env.task.subgoal(env)
     assert int(sub.crate[0]) == A and not bool(sub.settled.any())
+    # A and B after they went into the pot: absent at the pot centre. The dish is away from the drive.
+    put(env, add(P, -1.2), a=P, b=P, dish=FAR_B, stage=4)
+    for _ in range(8):
+        env.step(act(env, 1, 0, 1))
+        assert int(env.held[0]) == -1 and int(env.stage[0]) == 4
+    assert torch.equal(env.crates[0, :DISH], torch.tensor([P, P]))
+    assert float(env.robot[0, 0]) > P[0] + 0.3
+    script = WorkshopScript(env)
+    script.act()
+    assert not bool(script._scene()[4][:, :DISH].any())
 
 
 # ---- 3. rules ---------------------------------------------------------------------------------
@@ -250,6 +275,10 @@ def test_3_rules_in_aimed_cases():
 
     env, _, _ = case_push_in()
     assert int(env.stage[0]) == 1
+
+    env, _, _ = case_push_in_b()
+    assert int(env.stage[0]) == 2 and env.crate_on[0].tolist() == [False, False, True]
+    assert bool(env.ended["entered_by_push"][0]) and torch.equal(env.crates[0, DISH], torch.tensor(P))
 
     env, _, _ = case_a_and_b()
     assert int(env.stage[0]) == 2 and env.crate_on[0].tolist() == [False, False, True]
@@ -403,6 +432,12 @@ def test_9_the_script_makes_few_faults(body):
     assert result["wrong"] + result["raw"] + result["burnt"] < 0.02, result
 
 
+def test_9_the_car_makes_no_raw_dish_without_noise():
+    """Section 8: TAKE has no reverse rule for the car. The shares with noise 0.2 are values of section 15."""
+    result = scripted("car")
+    assert result["raw"] < 0.02, result
+
+
 # ---- 10. observation ----------------------------------------------------------------------------
 
 
@@ -453,7 +488,7 @@ def test_11_each_flag_fires_in_its_aimed_case_only(case):
     assert all(flags == set() for flags, _, _ in before)
     if FLAGS[case] & {"latch_on", "latch_off"}:
         crate = int(env.ended["event_crate"][0])
-        assert crate >= 0 and torch.equal(env.ended["event_place"][0], env.ended["crates"][0, crate])
+        assert crate >= 0 and torch.allclose(env.ended["event_place"][0], env.aimed[crate], atol=1e-5)
 
 
 def test_11_every_flag_has_an_aimed_case():
@@ -492,6 +527,41 @@ def test_the_picture_shows_the_stage_and_the_fault(case, fill, dish, cross):
     assert bool(shapes["raw_cross"].show[0].all()) == cross
     image = render(TASK.draw(env.ended, SceneSpec.from_env(env)), Camera(64, 5.25))
     assert image.shape[0] == 1 and image.dtype == torch.uint8
+
+
+def test_the_picture_of_a_record_frame_equals_the_picture_of_the_live_state():
+    """A record frame holds each value that Cook.draw needs, so the two pictures are equal pixel for pixel."""
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "jev", "workshop"))
+    import record_scenes
+
+    from qwm.camera import Camera, SceneSpec, gather_frames, render
+    from qwm.workshop_tasks.cook import DRAW_KEYS, TASK
+
+    horizon, frame, n = 8, 5, 2
+    env = record_scenes.RecordingEnv(n, "omni", DEV, dataclasses.replace(COOK, horizon=horizon), seed=0)
+    # Row 0 cooks, row 1 is done and burns. Each robot holds the dish, so the arm and the rim show.
+    put(env, add(P, 0.55), dish=P, stage=2, timer=5, held=DISH)
+    env.stage[1], env.timer[1] = 3, 2
+    live = None
+    for t in range(horizon):
+        if t == frame:
+            live = env.state()
+        env.step(act(env, 0.0, 0.0, 1.0))  # the record keeps the action as a float
+    data = record_scenes.collect(env, torch.zeros(n, dtype=torch.bool), seed=0)
+
+    # The record keeps the pillars once for each scene, and each task tensor as task_<name>.
+    frame_keys = [k if k in data else f"task_{k}" for k in DRAW_KEYS if k != "pillars"]
+
+    def picture(index: int) -> torch.Tensor:
+        frames = gather_frames(data, frame_keys, ["pillars"], torch.arange(n), torch.full((n, 1), index), DEV)
+        return render(TASK.draw({k: v[:, 0] for k, v in frames.items()}, SceneSpec.from_env(env)), cam)
+
+    cam = Camera(64, 5.25)
+    assert torch.equal(picture(frame), render(TASK.draw(live, SceneSpec.from_env(env)), cam))
+    assert not torch.equal(picture(frame - 1), picture(frame))  # the clock moves, so the frame number counts
 
 
 # ---- 12. Deliver --------------------------------------------------------------------------------
