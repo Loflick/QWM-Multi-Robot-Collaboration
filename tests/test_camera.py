@@ -10,9 +10,8 @@ import torch
 
 from qwm.camera import COLOURS, Camera, SceneSpec, Shapes, clip_index, gather_frames, render, render_clip
 from qwm.workshop import WorkshopConfig, WorkshopEnv
-
-CRATE_COLOURS = ("crate_0", "crate_1", "crate_2")
-DELIVER_KEYS = ("robot", "crates", "bays", "pillars", "held")
+from qwm.workshop_tasks.deliver import DRAW_KEYS as DELIVER_KEYS
+from qwm.workshop_tasks.deliver import TASK as DELIVER
 
 
 def _colours(names, device) -> torch.Tensor:
@@ -25,40 +24,7 @@ def _const(values, num_scenes: int, device) -> torch.Tensor:
     return t[None].expand(num_scenes, *t.shape).contiguous()
 
 
-def deliver_draw(state: dict[str, torch.Tensor], spec: SceneSpec) -> tuple[Shapes, ...]:
-    """Return the draw list of Deliver (CAMERA.md section 7.2). It moves to the Deliver task file later."""
-    missing = [k for k in DELIVER_KEYS if k not in state]
-    if missing:
-        raise ValueError(f"deliver_draw: the state has no keys {missing}. Nothing was drawn. Pass a state of the Deliver task.")
-    robot, crates, bays, pillars, held = (state[k] for k in DELIVER_KEYS)
-    e, n, dev = crates.shape[0], crates.shape[1], crates.device
-    if n > len(CRATE_COLOURS):
-        raise ValueError(f"deliver_draw: the state has {n} crates and the colour table has {len(CRATE_COLOURS)} crate colours. Nothing was drawn. Add a checked crate colour to COLOURS.")
-    a = spec.arena_half
-    xy, u = robot[:, :2], torch.stack((torch.cos(robot[:, 2]), torch.sin(robot[:, 2])), dim=-1)
-    col = lambda like, value: torch.full((*like.shape[:-1], 1), value, device=dev)  # noqa: E731
-    rows = torch.arange(e, device=dev)
-    if spec.body_handle == "grip":
-        arm = torch.cat((xy, xy + spec.body_reach * u), dim=-1)
-        arm_show = None
-    else:
-        arm = torch.cat((xy - spec.body_reach * u, crates[rows, held.clamp(min=0)]), dim=-1)
-        arm_show = (held >= 0)[:, None]
-    crate_on = state.get("crate_on")
-    return (
-        Shapes("floor", "box", _const([[-a, -a, a, a]], e, dev), _colours(["floor"], dev)),
-        Shapes("walls", "box", _const(spec.walls, e, dev).reshape(e, -1, 4), _colours(["static"] * len(spec.walls), dev)),
-        Shapes("pillars", "disc", torch.cat((pillars, col(pillars, spec.pillar_radius)), dim=-1), _colours(["static"] * pillars.shape[1], dev)),
-        Shapes("bays", "ring", torch.cat((bays, col(bays, spec.bay_tol), col(bays, 0.06)), dim=-1), _colours(CRATE_COLOURS[:n], dev)),
-        Shapes("arm", "segment", torch.cat((arm, col(xy, 0.04)), dim=-1)[:, None], _colours(["arm"], dev), arm_show),
-        Shapes(
-            "held_rim", "ring", torch.cat((crates, col(crates, spec.crate_radius), col(crates, 0.3)), dim=-1),
-            _colours(["held_rim"] * n, dev), held[:, None] == torch.arange(n, device=dev)[None, :],
-        ),
-        Shapes("crates", "disc", torch.cat((crates, col(crates, spec.crate_radius)), dim=-1), _colours(CRATE_COLOURS[:n], dev), crate_on),
-        Shapes("body", "disc", torch.cat((xy, col(xy, spec.body_radius)), dim=-1)[:, None], _colours(["robot"], dev)),
-        Shapes("nose", "segment", torch.cat((xy, xy + 1.9 * spec.body_radius * u, col(xy, 0.05)), dim=-1)[:, None], _colours(["robot"], dev)),
-    )
+deliver_draw = DELIVER.draw  # the draw list of Deliver (CAMERA.md section 7.2) lives in the task file
 
 
 # ---- fixtures ---------------------------------------------------------------------------------
@@ -306,3 +272,28 @@ def test_review_gather_frames_checks_rows_and_index():
         gather_frames(record, ["robot"], [], rows, clip_index(length, 2, 1, "end"), "cpu")
     with pytest.raises(ValueError, match="outside"):
         gather_frames(record, ["robot"], [], rows, index + 5, "cpu")
+
+
+def test_11_the_task_draws_a_state_of_a_live_world():
+    env = WorkshopEnv(4, body="car", device="cpu", cfg=WorkshopConfig(layout="door", num_pillars=2), seed=0)
+    env.reset()
+    env.set_crates_on(torch.tensor([[True, True, False]] * 4))
+    spec = SceneSpec.from_env(env)
+    cam = Camera(96, spec.arena_half + 0.25)
+    img = env.task.draw(env.state(), spec)
+    assert [s.name for s in img] == ["floor", "walls", "pillars", "bays", "arm", "held_rim", "crates", "body", "nose"]
+    img = render(img, cam)
+    assert img.shape == (4, 96, 96, 3) and img.dtype == torch.uint8
+    px = 2 * cam.half_view / cam.pixels
+
+    def pixel(i: int, x: float, y: float) -> list[int]:
+        q, r = int((x + cam.half_view) / px), int((cam.half_view - y) / px)
+        return img[i, r, q].tolist()
+
+    for i in range(4):
+        assert pixel(i, *env.robot[i, :2].tolist()) == _px("robot")
+        assert pixel(i, 0.0, spec.arena_half - 0.3) == _px("static")  # the wall along x = 0 of the door layout
+        assert pixel(i, *env.crates[i, 0].tolist()) == _px("crate_0")
+    # Crate 2 is absent, so it is not drawn. When it is shown, the picture changes.
+    shown = render(env.task.draw(env.state() | {"crate_on": torch.ones(4, 3, dtype=torch.bool)}, spec), cam)
+    assert not torch.equal(img, shown)

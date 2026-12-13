@@ -7,6 +7,7 @@ the baseline runs and their checkpoints stay valid (tests/test_workshop_golden.p
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import torch
 from torch import Tensor
@@ -14,7 +15,12 @@ from torch import Tensor
 from qwm.workshop import WorkshopConfig, WorkshopEnv, heading_vec
 from qwm.workshop_tasks.base import CARRY, Layout, Sizes, Subgoal, Task
 
+if TYPE_CHECKING:
+    from qwm.camera import SceneSpec, Shapes
+
 MAX_CRATES = 3
+DRAW_KEYS = ("robot", "crates", "bays", "pillars", "held")  # the keys of a state that draw reads
+CRATE_COLOURS = ("crate_0", "crate_1", "crate_2")  # the keys of COLOURS in qwm/camera.py, one for each crate
 LOCAL_DIM = 28  # with pillars, the observation has 2 more columns for each pillar
 FALLBACK_RADIUS = 2.2  # the fixed layout puts the crates and the bays on a circle of this radius
 
@@ -101,6 +107,57 @@ class Deliver(Task):
             point=env.bays[env._rows, target],
             settled=self.in_bay(env),
             speed=torch.ones(env.num_envs, device=env.device),
+        )
+
+    def draw(self, state: dict[str, Tensor], spec: SceneSpec) -> tuple[Shapes, ...]:
+        """Return the draw list of a state for qwm/camera.py (jev/design/CAMERA.md section 7.2).
+
+        The state holds robot [E, 3], crates [E, N, 2], bays [E, N, 2], pillars [E, M, 2], held [E],
+        and crate_on [E, N] when present. A state of another task raises ValueError.
+        """
+        # The world runs without the camera, so the camera loads only when a draw is asked for.
+        from qwm.camera import COLOURS, Shapes
+
+        missing = [k for k in DRAW_KEYS if k not in state]
+        if missing:
+            raise ValueError(f"Deliver.draw: the state has no keys {missing}. Nothing was drawn. Pass a state of the Deliver task.")
+        robot, crates, bays, pillars, held = (state[k] for k in DRAW_KEYS)
+        e, n, dev = crates.shape[0], crates.shape[1], crates.device
+        if n > len(CRATE_COLOURS):
+            raise ValueError(
+                f"Deliver.draw: the state has {n} crates and the colour table has {len(CRATE_COLOURS)} crate colours. "
+                "Nothing was drawn. Add a checked crate colour to COLOURS."
+            )
+        a = spec.arena_half
+        xy, u = robot[:, :2], torch.stack((torch.cos(robot[:, 2]), torch.sin(robot[:, 2])), dim=-1)
+        rows = torch.arange(e, device=dev)
+
+        def colours(names) -> Tensor:
+            return torch.tensor([COLOURS[k] for k in names], dtype=torch.uint8, device=dev).reshape(-1, 3)
+
+        def col(like: Tensor, value: float) -> Tensor:
+            return torch.full((*like.shape[:-1], 1), value, device=dev)
+
+        if spec.body_handle == "grip":
+            arm, arm_show = torch.cat((xy, xy + spec.body_reach * u), dim=-1), None
+        else:
+            arm = torch.cat((xy - spec.body_reach * u, crates[rows, held.clamp(min=0)]), dim=-1)
+            arm_show = (held >= 0)[:, None]
+        floor = torch.tensor([[-a, -a, a, a]], dtype=torch.float32, device=dev).expand(e, 1, 4)
+        walls = torch.tensor(spec.walls, dtype=torch.float32, device=dev).reshape(1, -1, 4).expand(e, -1, 4)
+        return (
+            Shapes("floor", "box", floor.contiguous(), colours(["floor"])),
+            Shapes("walls", "box", walls.contiguous(), colours(["static"] * len(spec.walls))),
+            Shapes("pillars", "disc", torch.cat((pillars, col(pillars, spec.pillar_radius)), dim=-1), colours(["static"] * pillars.shape[1])),
+            Shapes("bays", "ring", torch.cat((bays, col(bays, spec.bay_tol), col(bays, 0.06)), dim=-1), colours(CRATE_COLOURS[:n])),
+            Shapes("arm", "segment", torch.cat((arm, col(xy, 0.04)), dim=-1)[:, None], colours(["arm"]), arm_show),
+            Shapes(
+                "held_rim", "ring", torch.cat((crates, col(crates, spec.crate_radius), col(crates, 0.3)), dim=-1),
+                colours(["held_rim"] * n), held[:, None] == torch.arange(n, device=dev)[None, :],
+            ),
+            Shapes("crates", "disc", torch.cat((crates, col(crates, spec.crate_radius)), dim=-1), colours(CRATE_COLOURS[:n]), state.get("crate_on")),
+            Shapes("body", "disc", torch.cat((xy, col(xy, spec.body_radius)), dim=-1)[:, None], colours(["robot"])),
+            Shapes("nose", "segment", torch.cat((xy, xy + 1.9 * spec.body_radius * u, col(xy, 0.05)), dim=-1)[:, None], colours(["robot"])),
         )
 
 

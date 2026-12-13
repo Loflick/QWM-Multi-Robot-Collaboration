@@ -33,7 +33,9 @@ KEYS = ("robot", "crates", "held", "bays", "pillars", "length", "success", "seed
 
 
 def load_record(source, script):
-    """Return the record of record_scenes.py as a dict. Stop with a message when it cannot be used."""
+    """Return the record of record_scenes.py as a dict. Stop with a message when it cannot be used.
+
+    This page and notes_page.py are tools of the task Deliver (jev/design/KIT.md section 9)."""
     if not os.path.exists(source):
         sys.exit(f"{script}: The file {source} does not exist. Run record_scenes.py for this body first. No page is written.")
     try:
@@ -41,7 +43,12 @@ def load_record(source, script):
     except (OSError, ValueError, EOFError, zipfile.BadZipFile) as err:
         sys.exit(f"{script}: Cannot read {source}: {err!r}. Remove this file, then run record_scenes.py for this body again. "
                  "No page is written.")
-    lost = [k for k in KEYS if k not in d]
+    # The pages draw crates and bays only. A record with no key "task" is older than the task seam and is of Deliver.
+    task = str(d.get("task", "deliver"))
+    if task != "deliver":
+        sys.exit(f"{script}: The record {source} is of the task {task!r}, and this page reads records of the task "
+                 "'deliver' only. No page is written. Give a record of a Deliver run.")
+    lost =[k for k in KEYS if k not in d]
     if lost:
         sys.exit(f"{script}: The record {source} has no {', '.join(lost)}. Run record_scenes.py of this checkout again. "
                  "No page is written.")

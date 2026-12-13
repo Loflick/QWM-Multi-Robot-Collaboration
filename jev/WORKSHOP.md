@@ -7,8 +7,8 @@ ended and its fixes are in (section 13.4). A longer training of the car and a me
 action rule ran (sections 13.5 and 13.6). On 2026-12-13 the body `fork` took the place of the dozer in
 the grid of the five bodies (section 14). `LABELS.md` section 8 holds the decision for this world, the
 five bodies, and the five tasks, and its section 9 holds the open questions before the next build. This document is the specification of the first build: the
-world, the five bodies, the task Deliver, and its scripted controllers. The other four tasks, the camera,
-the labels, and the loop are not in this build.
+world, the five bodies, the task Deliver, and its scripted controllers. Phase 0 added the task seam, the
+kit, and the camera (section 16); the four other tasks, the labels, and the loop are not built.
 
 ## 1. Problem
 
@@ -1207,3 +1207,85 @@ What the tables show. The development result of section 15.3 holds for each of t
 The open point for Munish stays the same: which of the two is the read-out of decision 19. With
 `move_model` the penalty acts on the prediction of the world model of the robot. With `move_action`
 it acts on a separate small model, which is more exact but is not the model that the planner uses.
+
+## 16. Phase 0: the task seam, the kit, and the camera (2026-12-13)
+
+The specification is in `jev/design/`: `KIT.md` holds the task seam and the kit, and `CAMERA.md`
+holds the camera. This section states what phase 0 built and how it was checked. The sections above
+stay the record of the first build.
+
+### 16.1 What phase 0 built
+
+- A task is a stateless object in a file of `qwm/workshop_tasks/`. The field `task` of
+  `WorkshopConfig` names the file, and the constructor of the world loads it. The default is
+  `deliver`. A new task file needs no registry edit (`load_task`).
+- Deliver is in `qwm/workshop_tasks/deliver.py`. Its arithmetic is the arithmetic of commit 224ed82.
+- The core holds the kit: gates, movers, absent crates (`crate_on`), the failed end
+  (`info["failed"]`), and the finals of a task (`final_<name>`). The script follows the subgoal of
+  the task (`KIT.md` section 11).
+- `qwm/camera.py` draws a batch of scenes from above. `Deliver.draw` gives the draw list of
+  Deliver (`CAMERA.md` section 7.2). The world loads the camera only when a draw is asked for.
+- A run selects a task with `QWM_WS_OPTS="task=<name>,layout=<layout>"`. A bad task, layout, field,
+  or size raises ValueError with the valid values (`KIT.md` section 10). `scripts/common.py` also
+  raises ValueError with the field names for an unknown key of `QWM_WS_OPTS`.
+- `jev/workshop/record_scenes.py` keeps the kit parts and the task tensors of each frame, and the
+  success, the failed end, and the finals of each scene (`KIT.md` section 9). The Deliver keys keep
+  their names and shapes. `failure_page.py` and `notes_page.py` stay tools of Deliver: they stop
+  with a message for a record of another task.
+
+### 16.2 Checks
+
+- The golden test (`tests/test_workshop_golden.py`) runs Deliver with the package of commit 224ed82
+  and with the present package, in two processes on the CPU. It compares the hashes of each step for
+  15 cases (5 bodies, 3 option sets, 64 scenes, 320 steps, a restore and a replay). The hashes are
+  equal. The test took 53 s on the CPU with 2 threads.
+- The tests of the kit (`tests/test_workshop_kit.py`) use a probe task with 2 crates, 1 gate, and 1
+  mover. `tests/test_record_scenes_kit.py` records the probe task and a Deliver batch, and checks
+  the refusal of the two pages. `tests/test_common_opts.py` checks the option line.
+- The whole folder `tests/` on the CPU with 2 threads: 251 passed and 2 skipped in 221 s. The
+  CUDA test of the camera skips with no GPU, and `tests/test_env_mjlab.py` skips with no `mujoco_warp`.
+
+### 16.3 The one-time GPU check (2026-12-13)
+
+The check of `KIT.md` section 7 ran on the RTX 5090 of the first machine, with the package of
+commit 224ed82 and the package of commit 65d4bc0.
+
+- The golden script on CUDA (`QWM_GOLDEN_DEVICE=cuda`): the hashes of the 15 cases are equal.
+- `record_scenes.py --eval eval_development` on copies of the baseline run folders of `car` and
+  `fork` (`runs/workshop_plain`), with the new world and no `--allow-diff`: 0 of 2,048 scenes have
+  another outcome (success 0.9775 and 0.9678, as section 15.7). Each of the 30 arrays of the new
+  record equals the array of the baseline record, except the label of the commit.
+
+So the baseline of section 15 stays valid for the present code.
+
+### 16.4 Reviews of the seam (2026-12-13)
+
+Two agents reviewed commit 65d4bc0, each with its own lens, and neither saw the report of the
+other.
+
+The first lens tried to refute "Deliver did not change". It compared the old and the new package
+on the CPU, tensor by tensor at each step, in 50 cases that the golden test does not hold: 2
+crates, the layout `door` with 0, 1, and 4 pillars, other arena sizes and seeds, a restore of some
+rows, 1 scene and 256 scenes, the jam rule over 700 steps, and the learner path of
+`tests/test_workshop.py` (equal losses, actions, and weights after 5 updates). Each case was equal
+bit for bit. A changed value of 1e-7 in one saved file made the comparison fail, so the comparison
+works.
+
+The second lens looked for defects of the kit. What holds: no robot and no free, held, or towed
+crate crossed a closed gate in 256 scenes of 2,000 steps for each body; the gaps and the regions of
+the sampler; the mover; the absent crate; the snapshot; the independence of the scenes; a failure
+wins over a success. What it found, all in parts that Deliver does not use, with one old defect:
+
+| Finding | State |
+|---|---|
+| The jam rule fires on a robot that stands at the point of a GO subgoal, and drives it away | Open, in the fix round |
+| The core reads the failed flag, the progress, and the finals of an ended scene after the reset wrote over them | Open, in the fix round |
+| Old defect: with pillars and no wall, the tow routine of the script takes a minimum over zero wall boxes and stops with an IndexError (for example the car in the open arena with 2 pillars) | Open, in the fix round |
+| GO for `car` and `fork` can loop at a door corner: through a gate the fork arrives in 0.86 of 256 scenes | Open, in the fix round |
+| No check of the shapes that `regions` and `gaps` return | Open, in the fix round |
+| A mover leaves its track when one physics step is longer than two track lengths | Open, in the fix round |
+
+### 16.5 Open
+
+- The fix round of section 16.4.
+- Phase 1 builds the four other tasks: Route, Fetch, Cook, and Build (`KIT.md` section 12).

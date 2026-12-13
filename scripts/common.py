@@ -70,17 +70,33 @@ def env_config() -> EnvConfig:
 
 
 def parse_opts(obj, text: str) -> dict:
-    """Parse "key=value,..." into typed fields of a dataclass."""
+    """Parse "key=value,..." into typed fields of a dataclass.
+
+    A bad item raises ValueError that names the item and the valid field names, so a typo in an
+    option line stops the run before it starts.
+    """
+    names = sorted(f.name for f in dataclasses.fields(obj))
+    kind = type(obj).__name__
     out = {}
     for item in filter(None, text.split(",")):
-        key, value = item.split("=", 1)
+        key, sep, value = item.partition("=")
+        if not sep:
+            raise ValueError(f"The option {item!r} has no '='. No run starts. Write key=value, with a key of {kind}: {names}.")
+        if key not in names:
+            raise ValueError(f"{kind} has no field {key!r}. No run starts. Use one of these fields: {names}.")
         current = getattr(obj, key)
-        if isinstance(current, bool):
-            out[key] = value.lower() == "true"
-        elif isinstance(current, tuple):
-            out[key] = tuple(float(v) for v in value.split(":"))  # wall_half=1.0:0.2
-        else:
-            out[key] = type(current)(value)
+        try:
+            if isinstance(current, bool):
+                out[key] = value.lower() == "true"
+            elif isinstance(current, tuple):
+                out[key] = tuple(float(v) for v in value.split(":"))  # wall_half=1.0:0.2
+            else:
+                out[key] = type(current)(value)
+        except ValueError:
+            raise ValueError(
+                f"The option {key}={value!r} is not a value of type {type(current).__name__}. No run starts. "
+                f"Write a value like the default {current!r}."
+            ) from None
     return out
 
 
@@ -91,6 +107,9 @@ def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, 
         from qwm.workshop import WorkshopConfig, WorkshopEnv
 
         # One robot of the body QWM_BODY. QWM_WS_OPTS="num_crates=1" overrides WorkshopConfig fields.
+        # The field task names a module of qwm/workshop_tasks, for example QWM_WS_OPTS="task=route,layout=<name>".
+        # The default task is deliver. The constructor of the world loads the task, and it raises
+        # ValueError with the valid values for a bad task, layout, or field (jev/design/KIT.md section 10).
         # The team option has no effect here. See jev/WORKSHOP.md.
         # No default body: data and checkpoints do not record the body, so a silent default would
         # let a run mix two bodies.

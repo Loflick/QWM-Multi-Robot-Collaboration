@@ -4,10 +4,12 @@ Usage: record_scenes.py <run folder of one body> [--eval eval_depth2] [--allow-d
 The run folder is one body folder of first_run.sh, for example <WS_OUT>/car_s0. The script reads
 the settings from run.env and the arguments from the saved evaluation results/<eval>.json, so the
 record uses the scenes, the checkpoint, and the action rule of that evaluation. It writes
-results/scenes_<eval without "eval_">.npz in the same folder. The file is an input of
-failure_page.py and notes_page.py. It needs the GPU for a search depth of 0 or more.
+results/scenes_<eval without "eval_">.npz in the same folder. A record of the task Deliver is an
+input of failure_page.py and notes_page.py. It needs the GPU for a search depth of 0 or more.
 The record holds the state before each step and the action of that step. The last frame of a scene
-is the state at its end and has no action (zeros).
+is the state at its end and has no action (zeros). The keys are in jev/design/KIT.md section 9:
+the state of each frame (with the kit parts of the task and each task tensor as task_<name>), the
+outcome of each scene (success, failed, final_<name>), and the task, the gates, and the mover radius.
 The script stops and writes no record when a scene has another outcome than in the saved evaluation,
 unless --allow-diff is given.
 """
@@ -22,7 +24,107 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, ROOT)  # the code of this checkout, not an installed copy
 
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
 from first_run_summary import read_run_env  # noqa: E402
+
+from qwm.workshop import BODIES, CORE_SAVED, WorkshopConfig, WorkshopEnv  # noqa: E402
+
+DELIVER = "deliver"
+OBSERVATIONS = ("final_local", "final_full")  # the info keys of the full observation, too large for a record
+
+
+class RecordingEnv(WorkshopEnv):
+    """A workshop world that keeps the first episode of each scene."""
+
+    rec = None  # the record starts at the first step: the runner resets the world before it
+
+    def frame_state(self) -> dict[str, torch.Tensor]:
+        """Return the state that the record keeps for each frame."""
+        state = {"robot": self.robot, "crates": self.crates, "held": self.held, "crate_on": self.crate_on}
+        if self.num_gates:
+            state["gate_closed"] = self.gate_closed
+        if self.num_movers:
+            state["movers"] = self.movers()
+            state["mover_touch"] = self.mover_touch
+        # A stage or a timer of a task has no geometry, so its tensor goes into the record (FD6, FD9).
+        for name in self._SAVED[len(CORE_SAVED):]:
+            state[f"task_{name}"] = getattr(self, name)
+        return state
+
+    def _keep(self, frame, rows, actions=None):
+        if actions is not None:
+            self.rec["action"][frame, rows] = actions[rows, 0]
+        for key, value in self.frame_state().items():
+            self.rec[key][frame, rows] = value[rows]
+
+    def step(self, actions):
+        if self.rec is None:
+            frames, shape = self.cfg.horizon + 1, (self.num_envs,)
+            self.rec = {k: torch.zeros(frames, *v.shape, dtype=v.dtype, device=self.device)
+                        for k, v in self.frame_state().items()}
+            self.rec["action"] = torch.zeros(frames, self.num_envs, 3, device=self.device)
+            self.pillars0 = self.pillars.clone()
+            self.bays0 = self.bays.clone() if self.task.name == DELIVER else None
+            self.length = torch.zeros(shape, dtype=torch.long, device=self.device)
+            self.alive = torch.ones(shape, dtype=torch.bool, device=self.device)
+            self.outcome = None  # success, failed, and the finals of the step that ends each first episode
+            self.t = 0
+        self._keep(self.t, self.alive, actions)
+        self.ending = torch.zeros_like(self.alive)
+        out = super().step(actions)
+        info = out[4]
+        if self.outcome is None:
+            self.outcome = {k: torch.zeros_like(v) for k, v in info.items() if k not in OBSERVATIONS}
+        for key, value in self.outcome.items():
+            value[self.ending] = info[key][self.ending]
+        self.t += 1
+        return out
+
+    def _reset_masked(self, mask):
+        if self.rec is not None:
+            # The step calls this before it writes the next scene, so the world still holds
+            # the last state of the episode.
+            first = mask & self.alive
+            self._keep(self.t + 1, first)
+            self.length[first] = self.t + 1
+            self.alive &= ~mask
+            self.ending = first
+        super()._reset_masked(mask)
+
+
+def collect(env: RecordingEnv, success: torch.Tensor, seed: int) -> dict[str, np.ndarray]:
+    """Return the arrays of one batch, scene axis first. `success` is per_env_success of the evaluation.
+
+    A scene repeats its last frame after its end, so each scene has horizon + 1 frames. A record that
+    does not show the outcome of the evaluation raises RuntimeError: that is a defect of this tool.
+    """
+    if env.rec is None or bool(env.alive.any()):
+        raise RuntimeError("The world made no step, or a scene did not end inside the horizon. This is a defect of the record.")
+    frame = torch.minimum(torch.arange(env.cfg.horizon + 1, device=env.device)[:, None], env.length[None, :])
+    rows = torch.arange(env.num_envs, device=env.device)[None, :]
+    out = {k: v[frame, rows].transpose(0, 1).cpu() for k, v in env.rec.items()}
+    out |= {k: v.cpu() for k, v in env.outcome.items()}
+    success = success.cpu()
+    if not torch.equal(out["success"], success):
+        raise RuntimeError("The success of the step that ends a scene differs from the success of the evaluation. "
+                           "This is a defect of the record.")
+    scene, end = torch.arange(env.num_envs), env.length.cpu()
+    if env.task.name == DELIVER:
+        # The rule of Deliver on the last frame, so that the frames show the outcome.
+        in_bay = torch.linalg.vector_norm(out["crates"][scene, end] - env.bays0.cpu(), dim=-1) < env.cfg.bay_tol
+        solved = in_bay.all(dim=1) & (out["held"][scene, end] < 0)
+        if not torch.equal(solved, success):
+            raise RuntimeError("The last frame of a scene does not match its outcome. This is a defect of the record.")
+        out["bays"] = env.bays0.cpu()
+    out["held"] = out["held"].to(torch.int8)
+    out |= {"pillars": env.pillars0.cpu(), "length": end, "seed": torch.full((env.num_envs,), seed), "row": scene}
+    return {k: v.numpy() for k, v in out.items()}
+
+
+def world_keys(env: WorkshopEnv) -> dict:
+    """Return the keys of the file that name the task and its kit parts."""
+    return {"task": env.task.name, "gates": env.gates.cpu().numpy(), "mover_radius": env.mover_radius}
 
 
 def stop(message):
@@ -85,55 +187,12 @@ def main():
     for key in ("QWM_SIM", "QWM_BODY", "QWM_WS_OPTS"):
         os.environ[key] = settings.get(key, "")
 
-    import numpy as np
-    import torch
     from common import clamp_envs, parse_opts, setup
 
     from qwm.belief import BeliefConfig
     from qwm.evaluate import run_batch
     from qwm.rlpd import Agent
     from qwm.search import SearchConfig
-    from qwm.workshop import BODIES, WorkshopConfig, WorkshopEnv
-
-    class RecordingEnv(WorkshopEnv):
-        """A workshop world that keeps the first episode of each scene."""
-
-        rec = None  # the record starts at the first step: the runner resets the world before it
-
-        def _keep(self, frame, rows, actions=None):
-            if actions is not None:
-                self.rec["action"][frame, rows] = actions[rows, 0]
-            self.rec["robot"][frame, rows] = self.robot[rows]
-            self.rec["crates"][frame, rows] = self.crates[rows]
-            self.rec["held"][frame, rows] = self.held[rows]
-
-        def step(self, actions):
-            if self.rec is None:
-                frames, shape = self.cfg.horizon + 1, (self.num_envs,)
-                self.rec = {
-                    "robot": torch.zeros(frames, *self.robot.shape, device=self.device),
-                    "crates": torch.zeros(frames, *self.crates.shape, device=self.device),
-                    "held": torch.full((frames, *shape), -1, dtype=torch.long, device=self.device),
-                    "action": torch.zeros(frames, self.num_envs, 3, device=self.device),
-                }
-                self.bays0, self.pillars0 = self.bays.clone(), self.pillars.clone()
-                self.length = torch.zeros(shape, dtype=torch.long, device=self.device)
-                self.alive = torch.ones(shape, dtype=torch.bool, device=self.device)
-                self.t = 0
-            self._keep(self.t, self.alive, actions)
-            out = super().step(actions)
-            self.t += 1
-            return out
-
-        def _reset_masked(self, mask):
-            if self.rec is not None:
-                # The step calls this before it writes the next scene, so the world still holds
-                # the last state of the episode.
-                first = mask & self.alive
-                self._keep(self.t + 1, first)
-                self.length[first] = self.t + 1
-                self.alive &= ~mask
-            super()._reset_masked(mask)
 
     args = saved["args"]
     dev = setup(args["seed"])
@@ -151,30 +210,15 @@ def main():
     cfg = dataclasses.replace(cfg, **parse_opts(cfg, settings.get("QWM_WS_OPTS", "")))
     body = settings["QWM_BODY"]
 
-    parts = {k: [] for k in ("robot", "crates", "held", "action", "bays", "pillars", "length", "success", "seed", "row")}
+    parts = {}
     for i in range(args["batches"]):
         seed = args["seed"] + i
         torch.manual_seed(seed)  # as qwm.evaluate.evaluate does
         env = RecordingEnv(clamp_envs(args["envs"], False), body=body, device=dev, cfg=cfg, seed=seed)
         result = run_batch(agent, env, belief_cfg, policy, scfg, cfg.horizon)
-        if bool(env.alive.any()):
-            raise RuntimeError("A scene did not end inside the horizon. This is a defect of the record.")
         success = torch.tensor(result["per_env_success"], dtype=torch.bool)
-        # After its end a scene repeats its last frame, so each scene has the same number of frames.
-        frame = torch.minimum(torch.arange(cfg.horizon + 1, device=dev)[:, None], env.length[None, :])
-        rows = torch.arange(env.num_envs, device=dev)[None, :]
-        robot, crates, held, action = (env.rec[k][frame, rows].transpose(0, 1).cpu() for k in ("robot", "crates", "held", "action"))
-        last = env.length.cpu() - 1
-        at_end = crates[torch.arange(len(last)), last + 1]
-        in_bay = torch.linalg.vector_norm(at_end - env.bays0.cpu(), dim=-1) < cfg.bay_tol
-        solved = in_bay.all(dim=1) & (held[torch.arange(len(last)), last + 1] < 0)
-        if not torch.equal(solved, success):
-            raise RuntimeError("The last frame of a scene does not match its outcome. This is a defect of the record.")
-        for key, value in (("robot", robot), ("crates", crates), ("held", held.to(torch.int8)), ("action", action),
-                           ("bays", env.bays0.cpu()), ("pillars", env.pillars0.cpu()), ("length", env.length.cpu()),
-                           ("success", success), ("seed", torch.full((env.num_envs,), seed)),
-                           ("row", torch.arange(env.num_envs))):
-            parts[key].append(value.numpy())
+        for key, value in collect(env, success, seed).items():
+            parts.setdefault(key, []).append(value)
         print(f"batch {i}: seed {seed}, success {success.float().mean().item():.4f}")
 
     data = {k: np.concatenate(v) for k, v in parts.items()}
@@ -190,7 +234,7 @@ def main():
     # The record is written under another name and then moved, so a stopped run leaves no cut record.
     part = out[: -len(".npz")] + f".tmp{os.getpid()}.npz"
     np.savez_compressed(
-        part, **data, saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=args["depth"],
+        part, **data, **world_keys(env), saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=args["depth"],
         policy=args["policy"], scorer=args["scorer"], first_seed=args["seed"],
         opts=settings.get("QWM_WS_OPTS", ""), commit=settings.get("commit", ""), record_commit=present, train_seed=settings.get("SEED", ""),
         arena_half=cfg.arena_half, crate_radius=cfg.crate_radius, bay_tol=cfg.bay_tol,
