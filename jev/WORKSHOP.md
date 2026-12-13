@@ -2,8 +2,8 @@
 
 Status on 2026-12-12: the build exists and its tests pass (sections 10 and 12.6). Two runs of plain
 training with seed 0 ended: the open arena (section 11) and the layout `door` with walls and pillars
-(section 13). `LABELS.md` section 8 holds the decision for this
-world, the five bodies, and the five tasks. This document is the specification of the first build: the
+(section 13). The failed scenes of the car are drawn on a page (section 13.3). `LABELS.md` section 8
+holds the decision for this world, the five bodies, and the five tasks. This document is the specification of the first build: the
 world, the five bodies, the task Deliver, and its scripted controllers. The other four tasks, the camera,
 the labels, and the loop are not in this build.
 
@@ -553,3 +553,51 @@ The next step is a decision of Munish. The options, in the order of their cost:
 - a longer training of one body, to see whether its failures stay (36,000 steps of `car` cost about
   65 minutes);
 - the next build of section 9: the camera, the labels, and the loop, for the four bodies.
+
+Munish answered on 2026-12-12. The look at the failed scenes is section 13.3. On the longer training:
+"I don't know if it's worth training the car 3 times longer, only because I don't see the point in
+that. I think if we find successes in our method using the car, then we should train the car to find
+success on classic training with that." So no longer training runs now. The comparison with a longer
+plain training comes after the method shows a success with the car. On the next build: "Let me see
+the scenes and then wait for me on number 3. I think that's probably the next probable step."
+
+### 13.3 The failed scenes of the car
+
+Munish asked to see the failed scenes on GitHub. The page is
+[`workshop/failures/door_car_s0/README.md`](workshop/failures/door_car_s0/README.md): one sheet with
+the traces of 12 failed scenes, 8 failed scenes in motion, and one solved scene.
+
+- `jev/workshop/record_scenes.py <run folder of one body>` runs the saved evaluation again and keeps
+  each step of each scene. For the car, each of the 2,048 scenes has the outcome of the saved
+  evaluation. The record is a file in the run folder. It is not in the repository.
+- `jev/workshop/failure_page.py <record> <page folder>` draws the scenes and counts the facts below.
+  It picks the scenes by a fixed rule (the first failed scenes in scene order), not by their look.
+
+Facts over the 644 failed scenes of the car (with the search), at the end of the scene:
+
+| Fact | Failed scenes |
+|---|---|
+| 0, 1, or 2 of 3 crates in the bay | 193, 215, 233 |
+| The car holds a crate | 456 |
+| The car is less than 0.6 m from a wall | 491 |
+| The car holds a crate whose bay is in the other room | 415 |
+| Both: it holds a crate for the other room and is less than 0.6 m from a wall | 392 |
+| The car is less than 1.0 m from where it was 50 steps before | 496 |
+| A crate that the car does not hold is less than 1.0 m from its bay, but not in it | 88 |
+
+The success falls with the number of crates that must pass the door: 0.968 with no such crate (216
+scenes), 0.791 with one (698), 0.613 with two (796), and 0.459 with three (338).
+
+The outcome of a scene is not fixed by the scene. Of the 644 scenes that fail with the search, 447 are
+solved without the search, and 197 fail both ways. 263 other scenes fail only without the search.
+
+The reading of the pictures (by Claude; this is not a label list, and Munish has not confirmed it):
+
+- The main kind. The car tows a crate whose bay is in the other room. It drives at the wall on the
+  straight line to the bay and stays there, with short moves forward and back, until the steps end.
+  It does not go round through the door. The other crates then stay where they are.
+- A second kind. The car lets a crate go beside its bay, and the crate stays out of the bay.
+- Some scenes show no stop at the end: the car lost its time at a wall earlier in the scene.
+
+Not known: the cause inside the learner (the policy, the critic, or the learned model), and the kinds
+of failure of the other three bodies. No record of `omni`, `diff`, or `reach` exists yet.

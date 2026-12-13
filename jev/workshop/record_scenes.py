@@ -1,0 +1,161 @@
+"""Run one evaluation of a workshop run again and keep each scene, step by step.
+
+Usage: record_scenes.py <run folder of one body> [--depth 2]
+The run folder is one body folder of first_run.sh, for example <WS_OUT>/car_s0. The script reads
+the settings from run.env and the arguments from results/eval_depth<depth>.json, so the record
+uses the scenes, the checkpoint, and the search of that evaluation. It writes
+results/scenes_depth<depth>.npz in the same folder. The file is an input of failure_page.py.
+It needs the GPU for a search depth of 0 or more.
+"""
+import argparse
+import dataclasses
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path.insert(0, ROOT)  # the code of this checkout, not an installed copy
+
+from first_run_summary import read_run_env  # noqa: E402
+
+
+def stop(message):
+    sys.exit(f"record_scenes.py: {message} No record is written.")
+
+
+def load_inputs(run, depth):
+    """Return the settings, the saved evaluation, and the checkpoint path. Stop when one is missing."""
+    env_file = os.path.join(run, "run.env")
+    eval_file = os.path.join(run, "results", f"eval_depth{depth}.json")
+    for path in (env_file, eval_file):
+        if not os.path.exists(path):
+            stop(f"The file {path} does not exist. Give a body folder of a run that ended.")
+    settings, saved = read_run_env(env_file), json.load(open(eval_file))
+    if settings.get("QWM_SIM") != "workshop" or not settings.get("QWM_BODY"):
+        stop(f"The file {env_file} does not name the workshop world and a body.")
+    if saved["args"]["wm"] != "trained":
+        stop("The saved evaluation used a random world model. This script does not record that control.")
+    ckpt = os.path.join(run, saved["args"]["ckpt"])
+    if not os.path.exists(ckpt):
+        stop(f"The checkpoint {ckpt} does not exist. Train this body again with first_run.sh.")
+    return settings, saved, ckpt
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("run")
+    p.add_argument("--depth", type=int, default=2, help="-1 means no search")
+    cli = p.parse_args()
+    settings, saved, ckpt = load_inputs(cli.run, cli.depth)
+    # common.py reads QWM_SIM at import, so the settings of the run go into the environment first.
+    for key in ("QWM_SIM", "QWM_BODY", "QWM_WS_OPTS"):
+        os.environ[key] = settings.get(key, "")
+
+    import numpy as np
+    import torch
+    from common import clamp_envs, parse_opts, setup
+
+    from qwm.belief import BeliefConfig
+    from qwm.evaluate import run_batch
+    from qwm.rlpd import Agent
+    from qwm.search import SearchConfig
+    from qwm.workshop import BODIES, WorkshopConfig, WorkshopEnv
+
+    class RecordingEnv(WorkshopEnv):
+        """A workshop world that keeps the first episode of each scene."""
+
+        rec = None  # the record starts at the first step: the runner resets the world before it
+
+        def _keep(self, frame, rows):
+            self.rec["robot"][frame, rows] = self.robot[rows]
+            self.rec["crates"][frame, rows] = self.crates[rows]
+            self.rec["held"][frame, rows] = self.held[rows]
+
+        def step(self, actions):
+            if self.rec is None:
+                frames, shape = self.cfg.horizon + 1, (self.num_envs,)
+                self.rec = {
+                    "robot": torch.zeros(frames, *self.robot.shape, device=self.device),
+                    "crates": torch.zeros(frames, *self.crates.shape, device=self.device),
+                    "held": torch.full((frames, *shape), -1, dtype=torch.long, device=self.device),
+                }
+                self.bays0, self.pillars0 = self.bays.clone(), self.pillars.clone()
+                self.length = torch.zeros(shape, dtype=torch.long, device=self.device)
+                self.alive = torch.ones(shape, dtype=torch.bool, device=self.device)
+                self.t = 0
+            self._keep(self.t, self.alive)
+            out = super().step(actions)
+            self.t += 1
+            return out
+
+        def _reset_masked(self, mask):
+            if self.rec is not None:
+                # The step calls this before it writes the next scene, so the world still holds
+                # the last state of the episode.
+                first = mask & self.alive
+                self._keep(self.t + 1, first)
+                self.length[first] = self.t + 1
+                self.alive &= ~mask
+            super()._reset_masked(mask)
+
+    args = saved["args"]
+    dev = setup(args["seed"])
+    agent = Agent.load(ckpt, dev)
+    # The next lines repeat scripts/evaluate.py, so the record uses the settings of the evaluation.
+    belief_cfg = BeliefConfig(lag=args["lag"], dropout=args["dropout"], mask_messages=args["no_messages"],
+                              roll_messages=not args["no_roll"])
+    if args["depth"] >= 0:
+        policy, scfg = "search", SearchConfig(
+            args["depth"], args["candidates"], args["beam"], args["beta"], args["mode"], args["scorer"],
+            args["gate"], args["gate_fallback"], args["gate_shuffle"], args["lcb"])
+    else:
+        policy, scfg = args["policy"], None
+    cfg = WorkshopConfig()
+    cfg = dataclasses.replace(cfg, **parse_opts(cfg, settings.get("QWM_WS_OPTS", "")))
+    body = settings["QWM_BODY"]
+
+    parts = {k: [] for k in ("robot", "crates", "held", "bays", "pillars", "length", "success", "seed", "row")}
+    for i in range(args["batches"]):
+        seed = args["seed"] + i
+        torch.manual_seed(seed)  # as qwm.evaluate.evaluate does
+        env = RecordingEnv(clamp_envs(args["envs"], False), body=body, device=dev, cfg=cfg, seed=seed)
+        result = run_batch(agent, env, belief_cfg, policy, scfg, cfg.horizon)
+        if bool(env.alive.any()):
+            raise RuntimeError("A scene did not end inside the horizon. This is a defect of the record.")
+        success = torch.tensor(result["per_env_success"], dtype=torch.bool)
+        # After its end a scene repeats its last frame, so each scene has the same number of frames.
+        frame = torch.minimum(torch.arange(cfg.horizon + 1, device=dev)[:, None], env.length[None, :])
+        rows = torch.arange(env.num_envs, device=dev)[None, :]
+        robot, crates, held = (env.rec[k][frame, rows].transpose(0, 1).cpu() for k in ("robot", "crates", "held"))
+        last = env.length.cpu() - 1
+        at_end = crates[torch.arange(len(last)), last + 1]
+        in_bay = torch.linalg.vector_norm(at_end - env.bays0.cpu(), dim=-1) < cfg.bay_tol
+        solved = in_bay.all(dim=1) & (held[torch.arange(len(last)), last + 1] < 0)
+        if not torch.equal(solved, success):
+            raise RuntimeError("The last frame of a scene does not match its outcome. This is a defect of the record.")
+        for key, value in (("robot", robot), ("crates", crates), ("held", held.to(torch.int8)),
+                           ("bays", env.bays0.cpu()), ("pillars", env.pillars0.cpu()), ("length", env.length.cpu()),
+                           ("success", success), ("seed", torch.full((env.num_envs,), seed)),
+                           ("row", torch.arange(env.num_envs))):
+            parts[key].append(value.numpy())
+        print(f"batch {i}: seed {seed}, success {success.float().mean().item():.4f}")
+
+    data = {k: np.concatenate(v) for k, v in parts.items()}
+    before = np.array(saved["per_batch_success"], dtype=bool).reshape(-1)
+    changed = int((before != data["success"]).sum())
+    print(f"success {data['success'].mean():.4f} on {len(before)} scenes; the saved evaluation gave {before.mean():.4f}; "
+          f"{changed} scenes have another outcome than in the saved evaluation")
+    spec = BODIES[body]
+    out = os.path.join(cli.run, "results", f"scenes_depth{cli.depth}.npz")
+    np.savez_compressed(
+        out, **data, saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=cli.depth,
+        opts=settings.get("QWM_WS_OPTS", ""), commit=settings.get("commit", ""), train_seed=settings.get("SEED", ""),
+        arena_half=cfg.arena_half, crate_radius=cfg.crate_radius, bay_tol=cfg.bay_tol,
+        pillar_radius=cfg.pillar_radius, tow_link=cfg.tow_link, dt=cfg.dt,
+        body_radius=spec.radius, body_reach=spec.reach, body_handle=spec.handle)
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main()

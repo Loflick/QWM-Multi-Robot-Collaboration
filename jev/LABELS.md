@@ -263,3 +263,13 @@ Result of the second run (2026-12-12, `WORKSHOP.md` section 13): with the search
 bodies now fail 6 to 31 percent of the scenes. The limit: the learner ends below its scripted prior
 data (0.95 to 0.99), and no longer training ran, so a part of the failures can come from a training
 that did not end. The next step is a decision of Munish.
+
+Munish on the second run (2026-12-12): "This feels like we're in a good position right now, though."
+On a longer plain training of the car: "I don't see the point in that. I think if we find successes
+in our method using the car, then we should train the car to find success on classic training with
+that." So the longer plain training is the comparison that follows a success of the method. It does
+not run before. On the next build (the camera, the labels, the loop): "wait for me on number 3. I
+think that's probably the next probable step." Munish first wants to see the failed scenes and to do
+some validations. The failed scenes of the car are a page in the repository:
+`workshop/failures/door_car_s0/README.md` (`WORKSHOP.md` section 13.3). Most of these failures have
+one form: the car tows a crate for the other room and ends at the wall, not through the door.
