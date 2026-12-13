@@ -448,14 +448,23 @@ One set of scenes has one use, so that no choice is made on a scene of the repor
 | Rule selection | 3000 to 3007 | 2,048 | The action rule of each body (decision 18) |
 | Development | 4000 to 4007 | 2,048 | The failures for the notes of step 2 |
 | Agreement | 5000 to 5007 | 2,048 | The fresh sample of step 5 |
+| Read-out training | 6000 | 256 scenes for 600 steps | The training of the read-outs of section 10.1 |
+| Read-out test | 7000 | 256 scenes for 600 steps | The error of the read-outs |
 | Report | 1000 to 1007 | 2,048 | The comparison only |
 
-The stop rule of "long enough to flatten" (decision 18). The training evaluates the mean action on
+The stop rule of "long enough to flatten" (decision 18). The training evaluates a sampled action on
 the checkpoint selection scenes at each 500 steps. It stops when the mean of these values over the
 last 12,000 steps is less than 0.01 above the mean over the 12,000 steps before. It stops at 144,000
 steps in each case, and the record then says that the curve was not flat. Why these numbers: the
 curve of the car still rose by 0.05 between its last two windows at 36,000 steps (the log of the
 run of `WORKSHOP.md` section 13.6), and one window is the length of the first training.
 
-Known limit: the mean action selects the checkpoint, and it is not the best action rule of each
-body.
+Correction of 2026-12-13, 01:00. The first start of the baseline evaluated the mean action during
+the training. For `fork` that value was 0.35 at step 9,500, and 0.91 of its training episodes, which
+use sampled actions, were solved. The mean action also is the worst rule of three bodies in
+`WORKSHOP.md` section 13.6. A stop rule and a checkpoint choice on the mean action can so end a
+training early and keep a wrong checkpoint. Claude stopped that run after 21 minutes and started it
+again with a sampled action in this evaluation (`EVAL_POLICY=sample`). The draws of an evaluation
+are the same each time, because each evaluation sets its own seed.
+
+Known limit: the sampled action selects the checkpoint, and the rule of a body can be a search.

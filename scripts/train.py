@@ -40,6 +40,9 @@ def main() -> None:
     p.add_argument("--eval-envs", type=int, default=128)
     p.add_argument("--eval-seed", type=int, default=1000,
                    help="first seed of the scenes that pick the best checkpoint; keep it apart from the seeds of a report")
+    p.add_argument("--eval-policy", choices=["mean", "sample"], default="mean",
+                   help="the action of the evaluation during the training, which picks the best checkpoint and feeds the "
+                        "stop rule: the mean action of the policy, or a sampled action")
     p.add_argument("--stop-window", type=int, default=0,
                    help="steps of one window of the stop rule: the training stops when the mean evaluation success of the "
                         "last window is less than --stop-gain above that of the window before; 0 is no stop rule")
@@ -102,7 +105,7 @@ def main() -> None:
                 metrics = agent.update(offline, online)
         if (step + 1) % args.eval_every == 0 or step + 1 == args.steps:
             ev = evaluate(agent, lambda s: make_env(args.eval_envs, s, False, args.team, dev),
-                          belief_cfg, "mean", None, batches=2, seed=args.eval_seed)
+                          belief_cfg, args.eval_policy, None, batches=2, seed=args.eval_seed)
             row = {"step": step + 1, "transitions": (step + 1) * env.num_envs,
                    "train_success": ep_success / max(ep_count, 1), "eval_success": ev["success"],
                    "eval_length": ev["length_on_success"], "wall_min": (time.time() - t0) / 60, **metrics}
