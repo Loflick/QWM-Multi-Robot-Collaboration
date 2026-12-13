@@ -59,6 +59,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 24 | The small room above the baseline | The task stays as it is. A larger scale follows only after a positive result. | "Let's keep the small room, we can always scale up if we get positive results" (2026-12-13; the answer to point 1 of section 10.5) |
 | 25 | Which model predicts the move for the read-out of decision 19 | The small motion model (`move_action` of `readout.py`). The present pose is the pose that the robot observes. | "It has to be B." (2026-12-13; B in the table of Claude of that day was the small motion model, and A was the world model of the planner. A run with A as a comparison is not decided. Munish wants an answer to the objection that the motion model is a second model beside the planner.) |
 | 26 | An ablation for the motion model | The work goes on with the motion model of decision 25. An ablation experiment must show that the gain comes from the labels and not from the motion model. Its design comes later. | "We'll push forward with the solution. We need to run an ablation experiment to show that the gains come from the labels not the outside model but that can be designed later." (2026-12-13) |
+| 27 | Runs on two machines | A machine gets whole bodies or whole tasks. All runs of one body of one task stay on one machine. Section 10.6 holds the rule. | "Make that a rule established in documentation." (2026-12-13; "that" is the rule that Claude suggested the same day, after Munish said that Logan has a second machine with an RTX 5090: "give each machine whole bodies or whole tasks, and keep the baseline and the labels run of one body on the same machine.") |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -528,3 +529,47 @@ The two points as Claude wrote them on 2026-12-13:
    error), so the read-out takes the present pose from a sensor and predicts the move. The world
    model of the planner predicts the move with 0.06 to 0.11 m error after 1 step. A small motion
    model on the same data has 0.02 to 0.03 m. The question is which of the two the penalty reads.
+
+### 10.6 Runs on two machines (decision 27)
+
+Logan has a second machine with an RTX 5090. The first machine is the machine of Munish, which has
+the same GPU. This rule says how the runs are split between the two.
+
+The rule:
+
+1. A machine gets whole units of work: a whole body of a task, or a whole task. A training does not
+   move from one machine to the other.
+2. All runs of one cell stay on one machine. A cell is one body of one task with one training seed.
+   The runs of a cell are the baseline training, the run with the labels, each ablation run, and
+   each evaluation, scene record, and read-out that enters a comparison of that cell.
+3. Both machines use the same commit and the same settings for the cells of one task.
+4. The record of each result names the machine of its cell.
+
+The reason. Two machines do not give the same result bit for bit as a guarantee: the driver, the
+libraries, and the hardware can change a rounding, and a rounding can change the outcome of a
+scene. The size of this effect is not measured for these two machines. A comparison between the
+baseline and the labels across two machines would mix this difference with the effect of the
+method. With the rule, each comparison is inside one machine, and a difference between the
+machines acts only as one more source of variation between cells.
+
+How to apply the rule:
+
+- Claude gives Munish a message for Logan for each job: the commit, the command with its settings,
+  the expected time, and the result files to send back. Claude has no access to the second machine.
+- The second machine pushes its result files to the branch `jev-logan` (`jev/README.md`, Rules).
+  Checkpoints and data files stay on the machine and do not go into git.
+- A later step of a cell runs on the machine that holds its checkpoint. If that machine is not
+  free, the step waits, or the whole cell is trained again on the other machine.
+- Before two sets of results go into one table, a person or Claude compares the commit and the
+  settings line of the `run.env` files of the two machines.
+
+The state on 2026-12-13:
+
+- The baseline of the task Deliver (section 10.5) ran on the first machine for the five bodies. The
+  run with the labels and the ablation of decision 26 for Deliver thus run on the first machine.
+- The software of the first machine at that run: python 3.13.13, torch 2.9.0+cu128, the driver
+  620.73.04, one RTX 5090. The `run.env` files of that run do not hold this line, because the run
+  used a commit from before the line was added.
+- A gap: `run.env` names the device and not the machine, and both machines have the same device. The
+  record in the documents names the machine until `first_run.sh` writes a machine name.
+- No job runs on the second machine yet.
