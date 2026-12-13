@@ -398,7 +398,7 @@ The build adds:
 
 The hook is built: `jev/workshop/hook.py`, `jev/workshop/motion.py`, and the changes of section 13.
 `tests/test_planner_hook.py` and `tests/test_motion_model.py` hold 70 tests, and they pass on the
-CPU. The GPU part of criterion 1 is open.
+CPU. The GPU part of criterion 1 passed for two robots (below).
 
 Two reviewers checked the build. Neither saw the report of the other.
 
@@ -429,6 +429,24 @@ Choices of the build where this file left one:
 - For `sample` and `mean` the weight form `fixed` does not read `--weight`. The help text says so.
 - The task name in the motion file is "deliver" until the task seam gives the name.
 
-Open: the GPU part of criterion 1; a run of `readout.py` that writes a motion file for each
-baseline robot; whether the rule arguments that the load compares must hold the world model
-argument `wm`.
+The GPU part of criterion 1 (2026-12-13, the RTX 5090 of the first machine, the code of commit
+36bdee1, copies of the baseline run folders of `car` and `fork`):
+
+1. `readout.py --eval eval_development` trained and wrote the motion file of each robot.
+2. `scripts/evaluate.py` ran the selected rule of each robot on the 2,048 development scenes two
+   times: with the hook off, and with the hook on, the motion model as source, 2 steps of
+   look-ahead, and an empty rule file.
+
+| Robot | Rule | Baseline file (commit 224ed82) | Hook off | Hook on, empty rule file | Motion model rows |
+|---|---|---|---|---|---|
+| `car` | search, random scorer | 0.9775 | 0.9775 | 0.9775 | 5,655,384 |
+| `fork` | sampled action | 0.9678 | 0.9678 | 0.9678 | 6,193,026 |
+
+For each robot the three result files are equal in each key, with the outcome of each of the
+2,048 scenes, except the error bar of the wall time. So the hook with an empty rule file gives
+the baseline scene by scene on the GPU, while the motion model is called at each planner step.
+`omni`, `diff`, and `reach` did not run in this check.
+
+Open: a motion file for `omni`, `diff`, and `reach`; whether the rule arguments that the load
+compares must hold the world model argument `wm`; the task name of the motion file, which is the
+constant "deliver" and must come from the world before another task gets a motion model.
