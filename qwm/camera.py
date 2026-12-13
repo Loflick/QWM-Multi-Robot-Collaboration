@@ -172,11 +172,18 @@ def _check(draw: DrawList, cam: Camera) -> tuple[int, torch.device]:
     for s in discs:
         radius = s.geom[..., 2] if s.show is None else torch.where(s.show, s.geom[..., 2], math.inf)
         values.append(torch.cat((radius.flatten(), inf)).min().double())
+    boxes = [s for s in draw if s.kind in ("box", "box_ring")]
+    for s in boxes:
+        values.append(((s.geom[..., 0] > s.geom[..., 2]) | (s.geom[..., 1] > s.geom[..., 3])).sum().double())
     values = torch.stack(values).tolist()
     for s, count in zip(draw, values):
         if count:
             raise _bad(s, f"has {int(count)} geom values that are not finite", "Find the step that wrote NaN or inf into the state")
-    for s, radius in zip(discs, values[len(draw):]):
+    for s, count in zip(boxes, values[len(draw) + len(discs):]):
+        if count:
+            # A box with x0 > x1 or y0 > y1 has a positive distance at each pixel, so it would vanish.
+            raise _bad(s, f"has {int(count)} boxes with x0 > x1 or y0 > y1", "Give each box as x0, y0, x1, y1 with x0 <= x1 and y0 <= y1")
+    for s, radius in zip(discs, values[len(draw):len(draw) + len(discs)]):
         if 2.0 * radius < cam.min_feature_px * px:
             raise _bad(
                 s,
@@ -251,6 +258,9 @@ def render(draw: DrawList, cam: Camera) -> Tensor:
     for start in range(0, num_scenes, chunk):
         rows = slice(start, min(start + chunk, num_scenes))
         img = _paint(draw, rows, x, y, px, rows.stop - rows.start)
+        if not bool(torch.isfinite(img).all()):
+            # Finite geom can still overflow in a distance, for example a segment of 1e38 m.
+            raise ValueError(f"render: scenes {rows.start} to {rows.stop - 1} gave a pixel value that is not finite. No picture was returned. Check the draw list for a coordinate far outside the view.")
         out[rows] = img.round().clamp(0.0, 255.0).to(torch.uint8).view(-1, n, n, 3)
     return out
 
@@ -267,7 +277,10 @@ def render_clip(draw_fn: Callable[[dict[str, Tensor], SceneSpec], DrawList], fra
 
 
 def clip_index(length: Tensor, count: int, every: int, mode: str) -> Tensor:
-    """Return long [E, count]: the frame numbers of a clip. Frame length[i] is the last state."""
+    """Return long [E, count]: the frame numbers of a clip. Frame length[i] is the last state.
+
+    The mode "spread" rounds a half up: length 1 and count 3 give 0, 1, 1.
+    """
     if count < 1 or every < 1 or mode not in ("end", "spread"):
         raise ValueError(f"clip_index: count and every must be 1 or more and mode 'end' or 'spread', got count {count}, every {every}, mode {mode!r}. No index was made. Pass valid values.")
     if length.dtype.is_floating_point or length.dtype == torch.bool or length.dim() != 1:
@@ -294,7 +307,14 @@ def gather_frames(record: Mapping, frame_keys: Iterable[str], scene_keys: Iterab
         raise ValueError(f"gather_frames: the record has no keys {missing}. No frames were gathered. Pass keys that the record holds.")
     r = rows.detach().cpu().numpy()
     i = index.detach().cpu().numpy()
+    if r.ndim != 1 or i.ndim != 2 or i.shape[0] != r.shape[0]:
+        # numpy would broadcast an index of one row to each scene and return frames of the wrong scene.
+        raise ValueError(f"gather_frames: rows must be [E] and index [E, T] with the same E, got {r.shape} and {i.shape}. No frames were gathered. Build the index from the length of these rows: clip_index(length[rows], ...).")
     steps = i.shape[1]
+    for k in frame_keys:
+        scenes, frames = np.asarray(record[k]).shape[:2]
+        if r.size and (r.min() < 0 or r.max() >= scenes or i.min() < 0 or i.max() >= frames):
+            raise ValueError(f"gather_frames: a row or a frame number is outside the array of '{k}' with {scenes} scenes and {frames} frames. No frames were gathered. Pass rows of the record and an index from its length.")
 
     def tensor(key: str, value: np.ndarray) -> Tensor:
         if value.dtype == np.float64:

@@ -104,6 +104,12 @@ def test_1_known_scene():
     far = Shapes("crates", "disc", _const([[2.0, 2.0, 0.3]], 1, "cpu"), _colours(["crate_0"], "cpu"))
     rows, cols = (render(_floor_and([far]), cam)[0] == torch.tensor(_px("crate_0"), dtype=torch.uint8)).all(-1).nonzero(as_tuple=True)
     assert len(rows) > 0 and bool((rows < n // 2).all()) and bool((cols > n // 2).all())
+    # A point off the line y = x: a picture with x and y swapped, or mirrored, must fail here.
+    # With 8 pixels and half_view 4 a pixel is 1 m: x = 2.5 is column 6, y = -1.5 is row 5.
+    probe = Shapes("crates", "disc", _const([[2.5, -1.5, 0.3]], 1, "cpu"), _colours(["crate_0"], "cpu"))
+    small = render((probe,), Camera(8, 4.0, min_feature_px=0.5))[0]
+    hit = (small.float() - torch.tensor(_px("outside")).float()).abs().sum(-1).nonzero()
+    assert hit.tolist() == [[5, 6]]
 
 
 def test_2_repeat_gives_equal_bits():
@@ -274,3 +280,29 @@ def test_10_failure_modes():
 
     outside = Shapes("far", "disc", _const([[20.0, 0.0, 0.3]], 2, "cpu"), ok().colour)
     assert torch.equal(render(_floor_and([outside], 2), cam), render(_floor_and([], 2), cam))  # cut by the edge, no error
+
+
+def test_review_reversed_box_raises():
+    box = Shapes("walls", "box", _const([[1.0, -1.0, -1.0, 1.0]], 1, "cpu"), _colours(["static"], "cpu"))
+    with pytest.raises(ValueError, match="walls"):
+        render((box,), Camera(32, 4.75))
+
+
+def test_review_overflow_raises():
+    line = Shapes("link", "segment", _const([[-3e38, 0.0, 3e38, 0.0, 0.1]], 1, "cpu"), _colours(["arm"], "cpu"))
+    with pytest.raises(ValueError, match="not finite"):
+        render((line,), Camera(32, 4.75))
+
+
+def test_review_gather_frames_checks_rows_and_index():
+    # Scene s holds the value 10 * s + frame, so a frame of the wrong scene shows.
+    record = {"robot": np.arange(3)[:, None, None] * 10.0 + np.arange(6)[None, :, None] + np.zeros((3, 6, 3))}
+    length = torch.tensor([5, 2, 4])
+    rows = torch.tensor([2, 0])
+    index = clip_index(length[rows], 2, 1, "end")
+    out = gather_frames(record, ["robot"], [], rows, index, "cpu")["robot"]
+    assert out[..., 0].tolist() == [[23.0, 24.0], [4.0, 5.0]]
+    with pytest.raises(ValueError, match="same E"):
+        gather_frames(record, ["robot"], [], rows, clip_index(length, 2, 1, "end"), "cpu")
+    with pytest.raises(ValueError, match="outside"):
+        gather_frames(record, ["robot"], [], rows, index + 5, "cpu")
