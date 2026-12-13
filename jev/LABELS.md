@@ -55,6 +55,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 20 | The fifth body | The dozer is out. Another body takes its place. | "Swap the dozer for something else." (2026-12-13) |
 | 21 | How the label list is made | The six steps of section 10.3. | "Let's go with that idea of making the labels list." (2026-12-13) |
 | 22 | The stop rule of a training | A training needs success before it can stop. | "We do need a success before training can stop." (2026-12-13) |
+| 23 | The page of clips for the notes | The page keeps one short line on how each body works. | "Go with 1." (2026-12-13; option 1 of Claude was to keep the lines, because they say how a robot works and not what went wrong, and both persons read the same lines) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not

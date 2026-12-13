@@ -1025,4 +1025,5 @@ Left as they are, with a question for Munish each.
   `LABELS.md` decision 22, and the stop rule has it since the commit after this review
   (`--stop-min` of `train.py`, `STOP_MIN` of `first_run.sh`).
 - The page of clips describes each body, for example "The arm passes above a wall" for `reach`.
-  Is that a hint for the notes, or a fact that a person needs to read a clip?
+  Is that a hint for the notes, or a fact that a person needs to read a clip? Munish on
+  2026-12-13: "Go with 1." (keep the lines). This is `LABELS.md` decision 23.
