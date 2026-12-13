@@ -881,3 +881,84 @@ each line of it and repeated the checks.
   the agent measured 61,440 resets for each body in the layout `door`, and the test that was made
   for the blade now runs for each body with 4,096 scenes. It asserts that no body starts in a wall
   or a pillar, and that a first step with no action moves no robot.
+
+## 15. The baseline of decision 18, the clips for the notes, and the read-out (2026-12-13)
+
+Status: the baseline run is in progress. This section holds the settings, the steps that follow the
+run, and one development result of the read-out. The results of the run are not in yet.
+
+### 15.1 The baseline run
+
+`LABELS.md` decision 18: the plain baseline has the best action rule of each body and a training
+that is long enough to flatten. `LABELS.md` section 10.4 holds the sets of scenes and the stop rule.
+
+| Setting | Value |
+|---|---|
+| Bodies, in this order | `fork`, `car`, `omni`, `diff`, `reach` |
+| World | `QWM_WS_OPTS="layout=door,arena_half=5.0,horizon=300,num_pillars=2"`, task Deliver |
+| Training seed | 0 |
+| Longest training | `STEPS=144000` |
+| Stop rule | `STOP_WINDOW=12000`, `STOP_GAIN=0.01` |
+| Evaluation during the training | `EVAL_POLICY=sample`, on the scenes of `SELECT_SEED=2000` (256 scenes at each 500 steps) |
+| Evaluations after the training | `EVAL_SEED=3000` (2,048 scenes: the rule selection) |
+| Code | commit `224ed82`, a pinned checkout |
+| Output | `runs/workshop_plain/` (not in git) |
+
+A first start at commit `ec7d198` evaluated the mean action during the training. Claude stopped it
+after 21 minutes (`LABELS.md` section 10.4 holds the reason). For `fork`, at each 500 steps from
+step 4,000 to 9,500, the share of solved training episodes (sampled actions) and the evaluation
+with the mean action were: 0.18 and 0.02, 0.51 and 0.04, 0.81 and 0.11, 0.84 and 0.16, 0.86 and
+0.46, 0.87 and 0.35, 0.85 and 0.39, 0.89 and 0.54, 0.87 and 0.38, 0.87 and 0.45, 0.89 and 0.55,
+0.91 and 0.35. So `fork` learns the task, and the mean action hides it.
+
+### 15.2 The steps after the run
+
+Each step needs the GPU and runs alone.
+
+1. `action_rules.py runs/workshop_plain <rules file>`: the four action rules on the scenes of the
+   rule selection (seeds 3000 to 3007), and the selected rule of each body.
+2. `rule_scenes.py runs/workshop_plain <rules file> dev 4000`: each body with its selected rule on
+   the development scenes (seeds 4000 to 4007), and the record of each scene.
+3. `notes_page.py <page folder> 12 <the five records>`: the page of clips and the notes template
+   for the two persons (`LABELS.md` section 10.3, step 2).
+4. `readout.py <body folder> <output file> --eval eval_dev`: the read-outs of each body.
+
+### 15.3 The read-out: method, and one development result
+
+`LABELS.md` decision 19: a penalty reads the robot's own prediction of its place through a small
+trained read-out (B), and the true state of the simulator is a control (C). `readout.py` is the
+first measurement. The learned model of the robot is frozen. The docstring of the script holds the
+method: four read-outs, the error of the predicted pose 1 and 2 steps ahead, and a pick test
+between 16 candidate actions against the true states of the world.
+
+One development result exists. It is not a result of the baseline: the robot is the `car` of the
+door run with 12,000 steps (section 13.2), it acts with sampled actions, and the run was on the
+CPU. 148,830 rows train the read-outs (seed 6000), the same count tests them (seed 7000), and
+3,584 states of the world test the pick.
+
+| Read-out | Error of the place after 1 step, median | After 2 steps | Pick: regret after 1 step, mean | After 2 steps | Picks the best of 16, after 1 step |
+|---|---|---|---|---|---|
+| Guess: no move (error), and a random pick (regret) | 0.251 m | 0.485 m | 0.219 m | 0.430 m | 1 of 16 by chance |
+| `place_now`: belief to place | 0.949 m | 1.084 m | 0.199 m | 0.392 m | 0.107 |
+| `place`: the same, trained also on predicted beliefs | 0.900 m | 0.954 m | 0.188 m | 0.359 m | 0.119 |
+| `move_model`: sensed present pose, and the learned model gives the change | 0.080 m | 0.112 m | 0.049 m | 0.092 m | 0.428 |
+| `move_action`: sensed present pose, and a small motion model gives the change | 0.030 m | 0.045 m | 0.011 m | 0.016 m | 0.668 |
+
+The candidates of one state end 0.445 m apart from the best to the worst after 1 step, and 0.889 m
+after 2 steps. The control with the true state has a regret of 0 by definition.
+
+What this development result shows.
+
+- The belief of this robot does not hold its place: the read-out of the present step has a median
+  error of 0.875 m on the test scenes and 0.805 m on its own training scenes. It holds the heading
+  (4.3 degrees) and the held flag (each row right).
+- So a penalty cannot read the place from a predicted belief. Its pick is near a random pick.
+- A penalty can read the place when the present pose comes from the sensors of the robot and only
+  the change comes from a model. With the learned model of the planner (`move_model`) the regret is
+  about a fifth of that of a random pick.
+- A small motion model that learns from the same data and does not use the learned model of the
+  planner (`move_action`) is 2 to 3 times more exact, and its pick is near the control.
+
+What it does not show: the baseline robots, the other four bodies, and a penalty. Which of
+`move_model` and `move_action` is the read-out of decision 19 is a question for Munish. Both use
+only what the robot senses and learns.
