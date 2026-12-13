@@ -67,6 +67,8 @@ def check_result(path, folder, result, args, seed, rule, stop=stop):
     held = result["args"]
     want = {"seed": seed, "envs": args["envs"], "batches": args["batches"], "ckpt": args["ckpt"], "wm": "trained", **RULES[rule][2]}
     wrong = [f"{key} is {held.get(key)!r} and not {value!r}" for key, value in want.items() if held.get(key) != value]
+    if held.get("hook"):
+        wrong.append("the run had the planner hook on, so it is not a baseline")
     ckpt = os.path.join(folder, args["ckpt"])
     if os.path.exists(ckpt) and os.path.getmtime(path) < os.path.getmtime(ckpt):
         wrong.append("the file is older than the checkpoint")

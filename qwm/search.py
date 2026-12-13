@@ -16,6 +16,7 @@ in one search, cost the same as K independent searches.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol
 
 import torch
 
@@ -116,19 +117,35 @@ def _gate(nets: Nets, b_own: torch.Tensor, a_mean: torch.Tensor, score: torch.Te
 CHUNK = 512
 
 
+class RootCost(Protocol):
+    """An optional cost of the root candidates (jev/design/PLANNER_HOOK.md section 6).
+
+    `cost` gets the global indices of the rows [R] and the own root actions [R, P, A]. It returns
+    the cost in units of the score [R, P] (0, a finite value, or inf), or None for no cost.
+    """
+
+    def cost(self, rows: torch.Tensor, a: torch.Tensor) -> torch.Tensor | None: ...
+
+
+def chunk_rows(k: int) -> int:
+    """The rows of one chunk of the search for a team of k robots."""
+    return max(32, int(CHUNK * (6 / k) ** 2))
+
+
 @torch.no_grad()
 def search_rows(
     nets: Nets, z: torch.Tensor, feat: torch.Tensor, own: torch.Tensor, types: torch.Tensor,
     cfg: SearchConfig, joint_candidates: bool, goal: torch.Tensor | None = None,
+    cost_fn: RootCost | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """`_search_rows` over chunks of rows, which bounds peak memory.
 
     Memory per row grows with the square of the team size, so the chunk shrinks with it.
     """
     k = z.shape[1]
-    chunk = max(32, int(CHUNK * (6 / k) ** 2))
+    chunk = chunk_rows(k)
     outs = [_search_rows(nets, z[i:i + chunk], feat[i:i + chunk], own[i:i + chunk], types, cfg, joint_candidates,
-                         None if goal is None else goal[i:i + chunk])
+                         None if goal is None else goal[i:i + chunk], cost_fn, i)
             for i in range(0, z.shape[0], chunk)]
     return tuple(torch.cat([o[i] for o in outs]) for i in range(3))
 
@@ -137,6 +154,7 @@ def search_rows(
 def _search_rows(
     nets: Nets, z: torch.Tensor, feat: torch.Tensor, own: torch.Tensor, types: torch.Tensor,
     cfg: SearchConfig, joint_candidates: bool, goal: torch.Tensor | None = None,
+    cost_fn: RootCost | None = None, first_row: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Run the search for R independent rows.
 
@@ -144,7 +162,8 @@ def _search_rows(
     `joint_candidates` the search samples every slot (the leader mode), otherwise only the own
     slot and imagines the rest. Returns the chosen joint action `[R, K, A]`, its normalized
     score `[R]`, and the rows that searched `[R]`. With a gate, a row below it returns its fallback
-    candidate and leaves the search before the first world model call.
+    candidate and leaves the search before the first world model call. `cost_fn` adds a cost to the
+    root candidates; the caller refuses it with a gate. `first_row` is the global index of row 0.
     """
     R, K, L = z.shape
     rows = torch.arange(R, device=z.device)
@@ -157,6 +176,10 @@ def _search_rows(
     P = joint.shape[1]
     g = None if goal is None else goal.unsqueeze(1).expand(R, P, goal.shape[-1])
     score = _q(nets, b[rows, own].unsqueeze(1).expand(R, P, L), joint[rows, :, own], cfg, g)  # [R, P]
+    if cost_fn is not None:
+        pen = cost_fn.cost(first_row + rows, joint[rows, :, own])
+        if pen is not None:
+            score = score - pen
     went = torch.ones(R, dtype=torch.bool, device=z.device)
     if cfg.gate > 0:
         went = _gate(nets, b[rows, own], joint[rows, 0, own], score, cfg)
@@ -207,7 +230,7 @@ def _search_rows(
 @torch.no_grad()
 def search(
     nets: Nets, table: torch.Tensor, feat: torch.Tensor, types: torch.Tensor, unc_table: torch.Tensor,
-    cfg: SearchConfig, step: int, goal: torch.Tensor | None = None,
+    cfg: SearchConfig, step: int, goal: torch.Tensor | None = None, cost_fn: RootCost | None = None,
 ) -> tuple[torch.Tensor, dict[str, float]]:
     """Actions `[E, K, A]` for the team from each robot's table `[E, K, K, L]`, plus statistics.
 
@@ -216,7 +239,7 @@ def search(
     row. A robot that elects itself runs a joint search and broadcasts. A robot that elected
     someone else executes its slot of that leader's broadcast, or its mean action when the elected
     robot did not elect itself. The disagreement rate is the share of robots whose choice differs
-    from the election under fresh uncertainty.
+    from the election under fresh uncertainty. `cost_fn` applies to the independent mode only.
     """
     E, K, _, L = table.shape
     dev = table.device
@@ -226,11 +249,14 @@ def search(
         f = feat.reshape(E * K, K, feat.shape[-1])
         own = torch.arange(K, device=dev).repeat(E)
         g = None if goal is None else goal.reshape(E * K, -1)
-        joint, _, went = search_rows(nets, z, f, own, types, cfg, joint_candidates=False, goal=g)
+        joint, _, went = search_rows(nets, z, f, own, types, cfg, joint_candidates=False, goal=g, cost_fn=cost_fn)
         if cfg.gate > 0:
             stats["searched_fraction"] = went.float().mean().item()
         rows = torch.arange(E * K, device=dev)
         return joint[rows, own].reshape(E, K, ACT_DIM), stats
+    if cost_fn is not None:
+        raise ValueError(f"A root cost works in the independent mode only, not in {cfg.mode}. Nothing ran. "
+                         "Use the independent mode or remove the cost.")
     envs = torch.arange(E, device=dev)
     if cfg.mode == "round_robin":
         elected = torch.full((E, K), step % K, dtype=torch.long, device=dev)

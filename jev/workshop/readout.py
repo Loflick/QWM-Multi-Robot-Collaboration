@@ -28,13 +28,16 @@ and measures each on the scenes from --test-seed:
      candidate that it predicts nearest to a point 1.5 m from the robot. The regret is how much
      farther from the point the picked candidate truly ends than the best candidate. A state in
      which a candidate ends the scene at its first step is left out of the 2-step test.
-It writes the numbers to the output file and the read-outs to results/readout_<eval>.pt.
+It writes the numbers to the output file and the read-outs to results/readout_<eval>.pt. It writes
+the motion model move_action, with the facts that the planner hook checks, to results/motion_<eval>.pt
+(jev/design/PLANNER_HOOK.md section 3).
 """
 import argparse
 import dataclasses
 import json
 import math
 import os
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -96,6 +99,7 @@ def main():
     from qwm.rollout import Runner
     from qwm.search import SearchConfig, _roll_joint
     from qwm.workshop import WorkshopConfig, WorkshopEnv
+    from jev.workshop import motion
 
     dev = setup(cli.train_seed)
     agent = Agent.load(ckpt, dev)
@@ -208,9 +212,7 @@ def main():
         return torch.cat((b0, bk, start), dim=-1)
 
     def action_input(b0, bk, start, a0, a1, k):
-        second = a1 if k == 2 else torch.zeros_like(a1)
-        steps = torch.full_like(a0[..., :1], float(k))
-        return torch.cat((b0, start, a0, second, steps), dim=-1)
+        return motion.action_input(b0, start, a0, a1, k)  # one definition, which the planner hook reads
 
     def taken_input(make, data, k):
         return make(data["b0"], data[f"b{k}"], data["p0"], data["a0"], data["a1"], k)
@@ -304,6 +306,8 @@ def main():
                 "move_action": move_action.state_dict(), "eval": cli.eval, "train_seed": cli.train_seed},
                os.path.join(cli.run, "results", f"readout_{name}.pt"))
     write_json(cli.out, result)
+    motion.save(os.path.join(cli.run, "results", f"motion_{cli.eval}.pt"), move_action,
+                motion_facts(result, settings, args, ckpt, cfg, body))
     now = result["present_step"]["test_scenes"]
     print(f"{body}: the belief of the present step gives the place with a median error of {now['place_error_m']['median']:.3f} m "
           f"and the heading with {now['heading_error_deg']['median']:.1f} degrees")
@@ -314,6 +318,35 @@ def main():
             for k in (1, 2)) + ". Pick regret, mean m: " + ", ".join(
             f"{k} steps {pick[f'{k}_steps']['regret_m']['mean']:.3f} (random {pick[f'{k}_steps']['regret_of_a_random_pick_m']['mean']:.3f}, "
             f"best to worst {pick[f'{k}_steps']['best_to_worst_m']['mean']:.3f})" for k in (1, 2)))
+
+
+def commit_of_checkout():
+    """git rev-parse HEAD of this checkout, with "dirty" when the tree has changes."""
+    git = lambda *words: subprocess.run(["git", "-C", ROOT, *words], capture_output=True, text=True)  # noqa: E731
+    head = git("rev-parse", "HEAD")
+    if head.returncode != 0:
+        return "unknown: git rev-parse failed"
+    return head.stdout.strip() + (" dirty" if git("status", "--porcelain").stdout.strip() else "")
+
+
+def motion_facts(result, settings, args, ckpt, cfg, body):
+    """The facts of the motion file besides its weights (PLANNER_HOOK.md section 3)."""
+    from jev.workshop import motion
+
+    row = result["readouts"]["move_action"]
+    error = {
+        "taken": {f"{k}_steps": {s: row["taken"][f"{k}_steps"]["place_error_m"][s] for s in ("median", "p90")} for k in (1, 2)},
+        "pick": {f"{k}_steps": {s: row["pick"][f"{k}_steps"]["place_error_m"][s] for s in ("median", "p90")} for k in (1, 2)},
+        "pick_regret": {f"{k}_steps": {s: row["pick"][f"{k}_steps"]["regret_m"][s] for s in ("median", "mean", "p90")}
+                        for k in (1, 2)},
+    }
+    return {"arena_half": cfg.arena_half, "dt": cfg.dt, "body": body, "task": motion.TASK,
+            "QWM_WS_OPTS": settings.get("QWM_WS_OPTS", ""),
+            "checkpoint": {"path": args["ckpt"], "sha256": motion.sha256(ckpt)},
+            "eval": {"name": result["eval"], "args": args}, "commit": commit_of_checkout(),
+            "train_seed": result["train_seed"], "test_seed": result["test_seed"], "envs": result["envs"],
+            "steps": result["steps"], "train_rows": result["train_rows"], "test_rows": result["test_rows"],
+            "error": error}
 
 
 if __name__ == "__main__":

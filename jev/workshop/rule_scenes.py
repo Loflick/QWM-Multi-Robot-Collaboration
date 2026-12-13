@@ -68,6 +68,9 @@ def main():
         if settings != row["settings"]:
             stop(f"The folder {folder} has other settings than the rules file. Make the rules file again. Nothing ran for {body}.")
         args = saved["args"]
+        if args.get("hook"):
+            stop(f"The saved evaluation of {folder} ran with the planner hook, so it is not a baseline. "
+                 f"Write it again with no --hook. Nothing ran for {body}.")
         rule = row.get("selected")
         if rule not in RULES or row.get("scene_set") != "rule selection":
             stop(f"The rules file names no rule for {body} that was selected on the scenes of the rule selection. "

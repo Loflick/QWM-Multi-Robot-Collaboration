@@ -306,7 +306,8 @@ The counters are per scene and cover the first episode only:
 | `penalty_calls` | calls of the active penalties |
 | `sim_steps` | world steps of source C |
 | `active_steps` | steps with an active penalty |
-| `changed_steps` | the pick is not candidate 0 (`sample`, `mean`); or not the argmax of the same final paths with no cost (search; it does not count a change of the beam) |
+| `changed_steps` | `sample`, `mean`: the pick is not candidate 0. Search: the action differs from the action of a search with no cost and the same draws, and the scene is active |
+| `plain_searches` | steps at which the search ran a second time with no cost, to measure `changed_steps` |
 | `all_rejected` | steps at which the filter rejected each candidate |
 | `ms_per_step` | wall time |
 
@@ -392,3 +393,42 @@ The build adds:
    puts the walls and the gates in `SceneView` (FD4, FD7). The question to the user stays.
 9. When does the motion model train again after a training of the slow loop?
 10. The number of extra candidates for `sample` and `mean`. The proposal is 9.
+
+## 17. State of the build (2026-12-13)
+
+The hook is built: `jev/workshop/hook.py`, `jev/workshop/motion.py`, and the changes of section 13.
+`tests/test_planner_hook.py` and `tests/test_motion_model.py` hold 70 tests, and they pass on the
+CPU. The GPU part of criterion 1 is open.
+
+Two reviewers checked the build. Neither saw the report of the other.
+
+- The first reviewer tried to refute the identity property. It compared the build with the code
+  of commit 0ddc250 on the CPU in 24 cases: the bodies `car` and `omni`, the four rules, the hook
+  off, the hook on with source B, and the hook on with source C, each with an empty rule file.
+  The scenes ended two times inside each run. The actions, the observations, the rewards, the end
+  flags, and the state of both random generators were equal bit for bit. It found no case that
+  breaks the property.
+- The second reviewer checked the behaviour of a penalty. It found the defects below. Each is
+  fixed, and each fix has a test that fails without it.
+
+| Finding | Fix |
+|---|---|
+| `changed_steps` of the search compared the pick only inside the beam that the cost had already changed. In one check the action changed in 62 of 64 scenes and the counter showed 0 | On a step with an active scene the code saves the global random stream, runs the search with no cost, restores the stream, and runs the search with the cost. The draws of the costed search do not change. The counter `plain_searches` counts the second search |
+| The hook took a weight, a reject limit, or a tolerance that was below 0 or not finite | The hook refuses the value and names the argument |
+| Source C ran the reset of a subclass of the world (the record wrapper), whose state the snapshot does not hold | Source C refuses a world that is not a plain `WorkshopEnv` |
+| A motion file of another action rule, arena size, or step time loaded with no error. A file with a missing key stopped with a bare `KeyError` | The load compares them and refuses, with the key name |
+| A rule row above the real scene count of the world gave an `IndexError` | The check uses the scene count of the world |
+| A result file of a run with the hook passed as a baseline file | `action_rules.py`, `record_scenes.py`, and `rule_scenes.py` refuse a file whose saved arguments have the hook on |
+
+Choices of the build where this file left one:
+
+- `--extra-candidates` is the count of the extra candidates of `sample` and `mean`, with no
+  default.
+- The seed offset of the separate generator is 7919.
+- A search mode other than the independent one is refused with the hook on.
+- For `sample` and `mean` the weight form `fixed` does not read `--weight`. The help text says so.
+- The task name in the motion file is "deliver" until the task seam gives the name.
+
+Open: the GPU part of criterion 1; a run of `readout.py` that writes a motion file for each
+baseline robot; whether the rule arguments that the load compares must hold the world model
+argument `wm`.

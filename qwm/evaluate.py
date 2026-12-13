@@ -24,11 +24,14 @@ HISTORY = 32
 
 
 def run_batch(agent: Agent, env, belief_cfg: BeliefConfig, policy: str,
-              search_cfg: SearchConfig | None, steps: int) -> dict[str, float]:
+              search_cfg: SearchConfig | None, steps: int, hook=None) -> dict[str, float]:
+    """One batch. hook is an optional planner hook (jev/workshop/hook.py); None is the baseline."""
     E = env.num_envs
     dev = agent.device
     hist = Buffer(E, HISTORY, env.types, dev, agent.cfg.full_dim, agent.cfg.local_dim)
     runner = Runner(env, hist, belief_cfg, agent.nets, agent.cfg.obs_mode)
+    if hook is not None:
+        hook.check(agent.cfg.obs_mode, policy, search_cfg)
     done_first = torch.zeros(E, dtype=torch.bool, device=dev)
     success = torch.zeros(E, dtype=torch.bool, device=dev)
     length = torch.zeros(E, device=dev)
@@ -37,7 +40,9 @@ def run_batch(agent: Agent, env, belief_cfg: BeliefConfig, policy: str,
     sync(dev)
     t0 = time.time()
     for t in range(steps):
-        out = runner.step(policy, search_cfg=search_cfg)
+        if hook is not None:
+            hook.live = ~done_first  # the counters cover the first episode only
+        out = runner.step(policy, search_cfg=search_cfg, hook=hook)
         done = out["terminated"] | out["truncated"]
         first = done & ~done_first
         success |= first & out["info"]["success"]
@@ -49,8 +54,10 @@ def run_batch(agent: Agent, env, belief_cfg: BeliefConfig, policy: str,
     wall = (time.time() - t0) / steps
     s = success.float()
     stats = {k: sum(v) / len(v) for k, v in runner.search_stats.items()}
+    counters = {} if hook is None else {"hook_counters": hook.report()}
     return {
         **stats,
+        **counters,
         "success": s.mean().item(),
         "length_on_success": (length * s).sum().item() / max(s.sum().item(), 1),
         "pos_error": pos_err.mean().item(),
@@ -65,8 +72,12 @@ def run_batch(agent: Agent, env, belief_cfg: BeliefConfig, policy: str,
 
 
 def evaluate(agent: Agent, make_env, belief_cfg: BeliefConfig, policy: str = "mean",
-             search_cfg: SearchConfig | None = None, batches: int = 3, seed: int = 1000) -> dict:
+             search_cfg: SearchConfig | None = None, batches: int = 3, seed: int = 1000,
+             make_hook=None) -> dict:
     """Mean and standard error over batches. `make_env(seed)` builds a fresh env.
+
+    `make_hook(batch, seed, env)` builds the planner hook of a batch. None is the baseline. The
+    counters of the hook go to `per_batch_hook_counters`.
 
     The call leaves the global torch RNG as it found it. Without this, an evaluation inside a
     training set the RNG to the same state in each run, so two training seeds shared the noise of
@@ -82,12 +93,15 @@ def evaluate(agent: Agent, make_env, belief_cfg: BeliefConfig, policy: str = "me
             # differed by up to four points between sweep groups (results.md section 13.9).
             torch.manual_seed(seed + i)
             env = make_env(seed + i)
-            rows.append(run_batch(agent, env, belief_cfg, policy, search_cfg, env.cfg.horizon))
+            hook = None if make_hook is None else make_hook(i, seed + i, env)
+            rows.append(run_batch(agent, env, belief_cfg, policy, search_cfg, env.cfg.horizon, hook))
     finally:
         torch.random.set_rng_state(cpu_state)
         if cuda_state is not None:
             torch.cuda.set_rng_state_all(cuda_state)
     out = {"per_batch_success": [r.pop("per_env_success") for r in rows]}
+    if make_hook is not None:
+        out["per_batch_hook_counters"] = [r.pop("hook_counters") for r in rows]
     for k in rows[0]:
         vals = [r[k] for r in rows]
         mean = sum(vals) / len(vals)

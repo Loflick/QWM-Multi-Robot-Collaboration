@@ -145,6 +145,9 @@ def load_inputs(run, name):
         stop(f"The file {env_file} does not name the workshop world and a body.")
     if saved["args"]["wm"] != "trained":
         stop("The saved evaluation used a random world model. This script does not record that control.")
+    if saved["args"].get("hook"):
+        stop(f"The saved evaluation {eval_file} ran with the planner hook. This script records a baseline only. "
+             "Give the result file of a run with no --hook.")
     ckpt = os.path.join(run, saved["args"]["ckpt"])
     if not os.path.exists(ckpt):
         stop(f"The checkpoint {ckpt} does not exist. Train this body again with first_run.sh.")

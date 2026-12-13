@@ -34,8 +34,11 @@ class Runner:
         self.search_stats: dict[str, list[float]] = {}
 
     @torch.no_grad()
-    def step(self, policy: str, scripted=None, search_cfg: SearchConfig | None = None) -> dict:
-        """policy is one of scripted, sample, mean, search. Returns the env step results."""
+    def step(self, policy: str, scripted=None, search_cfg: SearchConfig | None = None, hook=None) -> dict:
+        """policy is one of scripted, sample, mean, search. Returns the env step results.
+
+        hook is an optional planner hook of jev/workshop/hook.py for a team of one robot. With None
+        the step is the baseline step."""
         t = self.buf.t
         stamp = self.table.update(t, self.ep_start, self.obs["comm"], self.cfg)
         self.buf.begin(self.obs["local"], self.ep_start, stamp, self.obs["full"])
@@ -61,11 +64,15 @@ class Runner:
                 unc_table = out["unc_table"].clone()
                 unc_table.diagonal(dim1=-2, dim2=-1).copy_(unc)
                 goal = self.obs["local"][..., 5:9]  # goal relative to the robot, for the decoded scorer
-                a, stats = search(self.nets, out["table"], out["feat"], self.buf.types, unc_table, search_cfg, t, goal)
+                run = lambda cost_fn: search(self.nets, out["table"], out["feat"], self.buf.types, unc_table,
+                                             search_cfg, t, goal, cost_fn)
+                a, stats = run(None) if hook is None else hook.search(self.obs["local"][:, 0], b[:, 0], run)
                 for k, v in stats.items():
                     self.search_stats.setdefault(k, []).append(v)
             else:
                 raise ValueError(f"unknown policy {policy}")
+            if hook is not None and policy != "search":
+                a = hook.choose(self.obs["local"][:, 0], b[:, 0], a[:, 0], self.nets.actor)[:, None]
         target = self.env.state()["decoder_target"]
         obs, reward, terminated, truncated, info = self.env.step(a)
         done = terminated | truncated
