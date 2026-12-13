@@ -1021,6 +1021,8 @@ What the two agents could not refute, with their own runs on the CPU.
 Left as they are, with a question for Munish each.
 
 - A body whose evaluation stays at 0 for 24,000 steps stops as flat. Does "flat" need a least
-  success?
+  success? Munish on 2026-12-13: "We do need a success before training can stop." This is
+  `LABELS.md` decision 22, and the stop rule has it since the commit after this review
+  (`--stop-min` of `train.py`, `STOP_MIN` of `first_run.sh`).
 - The page of clips describes each body, for example "The arm passes above a wall" for `reach`.
   Is that a hint for the notes, or a fact that a person needs to read a clip?

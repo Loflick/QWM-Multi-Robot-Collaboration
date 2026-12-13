@@ -98,14 +98,16 @@ def evaluate(agent: Agent, make_env, belief_cfg: BeliefConfig, policy: str = "me
     return out
 
 
-def is_flat(curve: list[float], window: int, gain: float) -> bool:
-    """Return true when a curve of evaluations rises no more.
+def is_flat(curve: list[float], window: int, gain: float, least: float = 0.0) -> bool:
+    """Return true when a curve of evaluations rises no more and the robot has success.
 
     The curve is flat when the mean of its last `window` values is less than `gain` above the mean
-    of the `window` values before them. A curve with fewer than two windows is not flat."""
+    of the `window` values before them. A curve with fewer than two windows is not flat. A curve
+    whose last window has a mean of `least` or less is not flat: a training that has no success
+    yet must not stop (jev/LABELS.md decision 22)."""
     if window <= 0:
         raise ValueError(f"window must be 1 or more, got {window}.")
     if len(curve) < 2 * window:
         return False
-    last, before = curve[-window:], curve[-2 * window : -window]
-    return sum(last) / window - sum(before) / window < gain
+    last, before = sum(curve[-window:]) / window, sum(curve[-2 * window : -window]) / window
+    return last > least and last - before < gain

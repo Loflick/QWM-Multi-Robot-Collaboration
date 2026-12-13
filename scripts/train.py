@@ -47,6 +47,9 @@ def main() -> None:
                    help="steps of one window of the stop rule: the training stops when the mean evaluation success of the "
                         "last window is less than --stop-gain above that of the window before; 0 is no stop rule")
     p.add_argument("--stop-gain", type=float, default=0.01)
+    p.add_argument("--stop-min", type=float, default=0.0,
+                   help="the stop rule does not end a training while the mean evaluation success of the last window "
+                        "is this value or less; 0 means that the training needs some success before it can stop")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--team", default=None, help="team name or p<N>g<N>s<N>; default QWM_TEAM")
     p.add_argument("--out", default="belief")
@@ -63,6 +66,8 @@ def main() -> None:
     if args.stop_window and args.steps % args.eval_every:
         p.error(f"with --stop-window, --steps ({args.steps}) must be a multiple of --eval-every ({args.eval_every}), "
                 "so that each window of the stop rule holds evaluations at equal steps.")
+    if not 0.0 <= args.stop_min < 1.0:
+        p.error(f"--stop-min must be 0 or more and below 1, got {args.stop_min}.")
     if args.stop_gain <= 0:
         p.error(f"--stop-gain must be above 0, got {args.stop_gain}.")
     dev = setup(args.seed)
@@ -124,7 +129,7 @@ def main() -> None:
                 best = ev["success"]
                 agent.save(f"checkpoints/{args.out}_best.pt", {"step": step + 1, "args": vars(args), "eval_success": best})
             curve.append(ev["success"])
-            if args.stop_window and is_flat(curve, args.stop_window // args.eval_every, args.stop_gain):
+            if args.stop_window and is_flat(curve, args.stop_window // args.eval_every, args.stop_gain, args.stop_min):
                 stop = "flat"
                 break
     log.close()

@@ -54,6 +54,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 19 | What the penalty of a label reads | The robot's own prediction of its place, through a small trained read-out (option B of section 10.1). The true state of the simulator is a control only (option C). | "Let's do B with C." (2026-12-13) |
 | 20 | The fifth body | The dozer is out. Another body takes its place. | "Swap the dozer for something else." (2026-12-13) |
 | 21 | How the label list is made | The six steps of section 10.3. | "Let's go with that idea of making the labels list." (2026-12-13) |
+| 22 | The stop rule of a training | A training needs success before it can stop. | "We do need a success before training can stop." (2026-12-13) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -467,10 +468,17 @@ training early and keep a wrong checkpoint. Claude stopped that run after 21 min
 again with a sampled action in this evaluation (`EVAL_POLICY=sample`). The draws of an evaluation
 are the same each time, because each evaluation sets its own seed.
 
-Known limits. The sampled action selects the checkpoint, and the rule of a body can be a search. A
-body whose evaluation stays at 0 for 24,000 steps stops as flat; the final file then shows a
-success of 0, so the case is visible. With a stop window the longest training must be a multiple
-of the 500 steps between two evaluations, and `train.py` refuses another value.
+Decision 22 (2026-12-13). A reviewer found that a body whose evaluation stays at 0 for 24,000 steps
+stops as flat. Munish: "We do need a success before training can stop." The stop rule now does not
+end a training while the mean of the last window is `STOP_MIN` or less. The reading of Claude for
+the number: `STOP_MIN` is 0, so a training needs some success in its last window. A higher value is
+a decision of Munish. The baseline run of `WORKSHOP.md` section 15.1 started before this decision,
+with the code of commit `224ed82`. Claude checks the final file of each body: a body that stopped
+as flat with no success trains again with the new rule.
+
+Known limits. The sampled action selects the checkpoint, and the rule of a body can be a search.
+With a stop window the longest training must be a multiple of the 500 steps between two
+evaluations, and `train.py` refuses another value.
 
 The scripts hold the table of the scene sets in one place (`jev/workshop/first_run_summary.py`).
 `action_rules.py` selects a rule only on the scenes of the rule selection. `rule_scenes.py` takes

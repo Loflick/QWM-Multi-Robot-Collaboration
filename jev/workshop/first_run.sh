@@ -7,8 +7,8 @@
 #        With no body, the five bodies run one after the other.
 # Environment: WS_OUT (default <repository>/runs/workshop), SEED (0), STEPS (12000), NOISE (0.2),
 #              EVAL_ENVS (256), EVAL_BATCHES (8), SELECT_SEED (2000), EVAL_SEED (3000),
-#              STOP_WINDOW (0), STOP_GAIN (0.01), EVAL_POLICY (mean), SMOKE (1 runs each step in its
-#              smoke mode).
+#              STOP_WINDOW (0), STOP_GAIN (0.01), STOP_MIN (0), EVAL_POLICY (mean), SMOKE (1 runs each
+#              step in its smoke mode).
 # SELECT_SEED is the first seed of the scenes that pick the best checkpoint during the training.
 # EVAL_SEED is the first seed of the scenes of the two evaluations after the training. Its default
 # is the set of the rule selection. The sets of scenes and their uses are in jev/LABELS.md section
@@ -16,6 +16,8 @@
 # STOP_WINDOW is the window of the stop rule of train.py in steps. With 0 the training has STEPS
 # steps. With a window, STEPS is the longest training, and the training stops before it when the
 # mean evaluation success of the last window is less than STOP_GAIN above that of the window before.
+# The training does not stop while that mean is STOP_MIN or less: with 0, a training with no success
+# yet runs on to STEPS.
 # EVAL_POLICY is the action of the evaluation during the training: mean or sample. That evaluation
 # picks the best checkpoint and feeds the stop rule.
 # Output: <WS_OUT>/<body>_s<seed>/ with run.env, data/, checkpoints/, results/. The file
@@ -42,6 +44,7 @@ SELECT_SEED="${SELECT_SEED:-2000}"
 EVAL_SEED="${EVAL_SEED:-3000}"
 STOP_WINDOW="${STOP_WINDOW:-0}"
 STOP_GAIN="${STOP_GAIN:-0.01}"
+STOP_MIN="${STOP_MIN:-0}"
 EVAL_POLICY="${EVAL_POLICY:-mean}"
 LOCK="${XDG_RUNTIME_DIR:-/tmp}/qwm_workshop_run.lock"
 SMOKE_FLAGS=()
@@ -90,7 +93,7 @@ note() { echo "$(date '+%F %T') $*" | tee -a "$OUT/status"; }
 settings_of() {
   echo "QWM_SIM=workshop QWM_BODY=$1 QWM_WS_OPTS=${QWM_WS_OPTS:-} SEED=$SEED STEPS=$STEPS NOISE=$NOISE" \
     "EVAL_ENVS=$EVAL_ENVS EVAL_BATCHES=$EVAL_BATCHES SELECT_SEED=$SELECT_SEED EVAL_SEED=$EVAL_SEED" \
-    "STOP_WINDOW=$STOP_WINDOW STOP_GAIN=$STOP_GAIN EVAL_POLICY=$EVAL_POLICY SMOKE=${SMOKE:-0}"
+    "STOP_WINDOW=$STOP_WINDOW STOP_GAIN=$STOP_GAIN STOP_MIN=$STOP_MIN EVAL_POLICY=$EVAL_POLICY SMOKE=${SMOKE:-0}"
 }
 
 # Check each body before the first step, so a mismatch does not stop the run after some bodies.
@@ -138,7 +141,7 @@ for body in "${BODIES[@]}"; do
     need_memory
     note "$body: train, up to $STEPS steps, stop window $STOP_WINDOW, seed $SEED, commit ${COMMIT:0:7}"
     "$P" "$ROOT/scripts/train.py" --obs belief --steps "$STEPS" --seed "$SEED" --eval-seed "$SELECT_SEED" \
-      --stop-window "$STOP_WINDOW" --stop-gain "$STOP_GAIN" --eval-policy "$EVAL_POLICY" \
+      --stop-window "$STOP_WINDOW" --stop-gain "$STOP_GAIN" --stop-min "$STOP_MIN" --eval-policy "$EVAL_POLICY" \
       --out belief "${SMOKE_FLAGS[@]}" > results/logs/train.log 2>&1 \
       || { note "$body: failed: train.py, see $run/results/logs/train.log"; exit 1; }
   fi

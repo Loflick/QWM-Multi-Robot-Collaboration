@@ -25,6 +25,16 @@ def test_only_the_last_two_windows_count():
     assert is_flat([0.0, 0.0, 0.9, 0.9, 0.9, 0.9], window=2, gain=0.01)
 
 
+def test_a_curve_with_no_success_is_not_flat():
+    assert not is_flat([0.0] * 8, window=2, gain=0.01)
+
+
+def test_a_curve_at_or_below_the_least_success_is_not_flat():
+    assert not is_flat([0.3] * 4, window=2, gain=0.01, least=0.3)
+    assert not is_flat([0.2] * 4, window=2, gain=0.01, least=0.3)
+    assert is_flat([0.4] * 4, window=2, gain=0.01, least=0.3)
+
+
 def test_a_window_of_zero_is_an_error():
     with pytest.raises(ValueError):
         is_flat([0.5, 0.5], window=0, gain=0.01)
