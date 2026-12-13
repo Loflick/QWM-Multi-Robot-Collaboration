@@ -325,16 +325,35 @@ qwm/workshop.py). STRICT_ROOM is 0.01 m.
 - A body is the robot group (the robot and a gripped crate) or one other crate. A towed crate is a
   body of its own.
 - A pair is the robot disc and a present crate that it does not grip, or two present crates.
-- A pair breaks the rule when its overlap is above the larger of STRICT_ROOM and its overlap at
-  the start of the physics step. So an overlap that set_crates_on made can only shrink.
+- A pair breaks the rule when its overlap at the end of the physics step is above STRICT_ROOM.
 - Each pass sends both bodies of each pair that breaks the rule back to their poses at the start
   of the physics step. The core runs 1 + N passes.
 - A towed crate that went back and has a link longer than tow_link + tow_slack breaks the link.
+- set_crates_on refuses a crate that becomes present with an overlap above STRICT_ROOM with the
+  robot disc or with a present crate. It raises ValueError and changes no crate. The task must
+  move the crate to a free place first.
+- Crate contact runs STRICT_ROUNDS (16) rounds in each physics step, not one. Each round pushes
+  the free crates out of the robot disc and the held crate, and then pushes each two free crates
+  apart. In a round, each pair of crates moves from the same poses (`_spread_all`), so the result
+  does not depend on the labels of the crates.
+
+Why each pair starts a physics step within STRICT_ROOM: the last physics step held the rule, a
+reset keeps the points 1.1 m apart, and set_crates_on refuses an overlap. A state that a caller
+writes directly (a test, or a snapshot of an env with the rule off) can break this. Then a pair
+with an overlap above STRICT_ROOM goes back at each step until the contact rounds take it apart in
+one step.
 
 Why the state holds the rule after the step when it held it before: two bodies at their start
-poses keep their start overlap. So a pair that breaks the rule has a body that is not back yet,
-and each such pass sends back one more body. With 1 + N bodies, no pair breaks the rule after
-1 + N passes. A body at its start pose is out of the walls, as a body that stays is.
+poses keep their start overlap, which is within STRICT_ROOM. So a pair that breaks the rule has a
+body that is not back yet, and each such pass sends back one more body. With 1 + N bodies, no pair
+breaks the rule after 1 + N passes. A body at its start pose is out of the walls, as a body that
+stays is.
+
+Why 16 rounds: with one round, the pass over the pairs in label order left half of a push as an
+overlap on an earlier pair. Then the rule sent the train back. A robot could push a train of 3
+touching crates in 3 of the 6 label orders, and in the other 3 the front crate did not move.
+With 16 rounds, a robot at full speed that pushes a train of 3 crates leaves an overlap of
+0.004 m or less, and the front crate gains the same distance in each label order.
 
 Results on the channel probe of tests/test_workshop_kit.py:
 

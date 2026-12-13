@@ -92,6 +92,9 @@ CORE_SAVED = (
 )
 GATE_ROOM = 0.02  # m: a gate closes only when the robot, each present crate, and a tow link keep this distance from its box
 STRICT_ROOM = 0.01  # m: with Sizes.strict_contact, the largest overlap of a pair of bodies after a physics step
+# With Sizes.strict_contact, the rounds of crate contact in a physics step (KIT.md section 5.9). With 16
+# rounds, a robot at full speed that pushes a train of 3 crates leaves an overlap of 0.004 m or less.
+STRICT_ROUNDS = 16
 
 
 def heading_vec(theta: Tensor) -> Tensor:
@@ -494,12 +497,18 @@ class WorkshopEnv:
 
         # A free crate takes part in contact: not held and present.
         free = (torch.arange(self.num_crates, device=self.device)[None, :] != self.held[:, None]) & self.crate_on
-        for _ in range(2):
-            for centre, radius, active in self._pushers():
-                self._push_out(centre, radius, active[:, None] & free)
-        self.crates = torch.where(free[..., None], self._bounded(self.crates), self.crates)
-        self._spread(free)
-        self.crates = torch.where(free[..., None], self._bounded(self.crates), self.crates)
+        # Under strict contact, one round leaves a part of a push as an overlap in a train of crates,
+        # and the rule then sends the train back. More rounds take the push through the train.
+        for _ in range(STRICT_ROUNDS if start is not None else 1):
+            for _ in range(2):
+                for centre, radius, active in self._pushers():
+                    self._push_out(centre, radius, active[:, None] & free)
+            self.crates = torch.where(free[..., None], self._bounded(self.crates), self.crates)
+            if start is None:
+                self._spread(free)
+            else:
+                self._spread_all(free)
+            self.crates = torch.where(free[..., None], self._bounded(self.crates), self.crates)
 
         # A crate that could not move stops the robot: move the robot back by the deepest overlap.
         shift = torch.zeros(self.num_envs, 2, device=self.device)
@@ -587,9 +596,29 @@ class WorkshopEnv:
         expected = (self.num_envs, self.num_crates)
         if on.shape != expected or on.dtype != torch.bool:
             raise ValueError(f"set_crates_on needs bool of shape {expected}, got {on.dtype} of shape {tuple(on.shape)}. No crate changed.")
-        self.crate_on = on.to(self.device).clone()
+        on = on.to(self.device)
+        if self.sizes.strict_contact:
+            self._check_new_crates(on)
+        self.crate_on = on.clone()
         lost = (self.held >= 0) & ~self.crate_on[self._rows, self.held.clamp(min=0)]
         self.held = torch.where(lost, torch.full_like(self.held, -1), self.held)
+
+    def _check_new_crates(self, on: Tensor) -> None:
+        """Refuse a crate that becomes present with an overlap above STRICT_ROOM with the robot disc or
+        with a present crate. `_strict` rests on each pair that starts a physics step within STRICT_ROOM."""
+        new = on & ~self.crate_on
+        index = torch.arange(self.num_crates, device=self.device)
+        robot, pair = self._depths(self.robot[:, :2], self.crates)
+        pair = pair.masked_fill(index[:, None] == index[None, :], -1.0)
+        depth = torch.maximum(robot, (pair * on[:, None, :]).amax(dim=2))
+        bad = new & (depth > STRICT_ROOM)
+        if bool(bad.any()):
+            env, crate = (int(v) for v in bad.nonzero()[0])
+            raise ValueError(
+                f"Task {self.task.name!r}: set_crates_on makes crate {crate} of env {env} present with an overlap of "
+                f"{float(depth[env, crate]):.3f} m with the robot or a crate, and strict contact allows "
+                f"{STRICT_ROOM} m. No crate changed. Move the crate to a free place before it becomes present."
+            )
 
     def movers(self) -> Tensor:
         """Return the mover centres [E, V, 2]: a + s * unit(b - a) on each track."""
@@ -714,6 +743,19 @@ class WorkshopEnv:
                 self.crates[:, i] = self.crates[:, i] - move
                 self.crates[:, j] = self.crates[:, j] + move
 
+    def _spread_all(self, free: Tensor) -> None:
+        """Push two free crates that overlap apart, each by half of the overlap. Unlike `_spread`, each
+        pair moves from the same poses, so the result does not depend on the labels of the crates."""
+        line = self.crates[:, None, :, :] - self.crates[:, :, None, :]  # [E, i, j]: crate j - crate i
+        dist = torch.linalg.vector_norm(line, dim=-1, keepdim=True)
+        index = torch.arange(self.num_crates, device=self.device)
+        # Two crates on one centre move apart along x, the lower label to -x.
+        along = torch.where(index[:, None, None] < index[None, :, None], 1.0, -1.0) * torch.tensor([1.0, 0.0], device=self.device)
+        unit = torch.where(dist > 1e-6, line / dist.clamp(min=1e-6), along)
+        both = free[:, :, None] & free[:, None, :] & (index[:, None] != index[None, :])
+        pen = (2 * self.cfg.crate_radius - dist).clamp(min=0.0) * both[..., None]
+        self.crates = self.crates - 0.5 * (pen * unit).sum(dim=2)
+
     def _depths(self, xy: Tensor, crates: Tensor) -> tuple[Tensor, Tensor]:
         """Return the overlap of the robot disc at xy [E, 2] with each crate [E, N], and of each two
         crates [E, N, N]. A negative value is a gap."""
@@ -728,14 +770,14 @@ class WorkshopEnv:
         `before` and `start` are the robot pose and the crates at the start of the physics step. A
         body is the robot group (the robot and a gripped crate) or one other crate. A pair is the
         robot disc and a present crate that it does not grip, or two present crates. A pair breaks
-        the rule when its overlap is above the larger of STRICT_ROOM and its overlap at the start. So
-        an overlap that set_crates_on made can only shrink, and a drive away from it is free.
+        the rule when its overlap is above STRICT_ROOM.
 
-        Each pass sends both bodies of each pair that breaks the rule back to their start poses. Two
-        bodies at their start poses keep the overlap of the start, so a pair that breaks the rule has
-        a body that is not back yet, and each such pass sends back one more body. There are at most
-        1 + N bodies, so after 1 + N passes no pair breaks the rule. A body at its start pose is out of the walls, as
-        a body that stays is, so the walls hold too."""
+        Each pass sends both bodies of each pair that breaks the rule back to their start poses. Each
+        pair starts the step within STRICT_ROOM: the last step held the rule, a reset keeps the points
+        apart, and set_crates_on refuses a crate that would overlap. So a pair that breaks the rule
+        has a body that is not back yet, and each such pass sends back one more body. There are at
+        most 1 + N bodies, so after 1 + N passes no pair breaks the rule. A body at its start pose is
+        out of the walls, as a body that stays is, so the walls hold too."""
         cfg = self.cfg
         n = self.num_crates
         index = torch.arange(n, device=self.device)
@@ -743,13 +785,12 @@ class WorkshopEnv:
         gripped = (index[None, :] == self.held[:, None]) & (self.body.handle == "grip")
         robot_pairs = self.crate_on & ~gripped
         crate_pairs = self.crate_on[:, :, None] & self.crate_on[:, None, :] & (index[:, None] != index[None, :])
-        robot_room, crate_room = (depth.clamp(min=STRICT_ROOM) for depth in self._depths(before[:, :2], start))
         back_robot = torch.zeros_like(holding)
         back = torch.zeros_like(self.crate_on)
         for _ in range(n + 1):
             robot_depth, crate_depth = self._depths(self.robot[:, :2], self.crates)
-            bad_robot = robot_pairs & (robot_depth > robot_room)
-            bad_crate = (crate_pairs & (crate_depth > crate_room)).any(dim=2)
+            bad_robot = robot_pairs & (robot_depth > STRICT_ROOM)
+            bad_crate = (crate_pairs & (crate_depth > STRICT_ROOM)).any(dim=2)
             group = bad_robot.any(dim=1) | (gripped & bad_crate).any(dim=1)
             back_robot = back_robot | group
             back = back | bad_robot | bad_crate | (gripped & group[:, None])

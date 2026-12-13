@@ -481,3 +481,29 @@ of section 15.1, without the rule, are in brackets.
   and cannot drive on. A phase 1 route with more room round the wall corner, or a short reverse,
   can repair it.
 - Open: the three causes of finding 5 (omni, reach, fork) are not repaired.
+
+### 15.5 Second review of the strict contact rule
+
+What changed (KIT.md section 5.9 has the core rules):
+
+- Crate contact runs 16 rounds in each physics step under strict contact. With one round, a robot
+  could not push a train of 3 touching parts in 3 of the 6 label orders, and the correct order of
+  Build was among them. Now the front part gains the same distance in each order.
+- A pair breaks the rule when its overlap is above 0.01 m. The old rule also allowed the overlap at
+  the start of the step, and with a start overlap of 0.3 m one part passed another. set_crates_on
+  now refuses a crate that would overlap the robot or a present crate. Build does not call it.
+- The car stall. In phase 1 the car stopped at the end face of a side wall or in the mouth, with
+  the towed part against the car body, and strict contact sent each step back. Now a car that has
+  not moved for 3 calls in phase 1 reverses straight for 4 steps (`STALL_STEPS`, `UNSTALL_STEPS`).
+  The task tensors `last_pose` and `stall` hold this memory. They are saved and reset with the
+  scene. They change no physics, observation, or success.
+
+Measured car (256 scenes, run options of section 2): seed 1, success 0.996, mean 232, p95 260 with
+no noise, and 0.996, 266, 303 with noise 0.2. Seed 21, success 1.000, mean 229, p95 257 with no
+noise, and 1.000, 262, 300 with noise 0.2. The other bodies on seed 1 keep the values of the table
+of section 15.4.
+
+Known limit: strict contact can send a constant action back at each step. So a robot that pushes
+a held part into a wall face or a corner with one fixed action does not move. The scripts of reach
+and fork did this in 1 and 2 of 256 scenes on seed 21, for more than 300 steps. A policy must
+change its action to leave such a pose. The core does not repair it.

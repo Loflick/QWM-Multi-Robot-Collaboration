@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import math
 import sys
 
@@ -939,3 +940,77 @@ def test_strict_a_robot_that_pushes_at_the_dead_end_can_drive_away(body):
         env.step(back)
     moved = torch.linalg.vector_norm(env.robot[:, :2] - squeezed, dim=-1)
     assert bool((moved >= 0.5).all()), moved
+
+
+# A train of touching crates: 6 label orders of 3 crates, 6 of 2 crates, and 1 crate alone. Each
+# row is (the labels from the front to the back, the crate count).
+TRAINS = [(p, 3) for p in itertools.permutations(range(3))] + [(p, 2) for p in itertools.permutations(range(3))] + [((0, 1, 2), 1)]
+SPEEDS = (1.0, 0.5, 0.2, 0.1)
+
+
+def push_trains(body: str) -> tuple[torch.Tensor, float]:
+    """A robot pushes each train of TRAINS along the channel and in open space, at each speed of
+    SPEEDS, for a drive of 0.6 m. Return the gain of the front crate [place, speed, train] and the
+    largest contact overlap."""
+    env = channel_env(body, 2 * len(SPEEDS) * len(TRAINS))
+    places = torch.tensor([(2.75, 0.0), (-1.0, -2.5)])  # the back crate: in the channel, in open space
+    labels = torch.tensor([p for p, _ in TRAINS])
+    count = torch.tensor([m for _, m in TRAINS])
+    rank = torch.argsort(labels, dim=1)  # rank[t, c]: the place of crate c in train t, 0 at the front
+    ahead = (count[:, None] - 1 - rank).clamp(min=0).float()  # the crates ahead of the back crate
+    used = rank < count[:, None]
+    far = torch.tensor(FAR[0]) + 0.7 * torch.arange(3.0)[:, None] * torch.tensor([1.0, 0.0])
+    train = places[:, None, None, :] + 0.6 * ahead[None, :, :, None] * torch.tensor([1.0, 0.0])
+    crates = torch.where(used[None, :, :, None], train, far)  # [place, train, crate, 2]
+    crates = crates[:, None].expand(2, len(SPEEDS), len(TRAINS), 3, 2).reshape(-1, 3, 2)
+    robot = (places - torch.tensor([env.body.radius + 0.3, 0.0]))[:, None, None].expand(2, len(SPEEDS), len(TRAINS), 2)
+    place(env, robot.reshape(-1, 2), 0.0, crates)
+    front = labels[:, 0].repeat(2 * len(SPEEDS))
+    rows = torch.arange(env.num_envs)
+    x0 = env.crates[rows, front, 0].clone()
+    speed = torch.tensor(SPEEDS)[None, :, None].expand(2, len(SPEEDS), len(TRAINS)).reshape(-1)
+    steps = (0.6 / (env.body.v_max * env.cfg.dt * speed)).round()
+    worst = 0.0
+    for t in range(int(steps.max())):
+        drive = torch.where(t < steps, speed, 0.0)
+        env.step(torch.stack((drive, torch.zeros_like(drive), -torch.ones_like(drive)), dim=-1)[:, None])
+        worst = max(worst, float(contact_overlap(env).max()))
+    return (env.crates[rows, front, 0] - x0).view(2, len(SPEEDS), len(TRAINS)), worst
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_strict_a_train_moves_the_same_in_each_label_order(body):
+    # The review of Build: with one round of crate contact, 3 of the 6 orders of a train of 3 did not move.
+    gain, worst = push_trains(body)
+    alone = gain[..., -1:]
+    for trains in (gain[..., :6], gain[..., 6:12]):
+        spread = trains.amax(dim=-1) - trains.amin(dim=-1)
+        assert float(spread.max()) <= 0.02, spread
+        assert bool((trains >= 0.8 * alone).all()), (trains, alone)
+    assert worst <= TOL, worst
+
+
+@pytest.mark.parametrize("on_robot", [False, True])
+def test_strict_set_crates_on_refuses_a_crate_on_a_body(on_robot):
+    # A crate that becomes present with an overlap of 0.3 m could pass the other body. The core refuses it.
+    env = channel_env("omni", 2)
+    place(env, (2.4, 0.0), 0.0, ((3.0, 0.0), (3.3, 0.0), FAR[1]))
+    if on_robot:
+        env.crates[1, 1] = torch.tensor([2.6, 0.0])  # 0.2 m from the robot centre: an overlap of 0.3 m
+    else:
+        env.crates[1, 1] = torch.tensor([3.3, 0.0])
+    env.crates[0, 1] = torch.tensor([3.8, 0.0])  # row 0: a free place
+    on = torch.ones(2, 3, dtype=torch.bool)
+    env.set_crates_on(on.clone())
+    off = on.clone()
+    off[:, 1] = False
+    env.set_crates_on(off)
+    saved = env.crate_on.clone()
+    with pytest.raises(ValueError, match="crate 1 of env 1 present with an overlap of 0.300 m"):
+        env.set_crates_on(on)
+    assert torch.equal(env.crate_on, saved)
+    with_rule_off = channel_env("omni", 2, strict=False)
+    with_rule_off.robot[:] = env.robot
+    with_rule_off.crates[:] = env.crates
+    with_rule_off.set_crates_on(off)
+    with_rule_off.set_crates_on(on)  # with the rule off, the core does not check

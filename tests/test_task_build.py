@@ -376,10 +376,10 @@ def test_8_resets_keep_out_of_the_frame_and_keep_the_gaps():
 
 
 @functools.lru_cache(maxsize=None)
-def scripted(body: str, noise: float = 0.0, n: int = 256) -> dict[str, float]:
+def scripted(body: str, noise: float = 0.0, n: int = 256, seed: int = 1) -> dict[str, float]:
     """Run the script on n scenes to the first end of each. Return the share solved and the steps."""
-    env = WorkshopEnv(n, body, DEV, BUILD, seed=1)
-    script = WorkshopScript(env, noise=noise, seed=1)
+    env = WorkshopEnv(n, body, DEV, BUILD, seed=seed)
+    script = WorkshopScript(env, noise=noise, seed=seed)
     done = torch.zeros(n, dtype=torch.bool)
     solved = torch.zeros(n, dtype=torch.bool)
     steps = torch.zeros(n)

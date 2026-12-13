@@ -125,3 +125,46 @@ place of its bytes, and with the true answers of the simulator: the robot holds 
 the right room, 0 crates are in their bays, the scene did not end with each crate in its bay, and
 the robot moved. A request holds the model name, the time stamps of the frames, the text of the
 questions, and the pictures. It holds no path and no name of a machine or a person.
+
+## First results with the real service (2026-12-13)
+
+Munish gave the key and chose the hosted Jev model (`LABELS.md` decision 36). The first request
+was accepted with status 200, so the request shape of this file is right. The model that
+answered is `jev-1.14.0`.
+
+The test: 40 clips of the development scenes of the Deliver baseline of `reach` (20 solved, 20
+failed), each with the questions of this file, in six settings. 240 calls in all, $0.027.
+
+"Majority" is the accuracy of the rule "always give the most frequent answer". An accuracy at or
+below it shows no skill.
+
+| Frames | Pixels | Room (majority 0.60) | Holds a crate (0.875) | Crates in bays, 4 options (0.50) | Each crate in its bay (0.50) | Moved (0.90) | Input tokens for a call | Time, median |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 280 | 0.975 | 0.500 | 0.175 | 0.600 | | 1,062 | 0.15 s |
+| 4 | 280 | 1.000 | 0.650 | 0.150 | 0.500 | 0.700 | 1,947 | 0.17 s |
+| 8 | 280 | 0.950 | 0.525 | 0.175 | 0.600 | 0.850 | 2,963 | 0.18 s |
+| 1 | 560 | 1.000 | 0.600 | 0.300 | 0.575 | | 1,662 | 0.16 s |
+| 1 | 1,120 | 1.000 | 0.725 | 0.525 | 0.600 | | 4,063 | 0.18 s |
+| 4 | 560 | 1.000 | 0.825 | 0.325 | 0.675 | 0.725 | 4,348 | 0.19 s |
+
+What the numbers show, for this model as it comes and this picture:
+
+- The model reads the coarse place: the room of the robot is right in 0.95 to 1.00 of the clips,
+  and its probability is honest there (calibration error 0.03 to 0.12).
+- The model does not read the small marks. For "holds a crate" (a dark rim of 0.15 m), for the
+  count of crates in their bays, for "each crate in its bay", and for "moved", it is at or below
+  the majority rule in each setting.
+- A larger picture helps the small marks: "holds a crate" goes from 0.50 to 0.60 to 0.725 with
+  280, 560, and 1,120 pixels, and the count from 0.175 to 0.30 to 0.525. More frames at 280
+  pixels do not help.
+- A picture of 280 pixels costs about 295 input tokens, of 560 pixels about 900, and of 1,120
+  pixels about 3,300. A call with 4 frames of 560 pixels costs $0.00018. The time for a call is
+  0.15 to 0.22 s.
+
+Limits of this test: 40 clips, one body, one task, one wording of each question, and a model that
+saw no picture of this world before.
+
+Not tried yet, each cheap to test: a crop round the robot at full size (the advice of the vendor
+page for detail), marks that a model can read (a larger sign for a held crate, a filled ring for
+a crate in its bay), example pictures as the criteria of an option, and questions about places
+and paths, which is what a failure label mostly needs.

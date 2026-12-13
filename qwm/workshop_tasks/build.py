@@ -53,6 +53,8 @@ STEP_SHORT = 0.2  # m: strict contact stops a body up to 0.19 m short of a conta
 REVERSE = 0.8  # the reverse speed of the car with its part in phase 3
 FOLD_BACK = 0.8  # rad: in phase 3 a larger link angle of the car sends it back to phase 2
 JACKKNIFE = 1.2  # rad: the largest link angle phi of a forward turn of the car with a part
+STALL_STEPS = 3  # a car that has not moved for this many steps in phase 1 reverses
+UNSTALL_STEPS = 4  # the steps of that reverse
 
 # The phases of the script chain (BUILD.md section 8). The insert phases differ for each body.
 FETCH = 0
@@ -114,6 +116,10 @@ class Build(Task):
             "bays": torch.zeros(e, PARTS, 2, device=d),
             "phase": torch.zeros(e, dtype=torch.long, device=d),
             "side": torch.zeros(e, device=d),
+            # Memory of the car script: the robot pose at the last call, and the stall count. A
+            # count of -k means k reverse steps are left (BUILD.md section 15).
+            "last_pose": torch.zeros(e, 3, device=d),
+            "stall": torch.zeros(e, dtype=torch.long, device=d),
         }
 
     def reset(self, env: WorkshopEnv, mask: Tensor, points: Tensor) -> None:
@@ -121,6 +127,8 @@ class Build(Task):
         env.bays[mask] = torch.tensor(self.c.slots, device=env.device)
         env.phase[mask] = 0
         env.side[mask] = 0.0
+        env.last_pose[mask] = 0.0
+        env.stall[mask] = 0
 
     # ---- derived state -------------------------------------------------------------------------
 
@@ -279,6 +287,13 @@ class Build(Task):
             new = torch.where((p == 3) & released, 4, new)
             new = torch.where((p >= 1) & (p <= 3) & lost, FETCH, new)
             new = torch.where((p == 4) & (x < c.mouth_x - 1.0), FETCH, new)
+            # Strict contact can send each step of the car back in phase 1, with the towed part against
+            # the car body. A short reverse frees it (BUILD.md section 15).
+            still = (env.robot == env.last_pose).all(dim=-1)
+            count = torch.where(env.stall < 0, env.stall + 1, torch.where(still, env.stall + 1, 0))
+            count = torch.where(count >= STALL_STEPS, -UNSTALL_STEPS, count)
+            env.stall.copy_(torch.where((p == 1) & (new == 1), count, 0))
+            env.last_pose.copy_(env.robot)
 
         # The undo (BUILD.md section 8.5).
         stage_point = self._stage_point(env)
@@ -464,7 +479,9 @@ class Build(Task):
         fold = holding & (phi.abs() > JACKKNIFE) & (a1 * phi < 0) & ((p == 1) | (p == 2)) & ~mouth
         a1 = torch.where(fold, torch.zeros_like(a1), a1)
         a1 = torch.where(p == 3, reverse, torch.where(p == UNDO_IN, bare, a1))
-        hold = torch.where((p == 4) | (p == CAR_UNDO_AXIS), -1.0, 1.0)
+        unstall = env.stall < 0
+        a0, a1 = torch.where(unstall, -one, a0), torch.where(unstall, 0.0, a1)
+        hold =torch.where((p == 4) | (p == CAR_UNDO_AXIS), -1.0, 1.0)
         return _act(a0, a1, hold)
 
     # ---- picture -------------------------------------------------------------------------------
