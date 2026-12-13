@@ -65,7 +65,7 @@ def record(agent: Agent, env, setting: dict, per_setting: int) -> list[dict]:
             ep["actions"].append(a[e].tolist())
             fin = bool(out["terminated"][e] | out["truncated"][e])
             if fin:
-                ep["success"] = bool(out["terminated"][e])
+                ep["success"] = bool(out["info"]["success"][e])
                 ep["length"] = t + 1
                 done[e] = True
                 # The env has reset, so the final pose comes from the last observation errors.

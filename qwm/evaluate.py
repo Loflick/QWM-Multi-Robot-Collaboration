@@ -40,7 +40,7 @@ def run_batch(agent: Agent, env, belief_cfg: BeliefConfig, policy: str,
         out = runner.step(policy, search_cfg=search_cfg)
         done = out["terminated"] | out["truncated"]
         first = done & ~done_first
-        success |= first & out["terminated"]
+        success |= first & out["info"]["success"]
         length = torch.where(first, torch.full_like(length, t + 1), length)
         pos_err = torch.where(first, out["info"]["final_pos_error"], pos_err)
         ang_err = torch.where(first, out["info"]["final_angle_error"], ang_err)

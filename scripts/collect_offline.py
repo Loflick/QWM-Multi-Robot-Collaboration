@@ -47,7 +47,7 @@ def main() -> None:
     episodes = 0
     for t in range(args.steps):
         out = runner.step("scripted", scripted=ctrl)
-        successes += int(out["terminated"].sum())
+        successes += int(out["info"]["success"].sum())
         episodes += int((out["terminated"] | out["truncated"]).sum())
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     torch.save(buf.state_dict(), args.out)

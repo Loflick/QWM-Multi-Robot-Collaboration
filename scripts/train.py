@@ -106,7 +106,7 @@ def main() -> None:
     for step in range(args.steps):
         policy = "search" if collect_search is not None and step > GUARD else "sample"
         out = runner.step(policy, search_cfg=collect_search)
-        ep_success += int(out["terminated"].sum())
+        ep_success += int(out["info"]["success"].sum())
         ep_count += int((out["terminated"] | out["truncated"]).sum())
         if step > GUARD:
             for _ in range(args.utd):

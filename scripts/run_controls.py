@@ -53,7 +53,7 @@ def rollout(team: tuple[int, ...], num_envs: int, device: str, seed: int) -> dic
     for step in range(env.cfg.horizon):
         _, _, terminated, truncated, info = env.step(control.act())
         ending = (terminated | truncated) & ~done
-        success |= terminated & ~done
+        success |= info["success"] & ~done
         length = torch.where(ending, torch.full_like(length, step + 1.0), length)
         pos_error = torch.where(ending, info["final_pos_error"], pos_error)
         angle_error = torch.where(ending, info["final_angle_error"], angle_error)
