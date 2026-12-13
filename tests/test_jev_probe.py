@@ -233,6 +233,9 @@ def test_report_numbers(tmp_path):
     hold, room = scores["holding"], scores["room"]
     assert (hold["n"], hold["bad_answers"], room["n"], room["bad_answers"]) == (4, 1, 4, 1)
     assert hold["accuracy"] == 0.5 and hold["majority"] == 0.5
+    assert hold["balanced"] == 0.5 and room["balanced"] == 1.0  # holding: one of two right for yes and for no
+    assert hold["auc"] == 0.75 and room["auc"] == 1.0  # holding: of the 4 pairs of a yes clip and a no clip, 0.3 against 0.6 is the wrong way
+    assert jev_probe.auc(np.array([0.5, 0.5, 0.2]), np.array([True, False, False])) == 0.75 and jev_probe.auc(np.array([0.5]), np.array([True])) is None
     assert hold["ece"] == pytest.approx((0.1 + 0.7 + 0.2 + 0.6) / 4)  # one answer in each bin
     assert hold["mean_p_true"] == pytest.approx((0.9 + 0.3 + 0.8 + 0.4) / 4)
     assert room["accuracy"] == 1.0
@@ -276,3 +279,121 @@ def test_size_outside_the_api_limits_is_refused(work, server, capsys, pixels):
     assert probe(work, server, "--send", "--pixels", pixels) == 2
     assert "--pixels must be 280 to 1568" in capsys.readouterr().err
     assert server.requests == [] and not (work / "out").exists()
+
+
+# ---- the follow-up: crop view, loud marks, half cut, place questions -------------------------
+
+DARK = (25, 25, 25)  # the colours "robot" and "held_rim" of qwm/camera.py
+
+
+def picture(png: bytes) -> np.ndarray:
+    return np.asarray(Image.open(io.BytesIO(png)).convert("RGB"))
+
+
+def test_place_truths():
+    rec = make_record()
+    full = {"at_wall": "no", "crate_room_blue": "left", "crate_room_orange": "left", "crate_room_green": "right",
+            "crossed": "no", "nearest": "orange", "half": "upper", "far_move": "yes"}
+    assert jev_probe.place_truths(rec, 0, [0, 20], "full") == full  # the robot goes 4 m up the left room with crate 1
+    one = jev_probe.place_truths(rec, 0, [20], "full")
+    assert one == {k: v for k, v in full.items() if k not in ("crossed", "far_move")}
+    assert jev_probe.place_truths(rec, 0, [20], "crop") == {"at_wall": "no"}
+    assert "far_move" not in jev_probe.place_truths(rec, 0, [10, 20], "full")  # 2.0 m is at the limit
+    assert jev_probe.place_truths(rec, 0, [15, 20], "full")["far_move"] == "no"  # 1.0 m
+    assert "half" not in jev_probe.place_truths(rec, 0, [10], "full")  # y = 0
+    rec["robot"][2, 20, :2] = (0.4, 2.0)  # 0.05 m from the wall face at x = 0.1
+    assert jev_probe.place_truths(rec, 2, [20], "crop") == {"at_wall": "yes"}
+    rec["robot"][2, 20, :2] = (0.6, 2.0)  # 0.25 m: between the limits
+    assert jev_probe.place_truths(rec, 2, [20], "crop") == {}
+    rec["robot"][2, 20, :2] = (-1.0, 2.0)
+    assert jev_probe.place_truths(rec, 2, [0, 20], "full")["crossed"] == "yes"  # from x = 1.5 to x = -1.0
+    rec["crates"][2, 20, 0] = (0.3, 0.0)  # in the door
+    assert "crate_room_blue" not in jev_probe.place_truths(rec, 2, [20], "full")
+    rec["crates"][2, 20] = [(-1.0, 1.0), (-1.0, 2.8), (4.0, -4.0)]  # 1.0 m and 0.8 m from the robot
+    assert "nearest" not in jev_probe.place_truths(rec, 2, [20], "full")
+
+
+def test_place_questions_cover_the_truths():
+    rec = make_record()
+    qs = jev_probe.place_questions(3, 9.0)
+    assert set(jev_probe.place_truths(rec, 0, [0, 20], "full")) == set(qs)
+    assert list(qs["nearest"]["criteria"]) == ["blue", "orange", "green"]
+    two = jev_probe.place_questions(2, 9.0)
+    assert "crate_room_green" not in two and list(two["nearest"]["criteria"]) == ["blue", "orange"]
+    assert all(q["instructions"].startswith(jev_probe.LEGEND) for q in qs.values())
+    assert all(q["instructions"].startswith(jev_probe.LOUD_LEGEND) for q in jev_probe.place_questions(3, 9.0, loud=True).values())
+
+
+def test_half_cut_and_loud_questions():
+    rec = make_record()
+    assert jev_probe.frame_index(rec, 0, 1, "end", 5, "half") == [10]
+    assert jev_probe.frame_index(rec, 0, 2, "end", 5, "half") == [5, 10]
+    assert jev_probe.frame_index(rec, 0, 1, "end", 5) == [20]
+    plain, loud = jev_probe.questions(3, 1, True, 9.0), jev_probe.questions(3, 1, True, 9.0, loud=True)
+    assert plain == jev_probe.questions(3, 1, True, 9.0, loud=False) and set(plain) == set(loud)
+    assert "thick dark rim" in loud["holding"]["criteria"]["true"] and "thick" not in plain["holding"]["criteria"]["true"]
+    assert "2 bays have a dark square frame" in loud["in_bays"]["criteria"]["2"] and "frame" not in plain["in_bays"]["criteria"]["2"]
+
+
+def test_loud_marks_and_crop_pictures():
+    from qwm.camera import SceneSpec
+
+    rec = make_record()
+    spec = SceneSpec.from_record(rec)
+    plain = picture(jev_probe.draw_pngs(rec, spec, 0, [20], 280)[0])
+    loud = picture(jev_probe.draw_pngs(rec, spec, 0, [20], 280, loud=True)[0])
+    dark = [int((pic == DARK).all(axis=-1).sum()) for pic in (plain, loud)]
+    assert plain.shape == loud.shape == (280, 280, 3) and dark[1] > 2 * dark[0]  # a thick rim and two square frames
+    none = picture(jev_probe.draw_pngs(rec, spec, 2, [20], 280, loud=True)[0])  # scene 2: no held crate, no full bay
+    assert (none == picture(jev_probe.draw_pngs(rec, spec, 2, [20], 280)[0])).all()
+    rec["robot"][2, 20, :2] = (4.4, -4.4)  # at the floor corner: the window must stay inside the source picture
+    for scene in (0, 2):
+        crop = picture(jev_probe.draw_pngs(rec, spec, scene, [20], 280, view="crop", crop_m=3.0)[0])
+        assert crop.shape == (280, 280, 3) and tuple(crop[140, 140]) == DARK  # the robot is at the centre
+    corner = picture(jev_probe.draw_pngs(rec, spec, 2, [20], 280, view="crop", crop_m=3.0)[0])
+    assert tuple(corner[270, 270]) == (42, 42, 42)  # outside the floor: 1.4 m right of and below the robot
+
+
+def test_crop_loud_half_request(work, server):
+    assert probe(work, server, "--send", "--frames", "1", "--view", "crop", "--crop-m", "3", "--marks", "loud", "--cut", "half") == 0
+    clips = saved_clips(work)
+    assert [c["setting_name"] for c in clips] == ["f1_end_e5_p280_crop3_half_loud"] * 2
+    assert clips[0]["setting"]["view"] == "crop" and clips[0]["setting"]["cut"] == "half" and clips[0]["setting"]["marks"] == "loud"
+    for clip, sent in zip(clips, server.requests):
+        body = sent["body"]
+        assert list(body["questions"]) == ["holding"] == list(clip["truth"])
+        assert body["questions"]["holding"]["instructions"].startswith(jev_probe.LOUD_LEGEND)
+        assert "square of 3 m round the robot" in body["state"]["description"]
+        (asset,) = body["assets"].values()
+        assert picture(base64.b64decode(asset["data_base64"])).shape == (280, 280, 3)
+    by_scene = {c["scene"]: c for c in clips}
+    assert by_scene[0]["index"] == [10] and by_scene[0]["truth"] == {"holding": "yes"}
+
+
+def test_half_cut_drops_the_end_question_and_places_set(work, server):
+    assert probe(work, server, "--send", "--frames", "1", "--cut", "half") == 0
+    assert all(set(r["body"]["questions"]) == {"holding", "room", "in_bays"} for r in server.requests)
+    server.requests.clear()
+    assert probe(work, server, "--send", "--mode", "spread", "--set", "places") == 0
+    clips = [c for c in saved_clips(work) if c["setting_name"] == "f4_spread_e5_p280_places"]
+    assert len(clips) == 2 and len(server.requests) == 2
+    for clip, sent in zip(clips, server.requests):
+        assert set(sent["body"]["questions"]) == set(clip["truth"]) <= set(jev_probe.place_questions(3, 9.0))
+        assert "crossed" in clip["truth"] and "holding" not in clip["truth"]
+    assert {r["question"] for r in jev_probe.report(work / "out")["scores"] if r["setting"].endswith("_places")} >= {"at_wall", "crossed", "half"}
+
+
+@pytest.mark.parametrize("extra", [("--crop-m", "0"), ("--crop-m", "-1"), ("--crop-m", "0.5", "--pixels", "560")])
+def test_bad_crop_is_refused(work, server, capsys, extra):
+    assert probe(work, server, "--send", "--view", "crop", *extra) == 2
+    assert server.requests == [] and "Nothing was drawn or sent" in capsys.readouterr().err
+
+
+def test_a_clip_with_no_clear_question_is_not_sent(work, server, capsys):
+    rec = make_record()
+    rec["robot"][[0, 2], 20, :2] = (0.6, 2.0)  # both failed scenes: 0.25 m from the wall, between the limits of at_wall
+    np.savez(work / "record.npz", **rec)
+    assert probe(work, server, "--send", "--frames", "1", "--view", "crop", "--set", "places") == 0
+    assert len(server.requests) == 1 and len(saved_clips(work)) == 1  # only the solved scene has a question
+    assert "no question has a clear answer" in capsys.readouterr().out
+

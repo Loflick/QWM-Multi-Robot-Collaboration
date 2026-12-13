@@ -61,6 +61,37 @@ The question `room` is left out when the record has no wall. Each instruction st
 same legend: the robot is the dark disc with a nose line; a crate is a coloured disc; a bay is a
 ring of the same colour; a held crate has a dark rim; a grey bar is a wall.
 
+### 3.1 Follow-up: views, marks, and questions about places and paths
+
+The first results (below) show that the model reads the room and not the small marks. The
+follow-up tests two repairs. Each flag keeps its first value as the default.
+
+| Flag | Values | Meaning |
+|---|---|---|
+| `--view` | `full`, `crop` | `crop` shows a square of `--crop-m` metres (3.5) round the robot of each frame, at `--pixels`. The tool draws a larger picture and cuts the window from it |
+| `--marks` | `plain`, `loud` | `loud` draws a held crate with a rim of 0.4 m, not 0.15 m, and a dark square frame round a bay whose crate is inside |
+| `--cut` | `end`, `half` | `half` ends the clip at half of the scene. At the end of a scene the robot holds a crate in 12 of 100 clips; at half it holds one more often |
+| `--set` | `marks`, `places` | `marks` is the table above. `places` is the table below |
+
+The square frame of `--marks loud` uses the rule of the true answer (`Deliver.in_bay`). So the
+count of crates in bays becomes a count of frames: this tests if the model reads a status sign,
+not if it judges the place of a crate. With `--view crop` the set `marks` keeps only `holding`,
+and with `--cut half` it leaves out `all_delivered`, which asks how the scene ends.
+
+The set `places`. A clip does not get a question whose value is near its limit; the last column
+gives the band that is left out.
+
+| Id | Type | Question | True answer | Left out |
+|---|---|---|---|---|
+| at_wall | noul | Does the dark disc of the robot touch a wall, a pillar, or the edge of the floor? | the clearance of the body is below 0.1 m | clearance from 0.1 m to 0.4 m |
+| crate_room_blue, _orange, _green | choice left, right | Which room holds this crate? | crate x below the wall line | the crate is nearer than 0.6 m to the wall line |
+| nearest | choice of the crate colours | Which crate is nearest to the robot? | the least distance | the two nearest differ by less than 0.5 m |
+| half | choice upper, lower | Is the robot in the upper or the lower half of the picture? | robot y above 0 | robot y within 0.3 m of 0 |
+| crossed | noul | Is the robot in a different room in the last frame than in the first frame? | the side of the wall line changes | the robot is nearer than 0.3 m to the wall line in one of the two frames |
+| far_move | noul | Did the robot move more than 2 m between the first and the last frame? | distance of robot x, y | distance from 1.5 m to 2.5 m |
+
+`crossed` and `far_move` need more than one frame. With `--view crop` the set keeps only `at_wall`.
+
 ## 4. Scores
 
 For each question and setting: the count; the accuracy; the share of the most common true answer
@@ -70,6 +101,11 @@ probability of the pick: `max(p, 1 - p)` for a noul, `probabilities[choice]` for
 vendor field `confidence` comes from the spread of the probabilities and is not a probability of
 being right. The probe keeps it in the raw file but does not score it. ECE uses 10 bins of equal
 width on [0, 1]: the sum over bins of (bin count / count) times |accuracy - mean confidence|.
+
+The balanced accuracy is the mean, over the true answers, of the accuracy on the clips with that
+answer. A constant guess gives 1 / (number of answers), also when one answer is frequent. Use it,
+not the accuracy against the majority share, when one answer is rare: the first reading of the
+first results did not, and it was too hard on `holding` and `moved`.
 
 ## 5. Failure modes
 
@@ -88,7 +124,7 @@ width on [0, 1]: the sum over bins of (bin count / count) times |accuracy - mean
 
 ## 6. Outputs
 
-In `--out`, for each setting `f{frames}_{mode}_e{every}_p{pixels}`:
+In `--out`, for each setting `f{frames}_{mode}_e{every}_p{pixels}`, with `_crop{m}`, `_half`, `_loud`, and `_places` added for a value that is not the default:
 
 - `<setting>/clip<scene>.json`: the setting, the scene, the success flag, the frame numbers, the
   true answers, the request with `sha256:<hex>` in place of each image, the raw response, the
@@ -107,6 +143,8 @@ Prefix for each command:
 3. The full run: add `--clips 40 --frames 1 --send`, then `--frames 4`, then `--frames 8`.
    The default guards are 250 attempts and $2.00.
 4. The scores again, with no call: add `--report-only`.
+5. The follow-up, each with `--clips 100 --pixels 560 --send`: `--frames 1` with `--marks loud`,
+   `--cut half`, `--view crop`, or `--set places`; and `--frames 4 --mode spread --set places`.
 
 The tool runs on the CPU. It sends one request for each clip with all its questions.
 
@@ -151,9 +189,14 @@ What the numbers show, for this model as it comes and this picture:
 
 - The model reads the coarse place: the room of the robot is right in 0.95 to 1.00 of the clips,
   and its probability is honest there (calibration error 0.03 to 0.12).
-- The model does not read the small marks. For "holds a crate" (a dark rim of 0.15 m), for the
-  count of crates in their bays, for "each crate in its bay", and for "moved", it is at or below
-  the majority rule in each setting.
+- The model does not read the small marks well. For "holds a crate" (a dark rim of 0.15 m), for the
+  count of crates in their bays, for "each crate in its bay", and for "moved", its accuracy is at
+  or below the majority rule in each setting.
+- Correction after the follow-up: the line above is too hard on "holds a crate" and "moved". The
+  true answer "no" is frequent for both, and the model says "yes" too often, so the accuracy is
+  low. The balanced accuracy (section 4; 0.50 is a constant guess) is 0.63 to 0.90 for "holds a
+  crate", with only 5 clips where the robot holds one, and 0.83 to 0.92 for "moved". For the count
+  of crates in bays it is 0.26 to 0.31 at 280 pixels (a guess is 0.25) and 0.64 at 1,120 pixels.
 - A larger picture helps the small marks: "holds a crate" goes from 0.50 to 0.60 to 0.725 with
   280, 560, and 1,120 pixels, and the count from 0.175 to 0.30 to 0.525. More frames at 280
   pixels do not help.
@@ -164,7 +207,98 @@ What the numbers show, for this model as it comes and this picture:
 Limits of this test: 40 clips, one body, one task, one wording of each question, and a model that
 saw no picture of this world before.
 
-Not tried yet, each cheap to test: a crop round the robot at full size (the advice of the vendor
-page for detail), marks that a model can read (a larger sign for a held crate, a filled ring for
-a crate in its bay), example pictures as the criteria of an option, and questions about places
-and paths, which is what a failure label mostly needs.
+The follow-up below tests a crop round the robot, larger marks, and questions about places and
+paths. Not tried yet: example pictures as the criteria of an option.
+
+## Follow-up results (2026-12-13)
+
+Munish ordered the follow-up ("Run the cheap follow ups."). The flags and the questions are in
+section 3.1. The clips: 100 development scenes of the Deliver baseline of `reach`, 50 solved and
+50 failed; the 40 clips of the first results are among them. Model `jev-1.14.0`. 1,081 calls,
+$0.092. One wording of each question; nothing was tuned on these clips.
+
+The four pictures of one clip (scene 50, the robot holds the green crate, 560 pixels):
+
+| Full view, plain | Full view, loud | Crop, plain | Crop, loud |
+|---|---|---|---|
+| ![full plain](jev_probe_sample/follow_full_plain.png) | ![full loud](jev_probe_sample/follow_full_loud.png) | ![crop plain](jev_probe_sample/follow_crop_plain.png) | ![crop loud](jev_probe_sample/follow_crop_loud.png) |
+
+"Balanced" is the balanced accuracy of section 4. "AUC" is the chance that a clip with one true
+answer gets a higher probability of it than a clip with the other answer; 0.50 is no skill and it
+does not depend on the cut at 0.5. With 100 clips, a value of 0.90 has a standard error of 0.03.
+
+### Places in one frame (plain picture, full view, 1 frame)
+
+| Question | Clips | 560 pixels: accuracy | Balanced | AUC | 280 pixels: accuracy | Balanced |
+|---|---|---|---|---|---|---|
+| Room of the robot (`room`, set `marks`) | 100 | 0.980 | 0.983 | 0.999 | | |
+| Room of the blue crate | 100 | 1.000 | 1.000 | 1.000 | 0.990 | 0.990 |
+| Room of the orange crate | 99 | 1.000 | 1.000 | 1.000 | 0.980 | 0.980 |
+| Room of the green crate | 98 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| Nearest crate, 3 options | 77 | 0.987 | 0.988 | | 0.974 | 0.974 |
+| Upper or lower half | 92 | 0.978 | 0.978 | 0.998 | 0.913 | 0.905 |
+| The robot touches a wall, a pillar, or the edge (11 yes) | 81 | 0.951 | 0.856 | 0.988 | 0.877 | 0.737 |
+
+### Paths (plain picture, full view, frames spread over the scene)
+
+| Setting | In another room than at the start: balanced | AUC | Moved more than 2 m: balanced | AUC | Upper or lower half in the last frame: accuracy |
+|---|---|---|---|---|---|
+| 1 frame, 560 pixels | | | | | 0.978 |
+| 4 frames, 560 pixels | 0.773 | 0.838 | 0.941 | 0.985 | 0.880 |
+| 8 frames, 280 pixels | 0.581 | 0.750 | 0.857 | 0.956 | 0.804 |
+
+### Marks (1 frame, 560 pixels)
+
+Each cell: accuracy / balanced / AUC.
+
+| Question | Clip ends at | View | Plain marks | Loud marks |
+|---|---|---|---|---|
+| Holds a crate (12 yes of 100) | end | full | 0.500 / 0.716 / 0.994 | 0.360 / 0.456 / 0.363 |
+| Holds a crate (57 yes of 100) | half | full | 0.870 / 0.860 / 0.966 | 0.500 / 0.510 / 0.529 |
+| Holds a crate (57 yes of 100) | half | crop of 3.5 m | 0.840 / 0.854 / 0.946 | 0.480 / 0.507 / 0.646 |
+| Crates in bays, 4 options | end | full | 0.310 / 0.403 | 0.960 / 0.941 |
+| Crates in bays (the answers 0, 1, 2 occur) | half | full | 0.580 / 0.595 | 0.890 / 0.896 |
+| Each crate in its bay | end | full | 0.650 / 0.650 / 0.959 | 0.960 / 0.960 / 0.991 |
+| Room of the robot | end | full | 0.980 / 0.983 / 0.999 | 0.980 / 0.983 / 0.992 |
+| Room of the robot | half | full | 0.920 / 0.919 / 0.971 | 0.880 / 0.878 / 0.959 |
+
+The cut at 0.5 against a cut fitted on the other clips (leave one clip out, fit the cut on the
+rest, then judge that clip), balanced accuracy, plain marks: "holds a crate" at the end 0.716
+against 0.924, and at half 0.860 against 0.895; "each crate in its bay" 0.650 against 0.900; "the
+robot touches a wall" 0.856 against 0.940; "in another room than at the start" 0.773 against
+0.678.
+
+### What the follow-up shows
+
+- The model reads places in one frame of the plain picture: the room of the robot and of each
+  crate, the nearest crate, and the half of the floor are right in 0.98 to 1.00 of the clips at
+  560 pixels. 280 pixels lose a little.
+- The model reads a status sign that has its own shape. With the square frame round a full bay,
+  the count of crates in bays goes from 0.31 to 0.96, and no clip gets worse. This frame comes
+  from the rule of the simulator, so it shows that the model reads a sign, not that it judges if
+  a crate is in its bay. Without the frame, a crate in its bay is a disc of 0.30 m that overlaps a
+  ring of 0.35 m, and the model does not judge it.
+- The loud rim of a held crate makes "holds a crate" worse: AUC 0.95 to 0.99 with the plain rim
+  and 0.36 to 0.65 with the loud rim. A possible cause, not tested: the loud rim is a dark disc
+  larger than the robot, and the legend calls the robot "the dark disc". A new mark must not look
+  like another object of the legend.
+- For a yes or no question about a mark, the order of the probabilities is good and the cut at 0.5
+  is not. The model says "yes" in 62 of 100 clips when the robot holds a crate in 12. A cut for
+  each question, fitted on development clips, repairs most of it. This belongs to question 14 of
+  `LABELS.md` section 9 (the probability threshold).
+- The crop round the robot does not help at 560 pixels: 0.854 against 0.860 for "holds a crate"
+  and no gain for "touches a wall".
+- The weak part is time. "In another room than at the start" has a balanced accuracy of 0.77
+  with 4 frames and 0.58 with 8 frames, and a fitted cut does not repair it. A question about the
+  last frame also gets worse when the request holds more frames: the half of the floor goes from
+  0.978 to 0.880 to 0.804. "Moved more than 2 m" is good (AUC 0.99 with 4 frames).
+
+Limits: one body, one task, 100 clips, one wording of each question, the answers "yes" of two
+questions are few (12 and 11 clips), and no failure label was asked. A failure label is about
+what happens over time, which is the weak part. The test of a label as a Choice over the label
+list needs the list (`LABELS.md` step 3). A path fact can also come from place facts of single
+frames and a written rule; this was not tested as such.
+
+Two faults of the tool that the follow-up found, both repaired and tested: a clip in which no
+question has a clear answer gave a request with no question, which the API refuses with 422; and
+the report had no score for a question with a rare answer.

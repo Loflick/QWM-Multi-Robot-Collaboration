@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import argparse
 import base64
+import dataclasses
 import hashlib
 import io
 import json
+import math
 import os
 import socket
 import sys
@@ -23,7 +25,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from qwm.camera import Camera, SceneSpec, clip_index, gather_frames, render_clip
+from qwm.camera import COLOURS, Camera, SceneSpec, Shapes, clip_index, gather_frames, render_clip
 from qwm.workshop_tasks.deliver import TASK as DELIVER
 
 URL = "https://api.typesafe.ai/v1/systemone"
@@ -41,6 +43,23 @@ RECORD_KEYS = ("robot", "crates", "held", "bays", "pillars", "length", "success"
 LEGEND = ("The picture is a top-down view of a workshop. The robot is the dark disc with a nose line. "
           "A crate is a coloured disc. A bay is a ring of the same colour as its crate. "
           "A held crate has a dark rim. A grey bar is a wall.")
+LOUD_LEGEND = ("The picture is a top-down view of a workshop. The robot is the dark disc with a nose line. "
+               "A crate is a coloured disc. A bay is a ring of the same colour as its crate. "
+               "A held crate has a thick dark rim. A bay whose crate is inside has a dark square frame round it. "
+               "A grey bar is a wall.")
+PLACE_NOTE = "A grey disc is a pillar. The thin grey line from the robot is its arm; the arm passes above a wall."
+CRATE_NAMES = ("blue", "orange", "green")  # crate_0 to crate_2 of qwm/camera.py
+LOUD_RIM_M = 0.8  # ring width of a held crate with loud marks: 0.4 m shows outside the crate
+HOME_PAD_M = 0.3  # the square frame of a full bay is this far outside the bay ring
+HOME_LINE_M = 0.12
+CROP_M = 3.5
+MAX_CROP_SOURCE = 4096  # the largest side of the picture that a crop is cut from
+TOUCH_M, FREE_M = 0.1, 0.4  # at_wall: yes below TOUCH_M of clearance, no from FREE_M, not asked between
+SIDE_M = 0.6  # a crate nearer than this to the wall line has no clear room
+ROBOT_SIDE_M = 0.3
+NEAR_M = 0.5  # nearest: not asked when the two nearest crates differ by less
+HALF_M = 0.3
+FAR_M, FAR_BAND_M = 2.0, 0.5  # far_move: not asked within FAR_BAND_M of FAR_M
 CHECKS = {
     400: "Check the request shape in build_request and the image sizes (JEV_PROBE.md section 2).",
     401: f"Check that {KEY_VAR} holds a valid key.",
@@ -91,16 +110,54 @@ def choose_clips(success: np.ndarray, count: int, seed: int) -> list[int]:
     return sorted(int(s) for s in chosen)
 
 
-def frame_index(record: dict, scene: int, frames: int, mode: str, every: int) -> list[int]:
-    length = torch.tensor([int(record["length"][scene])], dtype=torch.long)
+def frame_index(record: dict, scene: int, frames: int, mode: str, every: int, cut: str = "end") -> list[int]:
+    """Return the frame numbers of the clip. The cut "half" ends the clip at half of the scene."""
+    last = int(record["length"][scene])
+    length = torch.tensor([last if cut == "end" else last // 2], dtype=torch.long)
     return [int(i) for i in clip_index(length, frames, every, mode)[0]]
 
 
-def draw_pngs(record: dict, spec: SceneSpec, scene: int, index: list[int], pixels: int) -> list[bytes]:
-    cam = Camera(pixels, spec.arena_half + 0.25)  # the view of tests/test_camera.py
+def loud_draw(state: dict, spec: SceneSpec) -> tuple[Shapes, ...]:
+    """Return the Deliver draw list with larger marks: a thick rim on a held crate, a square frame round a full bay.
+
+    The frame uses the rule of `truths`: the crate centre is inside the bay ring.
+    """
+    crates, bays = state["crates"], state["bays"]
+    dark = torch.tensor([COLOURS["held_rim"]] * crates.shape[1], dtype=torch.uint8, device=crates.device)
+    half = spec.bay_tol + HOME_PAD_M
+    frame = torch.cat((bays - half, bays + half, torch.full_like(bays[..., :1], HOME_LINE_M)), dim=-1)
+    home = Shapes("home", "box_ring", frame, dark, (crates - bays).norm(dim=-1) < spec.bay_tol)
+    out = []
+    for shape in DELIVER.draw(state, spec):
+        if shape.name == "held_rim":
+            geom = shape.geom.clone()
+            geom[..., 3] = LOUD_RIM_M
+            shape = dataclasses.replace(shape, geom=geom)
+        out.append(shape)
+        if shape.name == "bays":
+            out.append(home)
+    return tuple(out)
+
+
+def draw_pngs(record: dict, spec: SceneSpec, scene: int, index: list[int], pixels: int,
+              view: str = "full", crop_m: float = CROP_M, loud: bool = False) -> list[bytes]:
+    """Return one PNG for each frame. The view "crop" shows a square of crop_m metres round the robot of the frame."""
+    half = spec.arena_half + 0.25  # the view of tests/test_camera.py
+    if view == "crop":
+        half += crop_m / 2  # so that a window round a robot at the floor edge stays inside the picture
+        cam = Camera(round(pixels * 2 * half / crop_m), half)
+    else:
+        cam = Camera(pixels, half)
     rows = torch.tensor([scene], dtype=torch.long)
     frames = gather_frames(record, ("robot", "crates", "held"), ("bays", "pillars"), rows, torch.tensor([index]), "cpu")
-    clip = render_clip(DELIVER.draw, frames, spec, cam)[0].numpy()
+    clip = list(render_clip(loud_draw if loud else DELIVER.draw, frames, spec, cam)[0].numpy())
+    if view == "crop":
+        n = cam.pixels
+        for k, i in enumerate(index):
+            x, y = (float(v) for v in record["robot"][scene, i, :2])
+            col = min(max(round((x - crop_m / 2 + half) / (2 * half) * n), 0), n - pixels)
+            row = min(max(round((half - y - crop_m / 2) / (2 * half) * n), 0), n - pixels)
+            clip[k] = np.ascontiguousarray(clip[k][row:row + pixels, col:col + pixels])
     out = []
     for picture in clip:
         buf = io.BytesIO()
@@ -112,19 +169,26 @@ def draw_pngs(record: dict, spec: SceneSpec, scene: int, index: list[int], pixel
 # ---- questions and true answers --------------------------------------------------------------
 
 
-def questions(num_crates: int, num_frames: int, has_wall: bool, floor_m: float) -> dict[str, dict]:
+def questions(num_crates: int, num_frames: int, has_wall: bool, floor_m: float, loud: bool = False) -> dict[str, dict]:
+    """Return the questions about marks. With loud marks, the legend and the criteria name the larger marks."""
+    legend, rim = (LOUD_LEGEND, "thick dark rim") if loud else (LEGEND, "dark rim")
+
     def noul(text: str, yes: str, no: str) -> dict:
-        return {"type": "noul", "instructions": f"{LEGEND} {text}", "criteria": {"true": yes, "false": no}}
+        return {"type": "noul", "instructions": f"{legend} {text}", "criteria": {"true": yes, "false": no}}
+
+    def frames_of(k: int) -> str:
+        return f" {k} bays have a dark square frame." if loud else ""
 
     out = {"holding": noul("In the last frame, does the robot hold a crate?",
-                           "A crate has a dark rim and sits at the robot.", "No crate has a dark rim.")}
+                           f"A crate has a {rim} and sits at the robot.", f"No crate has a {rim}.")}
     if has_wall:
-        out["room"] = {"type": "choice", "instructions": f"{LEGEND} In the last frame, which room holds the robot?",
+        out["room"] = {"type": "choice", "instructions": f"{legend} In the last frame, which room holds the robot?",
                        "criteria": {"left": "The robot is left of the grey wall bar.", "right": "The robot is right of the grey wall bar."}}
-    out["in_bays"] = {"type": "choice", "instructions": f"{LEGEND} In the last frame, how many crates have their centre inside the ring of their colour?",
-                      "criteria": {str(k): f"{k} crates are inside their ring." for k in range(num_crates + 1)}}
+    out["in_bays"] = {"type": "choice", "instructions": f"{legend} In the last frame, how many crates have their centre inside the ring of their colour?",
+                      "criteria": {str(k): f"{k} crates are inside their ring.{frames_of(k)}" for k in range(num_crates + 1)}}
     out["all_delivered"] = noul("Did the scene end with each crate inside the ring of its colour?",
-                                "In the last frame, each crate is inside its ring.", "In the last frame, at least one crate is outside its ring.")
+                                "In the last frame, each crate is inside its ring." + (" Each bay has a dark square frame." if loud else ""),
+                                "In the last frame, at least one crate is outside its ring." + (" At least one bay has no dark square frame." if loud else ""))
     if num_frames > 1:
         out["moved"] = noul(f"Did the robot move more than {MOVE_M} m between the first and the last frame? The floor is {floor_m:g} m wide.",
                             "The dark disc is at a clearly different place.", "The dark disc is at almost the same place.")
@@ -148,6 +212,73 @@ def truths(record: dict, scene: int, index: list[int]) -> dict[str, str]:
     return out
 
 
+def place_questions(num_crates: int, floor_m: float, loud: bool = False) -> dict[str, dict]:
+    """Return the questions about places and paths. `place_truths` says which of them a clip gets."""
+    legend = f"{LOUD_LEGEND if loud else LEGEND} {PLACE_NOTE}"
+    names = CRATE_NAMES[:num_crates]
+
+    def noul(text: str, yes: str, no: str) -> dict:
+        return {"type": "noul", "instructions": f"{legend} {text}", "criteria": {"true": yes, "false": no}}
+
+    def choice(text: str, criteria: dict[str, str]) -> dict:
+        return {"type": "choice", "instructions": f"{legend} {text}", "criteria": criteria}
+
+    out = {"at_wall": noul("In the last frame, does the dark disc of the robot touch a wall, a pillar, or the edge of the floor?",
+                           "The dark disc touches a grey shape or the edge of the floor.", "The dark disc has free floor all round it.")}
+    for name in names:
+        out[f"crate_room_{name}"] = choice(f"In the last frame, which room holds the {name} crate?",
+                                           {"left": f"The {name} disc is left of the grey wall bar.", "right": f"The {name} disc is right of the grey wall bar."})
+    out["nearest"] = choice("In the last frame, which crate is nearest to the robot?", {n: f"The {n} disc is nearest to the dark disc." for n in names})
+    out["half"] = choice("In the last frame, is the robot in the upper half or the lower half of the picture?",
+                         {"upper": "The dark disc is above the middle of the picture.", "lower": "The dark disc is below the middle of the picture."})
+    out["crossed"] = noul("Is the robot in a different room in the last frame than in the first frame?",
+                          "The dark disc is on the other side of the grey wall bar.", "The dark disc is on the same side of the grey wall bar.")
+    out["far_move"] = noul(f"Did the robot move more than {FAR_M:g} m between the first and the last frame? The floor is {floor_m:g} m wide.",
+                           "The dark disc is at a place far from its first place.", "The dark disc is near its first place.")
+    return out
+
+
+def place_truths(record: dict, scene: int, index: list[int], view: str) -> dict[str, str]:
+    """Return the true answer of each place question that has a clear answer in this clip.
+
+    A question with a value near its limit has no entry, so the clip does not get that question.
+    The crop view keeps only the question that a window round the robot can answer.
+    """
+    first, last = index[0], index[-1]
+    robot = np.asarray(record["robot"][scene], dtype=np.float64)
+    crates = np.asarray(record["crates"][scene, last], dtype=np.float64)
+    walls = np.asarray(record["walls"], dtype=np.float64).reshape(-1, 4)
+    x, y = robot[last, 0], robot[last, 1]
+    a = float(record["arena_half"])
+    gaps = [a - abs(x), a - abs(y)]
+    gaps += [math.hypot(max(x0 - x, 0.0, x - x1), max(y0 - y, 0.0, y - y1)) for x0, y0, x1, y1 in walls]
+    gaps += [math.hypot(x - px, y - py) - float(record["pillar_radius"]) for px, py in np.asarray(record["pillars"][scene], dtype=np.float64)]
+    clear = min(gaps) - float(record["body_radius"])
+    out = {}
+    if clear < TOUCH_M or clear >= FREE_M:
+        out["at_wall"] = "yes" if clear < TOUCH_M else "no"
+    if view == "crop":
+        return out
+    if len(walls):
+        wall_x = float(((walls[:, 0] + walls[:, 2]) / 2).mean())
+        for name, (cx, _) in zip(CRATE_NAMES, crates):
+            if abs(cx - wall_x) >= SIDE_M:
+                out[f"crate_room_{name}"] = "left" if cx < wall_x else "right"
+        if len(index) > 1 and min(abs(robot[first, 0] - wall_x), abs(x - wall_x)) >= ROBOT_SIDE_M:
+            out["crossed"] = "yes" if (robot[first, 0] < wall_x) != (x < wall_x) else "no"
+    dist = np.linalg.norm(crates - robot[last, :2], axis=-1)
+    order = np.argsort(dist)
+    if len(dist) > 1 and dist[order[1]] - dist[order[0]] >= NEAR_M:
+        out["nearest"] = CRATE_NAMES[int(order[0])]
+    if abs(y) >= HALF_M:
+        out["half"] = "upper" if y > 0 else "lower"
+    if len(index) > 1:
+        moved = float(np.linalg.norm(robot[last, :2] - robot[first, :2]))
+        if abs(moved - FAR_M) >= FAR_BAND_M:
+            out["far_move"] = "yes" if moved > FAR_M else "no"
+    return out
+
+
 # ---- request ---------------------------------------------------------------------------------
 
 
@@ -158,10 +289,10 @@ def encode_assets(pngs: list[bytes]) -> tuple[list[str], dict[str, dict]]:
     return refs, assets
 
 
-def build_request(model: str, pngs: list[bytes], seconds_ago: list[float], qs: dict[str, dict]) -> dict:
+def build_request(model: str, pngs: list[bytes], seconds_ago: list[float], qs: dict[str, dict], note: str = "") -> dict:
     """Return the JSON body. Open part O1: the shape of `state` is our choice."""
     refs, assets = encode_assets(pngs)
-    state = {"description": "Top-down camera frames of one robot, oldest first. The last frame is now.",
+    state = {"description": "Top-down camera frames of one robot, oldest first. The last frame is now." + note,
              "frames": [{"seconds_ago": s, "frame": ref} for s, ref in zip(seconds_ago, refs)]}
     return {"model": model, "state": state, "questions": qs, "assets": assets}
 
@@ -298,6 +429,15 @@ def ece(conf: list[float], correct: list[bool], bins: int = 10) -> float:
     return float(total)
 
 
+def auc(p_first: np.ndarray, is_first: np.ndarray) -> float | None:
+    """Return the chance that a clip with the first answer gets a higher probability of it than a clip with the other answer."""
+    pos, neg = p_first[is_first], p_first[~is_first]
+    if not len(pos) or not len(neg):
+        return None
+    wins = (pos[:, None] > neg[None, :]).sum() + 0.5 * (pos[:, None] == neg[None, :]).sum()
+    return float(wins / (len(pos) * len(neg)))
+
+
 def report(out: Path) -> dict:
     by_q: dict[tuple[str, str], dict] = {}
     tokens, latency, models, settings = [], [], set(), {}
@@ -311,8 +451,9 @@ def report(out: Path) -> dict:
         if isinstance(resp, dict) and isinstance(resp.get("model"), str):
             models.add(resp["model"])
         for q, truth in saved["truth"].items():
-            row = by_q.setdefault((setting, q), {"conf": [], "correct": [], "p_true": [], "truth": [], "bad": 0})
+            row = by_q.setdefault((setting, q), {"conf": [], "correct": [], "p_true": [], "truth": [], "bad": 0, "two": True})
             kind = saved["request"]["questions"][q]["type"]
+            row["two"] &= kind == "noul" or len(saved["request"]["questions"][q]["criteria"]) == 2
             s = score_answer(kind, answers.get(q) if isinstance(answers, dict) else None, truth)
             if s is None:
                 row["bad"] += 1
@@ -324,9 +465,16 @@ def report(out: Path) -> dict:
     for (setting, q), r in sorted(by_q.items()):
         n = len(r["correct"])
         common = max((r["truth"].count(t) for t in set(r["truth"])), default=0)
+        ok, truth = np.asarray(r["correct"], dtype=np.float64), np.asarray(r["truth"])
+        answers = sorted(set(r["truth"]))
+        # With two true answers, p_true gives the probability of the first one for each clip.
+        p_first = np.where(truth == answers[0], r["p_true"], 1.0 - np.asarray(r["p_true"])) if len(answers) == 2 and r["two"] else None
         rows.append({"setting": setting, "question": q, "n": n, "bad_answers": r["bad"],
                      "accuracy": float(np.mean(r["correct"])) if n else None,
                      "majority": common / n if n else None,
+                     # The mean over the true answers of the accuracy on the clips with that answer. A constant guess gives 1 / answers.
+                     "balanced": float(np.mean([ok[truth == t].mean() for t in answers])) if n else None,
+                     "auc": auc(p_first, truth == answers[0]) if p_first is not None else None,
                      "ece": ece(r["conf"], r["correct"]) if n else None,
                      "mean_p_true": float(np.mean(r["p_true"])) if n else None})
     lat = np.asarray(latency, dtype=np.float64)
@@ -340,9 +488,9 @@ def print_report(rep: dict) -> None:
     def f(v: float | None) -> str:
         return "-" if v is None else f"{v:.3f}"
 
-    print(f"{'setting':<22}{'question':<15}{'n':>5}{'acc':>8}{'major':>8}{'ece':>8}{'p_true':>8}{'bad':>5}")
+    print(f"{'setting':<38}{'question':<20}{'n':>5}{'acc':>8}{'major':>8}{'balan':>8}{'auc':>8}{'ece':>8}{'p_true':>8}{'bad':>5}")
     for r in rep["scores"]:
-        print(f"{r['setting']:<22}{r['question']:<15}{r['n']:>5}{f(r['accuracy']):>8}{f(r['majority']):>8}{f(r['ece']):>8}{f(r['mean_p_true']):>8}{r['bad_answers']:>5}")
+        print(f"{r['setting']:<38}{r['question']:<20}{r['n']:>5}{f(r['accuracy']):>8}{f(r['majority']):>8}{f(r.get('balanced')):>8}{f(r.get('auc')):>8}{f(r['ece']):>8}{f(r['mean_p_true']):>8}{r['bad_answers']:>5}")
     tok = rep["input_tokens"]
     if tok:
         print(f"calls {len(tok)}, input tokens per call mean {np.mean(tok):.0f} max {max(tok)}, total {rep['total_input_tokens']}, cost ${rep['cost_usd']:.4f}")
@@ -363,6 +511,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--mode", choices=("end", "spread"), default="end")
     p.add_argument("--every", type=int, default=10)
     p.add_argument("--pixels", type=int, default=MIN_PIXELS)
+    p.add_argument("--view", choices=("full", "crop"), default="full")
+    p.add_argument("--crop-m", type=float, default=CROP_M)
+    p.add_argument("--cut", choices=("end", "half"), default="end")
+    p.add_argument("--marks", choices=("plain", "loud"), default="plain")
+    p.add_argument("--set", dest="qset", choices=("marks", "places"), default="marks")
     p.add_argument("--model", default=MODEL)
     p.add_argument("--url", default=URL)
     p.add_argument("--send", action="store_true")
@@ -377,13 +530,24 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def prepare(record: dict, spec: SceneSpec, scene: int, a: argparse.Namespace) -> tuple[dict, list[bytes], dict]:
     """Return (body, pngs, facts) for one clip."""
-    index = frame_index(record, scene, a.frames, a.mode, a.every)
-    pngs = draw_pngs(record, spec, scene, index, a.pixels)
+    index = frame_index(record, scene, a.frames, a.mode, a.every, a.cut)
+    loud = a.marks == "loud"
+    pngs = draw_pngs(record, spec, scene, index, a.pixels, a.view, a.crop_m, loud)
     dt = float(record["dt"])
     seconds = [round((index[-1] - i) * dt, 3) for i in index]
-    qs = questions(int(record["crates"].shape[2]), a.frames, len(spec.walls) > 0, 2 * spec.arena_half)
-    body = build_request(a.model, pngs, seconds, qs)
-    facts = {"scene": scene, "success": bool(record["success"][scene]), "index": index, "truth": truths(record, scene, index)}
+    num_crates, floor_m = int(record["crates"].shape[2]), 2 * spec.arena_half
+    if a.qset == "places":
+        every, truth = place_questions(num_crates, floor_m, loud), place_truths(record, scene, index, a.view)
+    else:
+        every, truth = questions(num_crates, a.frames, len(spec.walls) > 0, floor_m, loud), truths(record, scene, index)
+        if a.view == "crop":  # a window round the robot shows no bay and no room
+            truth = {"holding": truth["holding"]}
+        elif a.cut == "half":  # all_delivered asks how the scene ends, and this clip ends before
+            del truth["all_delivered"]
+    qs = {k: every[k] for k in truth}
+    note = f" Each frame shows a square of {a.crop_m:g} m round the robot; the floor is {floor_m:g} m wide." if a.view == "crop" else ""
+    body = build_request(a.model, pngs, seconds, qs, note)
+    facts = {"scene": scene, "success": bool(record["success"][scene]), "index": index, "truth": truth}
     return body, pngs, facts
 
 
@@ -400,9 +564,18 @@ def run(a: argparse.Namespace, key: str) -> int:
         raise ProbeError(f"--every must be 1 or more, got {a.every}. Nothing was sent. Pass a positive step count.", 2)
     record = load_record(a.record)
     spec = SceneSpec.from_record(record)
+    if a.view == "crop":
+        if not (math.isfinite(a.crop_m) and a.crop_m > 0):
+            raise ProbeError(f"--crop-m must be positive, got {a.crop_m}. Nothing was drawn or sent. Pass the side of the window in metres.", 2)
+        source = a.pixels * (2 * spec.arena_half + 0.5 + a.crop_m) / a.crop_m
+        if source > MAX_CROP_SOURCE:
+            raise ProbeError(f"--crop-m {a.crop_m:g} with --pixels {a.pixels} needs a source picture of {source:.0f} pixels; the limit is {MAX_CROP_SOURCE}. "
+                             "Nothing was drawn or sent. Pass a larger --crop-m or fewer --pixels.", 2)
     scenes = choose_clips(np.asarray(record["success"], dtype=bool), a.clips, a.seed)
-    name = f"f{a.frames}_{a.mode}_e{a.every}_p{a.pixels}"
-    setting = {"frames": a.frames, "mode": a.mode, "every": a.every, "pixels": a.pixels, "model": a.model}
+    name = (f"f{a.frames}_{a.mode}_e{a.every}_p{a.pixels}" + (f"_crop{a.crop_m:g}" if a.view == "crop" else "")
+            + ("_half" if a.cut == "half" else "") + ("_loud" if a.marks == "loud" else "") + ("_places" if a.qset == "places" else ""))
+    setting = {"frames": a.frames, "mode": a.mode, "every": a.every, "pixels": a.pixels, "model": a.model,
+               "view": a.view, "crop_m": a.crop_m if a.view == "crop" else None, "marks": a.marks, "set": a.qset, "cut": a.cut}
     todo = [s for s in scenes if not (out / name / f"clip{s:05d}.json").exists()]
     if a.dry_run:
         for scene in scenes[:DRY_RUN_CLIPS]:
@@ -420,6 +593,9 @@ def run(a: argparse.Namespace, key: str) -> int:
     budget = Budget(a.max_calls, a.max_usd, *spent_usd(out))
     for scene in todo:
         body, _, facts = prepare(record, spec, scene, a)
+        if not body["questions"]:  # the API refuses a request with no question (422)
+            print(f"clip {scene}: no question has a clear answer in this clip. Nothing was sent for it.")
+            continue
         status, raw, latency, attempts = send_with_retry(a.url, body, key, a.timeout, a.retry_wait, budget)
         try:
             response: object = json.loads(raw.decode("utf-8"))
