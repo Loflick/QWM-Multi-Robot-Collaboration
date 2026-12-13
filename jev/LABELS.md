@@ -485,3 +485,34 @@ The scripts hold the table of the scene sets in one place (`jev/workshop/first_r
 `action_rules.py` selects a rule only on the scenes of the rule selection. `rule_scenes.py` takes
 the name of a set, development or agreement, and no seed. `notes_page.py` refuses a record that does
 not hold development scenes.
+
+### 10.5 State after the baseline run (2026-12-13)
+
+The baseline of decision 18 is done for the five bodies on the task Deliver with the layout `door`
+(one training seed). `WORKSHOP.md` sections 15.5 to 15.8 hold the numbers.
+
+| Body | Selected rule | Success, rule selection scenes | Failed development scenes (of 2,048) |
+|---|---|---|---|
+| `omni` | search, random scorer | 0.992 | 25 |
+| `diff` | sampled action | 0.988 | 25 |
+| `car` | search, random scorer | 0.987 | 46 |
+| `reach` | search, random scorer | 0.952 | 88 |
+| `fork` | sampled action | 0.973 | 66 |
+
+Where the label method of section 10.3 stands:
+
+- Step 1 is done: the failures come from the development scenes of this baseline.
+- Step 2 is with Munish and Logan: the page `workshop/notes/deliver_door_s0/` holds 12 failed
+  scenes and one solved scene for each body. Each person writes notes alone.
+- Steps 3 to 6 follow the notes.
+
+Two points are open for Munish and Logan. Claude does not decide them.
+
+1. The room for the claim. The plain training leaves 1 to 5 failed scenes in 100 on this task. A
+   gain from labels is small in absolute value here, and a gain of 0.01 is at the limit of what the
+   eight report batches can show. The ways out are a harder task, more report scenes, or a claim
+   on the share of the failures that the labels remove.
+2. The read-out of decision 19. The belief does not hold the place of the robot (0.47 to 0.84 m
+   error), so the read-out takes the present pose from a sensor and predicts the move. The world
+   model of the planner predicts the move with 0.06 to 0.11 m error after 1 step. A small motion
+   model on the same data has 0.02 to 0.03 m. The question is which of the two the penalty reads.
