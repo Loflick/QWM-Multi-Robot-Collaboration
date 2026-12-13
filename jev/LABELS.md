@@ -576,5 +576,20 @@ The state on 2026-12-13:
 - `run.env` names the device and not the machine, and both machines have the same device. Munish
   decided that the script needs no machine name (decision 28). The line for each task in the
   documents is the record.
-- Which task goes to which machine is not decided. The other four tasks are not built yet.
 - No job runs on the second machine yet.
+
+The state on 2026-12-13, afternoon. The four other tasks are built (`jev/design/`, `WORKSHOP.md`
+section 16). One line for each task, as the rule asks:
+
+| Task | Machine | State |
+|---|---|---|
+| Deliver | first | The baseline is done (section 10.5) |
+| Route | first | The baseline started on 2026-12-13 at 13:56, commit f46c7cb, `runs/workshop_plain_route` |
+| Cook | first | The baseline follows Route in the same start, commit f46c7cb, `runs/workshop_plain_cook` |
+| Fetch | second (proposal of Claude, not decided by Munish) | Built and reviewed. The fixes of the review are in work |
+| Build | second (proposal of Claude, not decided by Munish) | Built. The review broke its order rule; a fix of the contact rule is in work |
+
+The settings of the two new baselines are those of the Deliver baseline: seed 0, at most 144,000
+steps, the stop rule with a window of 12,000 steps and a gain of 0.01, a sampled action in the
+evaluation during the training, the checkpoint selection scenes 2000 and the rule selection scenes
+3000. The option lines of the tasks are in `jev/design/ROUTE.md` and `jev/design/COOK.md`.
