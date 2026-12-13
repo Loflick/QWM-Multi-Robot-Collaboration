@@ -68,6 +68,7 @@ Task tensors (on the env, part of snapshot and restore):
 | `pads` | [E,2,2] float | Places of pad A and pad B |
 | `exit` | [E,2] float | Exit point |
 | `timer2` | [E] long | Control steps left until gate 2 wants to close |
+| `timer_share` | [E] float | timer2 / T_B, written by the rules; the observation and the picture read it |
 | `side` | [E] float | Script memory: the side of the band crossing, -1, +1, or 0 for none |
 
 Gate 1 needs no tensor: its close wish is `gate_closed[:,0] & ~padA_on`, so it stays open after the
@@ -256,7 +257,9 @@ Constants (frozen dataclass, FD7; a change is a commit):
 
 Draw list (FD9): walls; gates (box filled when closed, outline when open); pads (ring, filled when
 on); exit (ring); mover (disc) and its track (segment); band edges (2 segments); a timer bar above G2
-with length timer2 / T_B. A record holds pad_on, gate_closed, and timer2.
+with length timer2 / T_B. A record holds gate_closed and the task tensors (`task_pads`, `task_exit`,
+`task_timer2`, `task_timer_share`, `task_side`). The draw computes pad_on from the robot place and
+the pads.
 
 ## 12. Tests (acceptance criteria), tests/test_task_route.py
 
@@ -299,8 +302,9 @@ with length timer2 / T_B. A record holds pad_on, gate_closed, and timer2.
 ## 14. State of the build (2026-12-13)
 
 Files: `qwm/workshop_tasks/route.py` (the task and the frozen dataclass `RouteConstants`),
-`tests/test_task_route.py` (the tests of section 12, and a test of the draw list). No core file
-changed.
+`tests/test_task_route.py` (the tests of section 12, a test of the draw list, and a test that draws
+one frame of a record of `jev/workshop/record_scenes.py` and the live state of that step to the same
+pixels). No core file changed.
 
 Option line of the runs:
 `QWM_WS_OPTS="task=route,layout=route,arena_half=5.0,horizon=300,num_pillars=2,edge_margin=0.8"`.
@@ -327,6 +331,17 @@ step in room 3. The p99 comes from the script with no noise, T_B = 200, 1,024 sc
 | car | 37 | 51 |
 | reach | 90.8 | 118 |
 | fork | 44 | 59 |
+
+Test 12 (script with no noise, the T_B values above, 1,024 scenes, seed 0) measures the steps from
+the last step on pad B to the first step in room 3. T_B is not below the p99 for each body.
+
+| Body | Success | Touch | p99 | Max | T_B |
+|---|---|---|---|---|---|
+| omni | 1.000 | 0.000 | 36 | 39 | 49 |
+| diff | 1.000 | 0.000 | 35 | 38 | 49 |
+| car | 0.991 | 0.009 | 37 | 43 | 51 |
+| reach | 0.998 | 0.000 | 93 | 110 | 118 |
+| fork | 0.989 | 0.011 | 43 | 50 | 59 |
 
 Reach needs a T_B much above the estimate (118, not 73). Its clear window is 1.625 s, and a mover
 at 0.9 m/s leaves a side free for about 1.8 s. So reach often waits one period of the mover. The
@@ -356,8 +371,14 @@ into the band. The floor of test 12 is for the script with no noise only.
    that is never clear in the scan is chosen last.
 8. Draw list: the exit is a ring of colour `stage_2`, because the colour table has no exit colour.
    The timer bar lies on the wall north of G2, from y = 3.6, 1.2 m long at the full time.
-   `extra_state` gives `timer_share` = timer2 / T_B, so the draw needs no body name.
+   The task tensor `timer_share` = timer2 / T_B lets the draw work with no body name. The rules
+   write it after timer2, and the reset writes 0. The observation reads the same tensor, so its
+   timer column keeps the bits of timer2 / T_B (test 11 checks this). A record holds it as
+   `task_timer_share`, and the draw reads a key with or without the prefix "task_".
 9. Passing gate 2 means: the robot is in room 3 (x > w/2 + 0.3).
+10. `extra_state` gives the events `gate_held` (the close wish is true and the gate is still open)
+    and `mover_dist` (the distance from the robot centre to the mover centre) of section 11. The
+    wish of gate 0 needs gate 0 closed, so `gate_held` is false for gate 0 at each step.
 
 ### 14.3 Cause of the touches of car and fork with no noise
 
@@ -367,3 +388,23 @@ reaches the near hold point at x = -0.6. The band rule then sends the robot to t
 with no clear test. The touch rate stays below the floor of 0.02. A change of the rule for a robot
 that enters the band before it is at the near hold point (back to the near side), or a wider
 corridor (section 10), can remove these touches. Not done: the floor holds.
+
+### 14.4 Known limits (no code change)
+
+1. Reach: a reviewer measured a max of 118 steps from pad B to room 3 on another seed. This is
+   equal to T_B of reach, so reach has no margin in its worst scene.
+2. Car and fork touch the mover in the U-turn after pad B in 6 and 7 of 1,024 scripted scenes with
+   no noise (section 14.3).
+3. One fork scene loops: pad B, a wait at the band, the time-out of gate 2, and again, until the
+   horizon.
+4. The core checks a touch at the end of each physics step. A contact of at most 0.015 m between
+   two checks can pass with no touch: 14 of 1,861 contacts of the car in a run with noise 0.5.
+5. With noise 0.2, the horizon of 300 cuts about 0.003 of the scenes of reach that a longer horizon
+   solves.
+6. The timer column is a share of T_B, and the observation holds no body name. This is enough for
+   one learner on one body. A learner on more than one body does not see the T_B of the body.
+
+### 14.5 Open items
+
+1. `touch_closed_gate` [E, 2] of section 11 is not in `extra_state`. It needs contact data of the
+   core for each gate, and the core gives no such data. A change of the core can add it.

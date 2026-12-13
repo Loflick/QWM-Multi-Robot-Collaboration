@@ -57,8 +57,14 @@ class RouteConstants:
 
 
 C = RouteConstants()
-DRAW_KEYS = ("robot", "pillars", "gate_closed", "movers", "pads", "pad_on", "exit", "timer_share")
+# A record holds no pad_on, so draw computes it from the robot and the pads.
+DRAW_KEYS = ("robot", "pillars", "gate_closed", "movers", "pads", "exit", "timer_share")
 TIMER_BAR = 1.2  # m, the length of the full timer bar on the wall north of gate 2
+
+
+def _on_pads(pads: Tensor, xy: Tensor) -> Tensor:
+    """Return [E, 2] bool: the robot centre xy [E, 2] is within the pad radius of pad A, pad B."""
+    return torch.linalg.vector_norm(pads - xy[:, None], dim=-1) < C.pad_radius
 
 
 def _route_walls(cfg: WorkshopConfig) -> Layout:
@@ -101,6 +107,8 @@ class Route(Task):
             "pads": torch.zeros(e, 2, 2, device=d),
             "exit": torch.zeros(e, 2, device=d),
             "timer2": torch.zeros(e, dtype=torch.long, device=d),
+            # timer2 / T_B. The rules write it, so that a record holds it with no body name.
+            "timer_share": torch.zeros(e, device=d),
             "side": torch.zeros(e, device=d),
         }
 
@@ -131,6 +139,7 @@ class Route(Task):
         env.pads[mask] = points[:, :2]
         env.exit[mask] = points[:, 3]
         env.timer2[mask] = 0
+        env.timer_share[mask] = 0.0
         env.side[mask] = 0.0
         # The core needs one crate. Route has none, so the crate is absent (FD6).
         env.crates[mask] = 0.0
@@ -157,7 +166,11 @@ class Route(Task):
 
     def pad_on(self, env: WorkshopEnv) -> Tensor:
         """Return [E, 2] bool: the robot centre is within the pad radius of pad A, pad B."""
-        return torch.linalg.vector_norm(env.pads - env.robot[:, None, :2], dim=-1) < C.pad_radius
+        return _on_pads(env.pads, env.robot[:, :2])
+
+    def wish(self, env: WorkshopEnv, on: Tensor) -> Tensor:
+        """Return [E, 2] bool: the close wish of gate 0 and gate 1 (ROUTE.md section 4), from pad_on."""
+        return torch.stack((env.gate_closed[:, 0] & ~on[:, 0], env.timer2 == 0), dim=1)
 
     def band(self, env: WorkshopEnv) -> float:
         """Return the half width of the mover band in m: the robot disc touches the track inside it."""
@@ -197,8 +210,8 @@ class Route(Task):
     def rules(self, env: WorkshopEnv) -> Tensor:
         on = self.pad_on(env)
         env.timer2 = torch.where(on[:, 1], torch.full_like(env.timer2, self.t_b(env)), (env.timer2 - 1).clamp(min=0))
-        want = torch.stack((env.gate_closed[:, 0] & ~on[:, 0], env.timer2 == 0), dim=1)
-        env.set_gates(want)
+        env.timer_share = env.timer2.to(torch.float32) / self.t_b(env)
+        env.set_gates(self.wish(env, on))
         return env.mover_touch.any(dim=1)
 
     def success(self, env: WorkshopEnv) -> Tensor:
@@ -218,17 +231,21 @@ class Route(Task):
 
     def observe(self, env: WorkshopEnv) -> Tensor:
         a, xy = env.cfg.arena_half, env.robot[:, :2]
-        timer = env.timer2.to(torch.float32)[:, None] / self.t_b(env)
+        timer = env.timer_share[:, None]
         in_band = (env.robot[:, 1].abs() < self.band(env)).to(torch.float32)[:, None]
         return torch.cat(((env.pads - xy[:, None]).flatten(1) / a, (env.exit - xy) / a, timer, in_band), dim=-1)
 
     def extra_state(self, env: WorkshopEnv) -> dict[str, Tensor]:
+        on = self.pad_on(env)
         return {
             "pads": env.pads.clone(),
             "exit": env.exit.clone(),
-            "pad_on": self.pad_on(env),
+            "pad_on": on,
+            # The wish of gate 0 needs gate 0 closed, so only gate 1 can be held open by a body.
+            "gate_held": self.wish(env, on) & ~env.gate_closed,
+            "mover_dist": torch.linalg.vector_norm(env.movers()[:, 0] - env.robot[:, :2], dim=-1),
             "timer2": env.timer2.clone(),
-            "timer_share": env.timer2.to(torch.float32) / self.t_b(env),
+            "timer_share": env.timer_share.clone(),
             "room": self.room(env),
             "in_band": env.robot[:, 1].abs() < self.band(env),
         }
@@ -288,17 +305,22 @@ class Route(Task):
         """Return the draw list of a state for qwm/camera.py (ROUTE.md section 11, CAMERA.md 7.1).
 
         The state holds robot [E, 3], pillars [E, M, 2], gate_closed [E, 2], movers [E, 1, 2],
-        pads [E, 2, 2], pad_on [E, 2], exit [E, 2], and timer_share [E]. A state of another task
-        raises ValueError."""
+        pads [E, 2, 2], exit [E, 2], and timer_share [E], as state() gives them. A record gives the
+        task tensors with the prefix "task_", which this method also reads. A state of another task
+        or a spec with a gate count other than 2 raises ValueError."""
         from qwm.camera import COLOURS, Shapes
 
-        missing = [k for k in DRAW_KEYS if k not in state]
-        if missing or len(spec.gates) != 2:
+        state = {k: state[f"task_{k}"] if k not in state and f"task_{k}" in state else state.get(k) for k in DRAW_KEYS}
+        missing = [k for k, v in state.items() if v is None]
+        if missing:
+            raise ValueError(f"Route.draw: the state has no keys {missing}. Nothing was drawn. Pass a state of the Route task.")
+        if len(spec.gates) != 2:
             raise ValueError(
-                f"Route.draw: the state has no keys {missing}, or the spec has {len(spec.gates)} gates, not 2. "
-                "Nothing was drawn. Pass a state and a spec of the Route task."
+                f"Route.draw: the spec has {len(spec.gates)} gates, and Route needs 2. Nothing was drawn. "
+                "Pass a spec of the Route task."
             )
-        robot, pillars, closed, movers, pads, pad_on, exit_, share = (state[k] for k in DRAW_KEYS)
+        robot, pillars, closed, movers, pads, exit_, share = (state[k] for k in DRAW_KEYS)
+        pad_on = _on_pads(pads, robot[:, :2])
         e, dev = robot.shape[0], robot.device
         a, h = spec.arena_half, C.width / 2
         xy = robot[:, :2]
