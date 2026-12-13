@@ -1107,3 +1107,88 @@ What the table shows:
 A consequence for the claim, for Munish and Logan to decide: with 1 to 5 failures in 100 scenes,
 a gain from labels is small in absolute value on this task. Eight report batches give a standard
 error near 0.002 to 0.003, so a gain of 0.01 is at the limit of what the report scenes can show.
+
+### 15.7 The development scenes and the page of clips
+
+`rule_scenes.py` runs each body with its selected rule on the 2,048 development scenes (seeds 4000
+to 4007) and records them. Each record gives the same outcome as its evaluation for each scene.
+
+| Body | Rule | Success | Failed scenes |
+|---|---|---|---|
+| `omni` | search, random scorer | 0.988 | 25 |
+| `diff` | sampled action | 0.988 | 25 |
+| `car` | search, random scorer | 0.978 | 46 |
+| `reach` | search, random scorer | 0.957 | 88 |
+| `fork` | sampled action | 0.968 | 66 |
+
+The page of clips is `workshop/notes/deliver_door_s0/`. It holds one solved scene and the first 12
+failed scenes of each body in scene order, and the template for the notes. The page gives no
+reading of a failure. Munish and Logan write their notes alone (step 2 of `LABELS.md` section 10.3).
+
+### 15.8 The read-out on the baseline of each body
+
+`readout.py` runs for each body with its selected rule (`--eval eval_development`). The scenes of
+the training are from seed 6000 and the scenes of the test from seed 7000: about 148,000 rows each,
+3,584 states for the pick test, and 3,524 to 3,542 of them for 2 steps. The result files are
+`workshop/results/readout_plain_<body>_s0.json`. Section 15.3 gives the method.
+
+The belief of the present step (test scenes):
+
+| Body | Place of the robot, median error | Heading, median error | Held flag right |
+|---|---|---|---|
+| `omni` | 0.469 m | 0.1 degrees | 1.000 |
+| `diff` | 0.694 m | 4.2 degrees | 1.000 |
+| `car` | 0.796 m | 3.2 degrees | 1.000 |
+| `reach` | 0.703 m | 3.8 degrees | 1.000 |
+| `fork` | 0.842 m | 4.8 degrees | 1.000 |
+
+The place error on the 16 candidate actions of the pick test (median, after 1 step / after 2
+steps). No input of a read-out comes from the true state of a later step here.
+
+| Body | `place_now` | `place` | `move_model` | `move_action` |
+|---|---|---|---|---|
+| `omni` | 0.654 / 0.750 | 0.601 / 0.669 | 0.080 / 0.127 | 0.017 / 0.028 |
+| `diff` | 0.886 / 1.008 | 0.838 / 0.933 | 0.082 / 0.140 | 0.027 / 0.039 |
+| `car` | 1.096 / 1.298 | 0.985 / 1.112 | 0.105 / 0.155 | 0.032 / 0.052 |
+| `reach` | 0.848 / 0.899 | 0.832 / 0.878 | 0.061 / 0.103 | 0.025 / 0.040 |
+| `fork` | 1.035 / 1.096 | 0.993 / 1.040 | 0.091 / 0.138 | 0.028 / 0.041 |
+
+For comparison, the guess "the robot does not move" has a median error of 0.13 to 0.25 m after 1
+step and 0.25 to 0.50 m after 2 steps on the taken actions.
+
+The regret of the pick (mean, in m, after 1 step / after 2 steps). The regret is the distance that
+the picked action loses against the best of the 16 actions.
+
+| Body | Random pick | `place_now` | `place` | `move_model` | `move_action` | Best to worst |
+|---|---|---|---|---|---|---|
+| `omni` | 0.267 / 0.536 | 0.182 / 0.351 | 0.167 / 0.304 | 0.027 / 0.053 | 0.005 / 0.009 | 0.527 / 1.048 |
+| `diff` | 0.184 / 0.381 | 0.148 / 0.293 | 0.145 / 0.290 | 0.027 / 0.065 | 0.008 / 0.010 | 0.377 / 0.777 |
+| `car` | 0.226 / 0.457 | 0.203 / 0.395 | 0.187 / 0.352 | 0.067 / 0.120 | 0.009 / 0.013 | 0.461 / 0.929 |
+| `reach` | 0.123 / 0.250 | 0.107 / 0.205 | 0.101 / 0.197 | 0.018 / 0.047 | 0.011 / 0.018 | 0.251 / 0.509 |
+| `fork` | 0.175 / 0.362 | 0.146 / 0.278 | 0.142 / 0.273 | 0.034 / 0.063 | 0.007 / 0.011 | 0.362 / 0.743 |
+
+The share of the states in which the read-out picks the best of the 16 actions (after 1 step /
+after 2 steps):
+
+| Body | `place_now` | `place` | `move_model` | `move_action` |
+|---|---|---|---|---|
+| `omni` | 0.192 / 0.185 | 0.212 / 0.222 | 0.605 / 0.621 | 0.802 / 0.836 |
+| `diff` | 0.131 / 0.134 | 0.136 / 0.132 | 0.515 / 0.503 | 0.733 / 0.787 |
+| `car` | 0.107 / 0.111 | 0.117 / 0.128 | 0.400 / 0.406 | 0.712 / 0.761 |
+| `reach` | 0.120 / 0.118 | 0.125 / 0.131 | 0.514 / 0.490 | 0.640 / 0.694 |
+| `fork` | 0.116 / 0.127 | 0.124 / 0.140 | 0.455 / 0.483 | 0.713 / 0.764 |
+
+What the tables show. The development result of section 15.3 holds for each of the five bodies:
+
+- The belief does not hold the place of the robot in the room. The error is 0.47 to 0.84 m, which
+  is 2 to 4 times the radius of a robot. The two read-outs of the place (`place_now`, `place`) are
+  worse than the guess "the robot does not move", and their pick is near a random pick.
+- A read-out of the move works when the present pose comes from a sensor. With the world model of
+  the planner (`move_model`) the error is 0.06 to 0.11 m after 1 step, and the pick loses 0.02 to
+  0.07 m of 0.25 to 0.53 m.
+- A small motion model on the same data (`move_action`) is 3 to 5 times more exact (0.02 to 0.03 m)
+  and loses 0.005 to 0.011 m.
+
+The open point for Munish stays the same: which of the two is the read-out of decision 19. With
+`move_model` the penalty acts on the prediction of the world model of the robot. With `move_action`
+it acts on a separate small model, which is more exact but is not the model that the planner uses.
