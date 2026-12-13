@@ -69,6 +69,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 34 | The labelling model can be a paid service | Munish accepts the cost of a model behind an API as the labeller. Which model is not decided. | "I don't mind paying API costs for one." (2026-12-13; then: "Do research and find the specific models then." and "Give me some options about the models to use.") |
 | 35 | The class of the labelling model | The labeller is a model of the Jev class. A general vision model is not an option for the labeller. | "The whole point of this was using a jev model like model..." (2026-12-13; the answer of Munish to four options of Claude, of which two were general vision models. Options C and D of section 10.7 are out as labellers. Which model of the class is not decided.) |
 | 36 | The labelling model | The hosted Jev model through the API of its maker (option A of section 10.7, `jev-1.14.0` on 2026-12-13). | "So I think API jev is the best way to go." (2026-12-13. The open models of the class, options 2 and 3 of the talk, are not ordered. The camera settings and the first test are not decided.) |
+| 37 | The Build baseline runs on the second machine | Munish sent the run message for the plain baseline of Build to Logan. Commit 6541582, the settings of the Deliver baseline, results to `jev-logan` under `jev/workshop/results/build_plain_s0/`. The run starts after the Fetch run on that machine. | "Sent to him. Still waiting on that first batch plus labels." (2026-12-13. The first batch is the Fetch results of Logan. The labels are the clip notes of Munish and Logan.) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -582,7 +583,7 @@ The state on 2026-12-13:
 - `run.env` names the device and not the machine, and both machines have the same device. Munish
   decided that the script needs no machine name (decision 28). The line for each task in the
   documents is the record.
-- No job runs on the second machine yet.
+- The second machine has the Fetch run and then the Build run (decisions 31 and 37). No result of it is on `jev-logan` on 2026-12-13 at 16:05.
 
 The state on 2026-12-13, afternoon. The four other tasks are built (`jev/design/`, `WORKSHOP.md`
 section 16). One line for each task, as the rule asks:
@@ -593,7 +594,7 @@ section 16). One line for each task, as the rule asks:
 | Route | first | The baseline started on 2026-12-13 at 13:56, commit f46c7cb, `runs/workshop_plain_route` |
 | Cook | first | The baseline follows Route in the same start, commit f46c7cb, `runs/workshop_plain_cook` |
 | Fetch | second (decision 31) | Built, reviewed, and fixed. Munish sent the run message to Logan on 2026-12-13: commit cb8ba6a, the settings of the Deliver baseline, results to `jev-logan` under `jev/workshop/results/fetch_plain_s0/` |
-| Build | second (proposal of Claude, not decided by Munish) | Built. The review broke its order rule; a fix of the contact rule is in work |
+| Build | second (decision 37) | Built, reviewed two times, and fixed (the strict contact rule, `jev/design/BUILD.md` sections 15.4 and 15.5). Munish sent the run message to Logan on 2026-12-13: commit 6541582, the settings of the Deliver baseline, results to `jev-logan` under `jev/workshop/results/build_plain_s0/`. It starts after the Fetch run |
 
 The settings of the two new baselines are those of the Deliver baseline: seed 0, at most 144,000
 steps, the stop rule with a window of 12,000 steps and a gain of 0.01, a sampled action in the
