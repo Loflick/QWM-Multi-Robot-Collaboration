@@ -1078,3 +1078,32 @@ curve near 0.975 the highest of many evaluations is partly noise. The value 0.99
 evaluation is thus too high as an estimate, and a later checkpoint can be as good or better. The
 rule of the choice does not change without a decision of Munish. A measurement of the last
 checkpoint (`belief.pt`) on the scenes of the rule selection shows the size of this effect.
+
+### 15.6 The action rule of each body (rule selection scenes)
+
+`action_rules.py` measures the best checkpoint of each body with the four rules on the 2,048 scenes
+of the rule selection (seeds 3000 to 3007). The file is `workshop/results/action_rules_plain_s0.json`.
+The value after +- is the standard error across the 8 batches.
+
+| Body | Mean action | Sampled action | Search, random scorer | Search, critic | Selected rule |
+|---|---|---|---|---|---|
+| `omni` | 0.978 +- 0.003 | 0.986 +- 0.002 | 0.992 +- 0.002 | 0.979 +- 0.004 | search, random scorer |
+| `diff` | 0.984 +- 0.001 | 0.988 +- 0.002 | 0.985 +- 0.002 | 0.976 +- 0.003 | sampled action |
+| `car` | 0.910 +- 0.006 | 0.986 +- 0.002 | 0.987 +- 0.002 | 0.946 +- 0.005 | search, random scorer |
+| `reach` | 0.912 +- 0.005 | 0.947 +- 0.003 | 0.952 +- 0.003 | 0.936 +- 0.006 | search, random scorer |
+| `fork` | 0.880 +- 0.007 | 0.973 +- 0.003 | 0.969 +- 0.006 | 0.970 +- 0.005 | sampled action |
+
+What the table shows:
+
+- The baseline of decision 18 solves 0.952 to 0.992 of the scenes. The room above it is 0.008 for
+  `omni`, 0.012 for `diff`, 0.013 for `car`, 0.027 for `fork`, and 0.048 for `reach`.
+- The mean action is the worst rule for three bodies (`car`, `reach`, `fork`). A sampled action is
+  0.035 to 0.093 better for them. The rule of the action matters more than the search.
+- The search with the critic is below the search with a random scorer for four bodies and equal for
+  `fork`. The critic does not help the choice between the plans of the search.
+- The sampled action and the search with a random scorer are equal within two standard errors for
+  each body. The selected rule is the highest value, as `LABELS.md` section 10.4 says.
+
+A consequence for the claim, for Munish and Logan to decide: with 1 to 5 failures in 100 scenes,
+a gain from labels is small in absolute value on this task. Eight report batches give a standard
+error near 0.002 to 0.003, so a gain of 0.01 is at the limit of what the report scenes can show.
