@@ -1,0 +1,107 @@
+{
+ "scene": 127,
+ "success": false,
+ "index": [
+  270,
+  280,
+  290,
+  300
+ ],
+ "truth": {
+  "holding": "no",
+  "room": "right",
+  "in_bays": "0",
+  "all_delivered": "no",
+  "moved": "yes"
+ },
+ "request": {
+  "model": "jev-1.14.0",
+  "state": {
+   "description": "Top-down camera frames of one robot, oldest first. The last frame is now.",
+   "frames": [
+    {
+     "seconds_ago": 7.5,
+     "frame": "8f527135-6288-f1e6-726a-bbc6cfaace92"
+    },
+    {
+     "seconds_ago": 5.0,
+     "frame": "4ace71a0-d61b-a28b-a9e7-5439b72eeef8"
+    },
+    {
+     "seconds_ago": 2.5,
+     "frame": "53990c97-23ac-bfa7-021d-ae6d7456e579"
+    },
+    {
+     "seconds_ago": 0.0,
+     "frame": "d054a0d0-38a1-7995-866b-c904df2ba80b"
+    }
+   ]
+  },
+  "questions": {
+   "holding": {
+    "type": "noul",
+    "instructions": "The picture is a top-down view of a workshop. The robot is the dark disc with a nose line. A crate is a coloured disc. A bay is a ring of the same colour as its crate. A held crate has a dark rim. A grey bar is a wall. In the last frame, does the robot hold a crate?",
+    "criteria": {
+     "true": "A crate has a dark rim and sits at the robot.",
+     "false": "No crate has a dark rim."
+    }
+   },
+   "room": {
+    "type": "choice",
+    "instructions": "The picture is a top-down view of a workshop. The robot is the dark disc with a nose line. A crate is a coloured disc. A bay is a ring of the same colour as its crate. A held crate has a dark rim. A grey bar is a wall. In the last frame, which room holds the robot?",
+    "criteria": {
+     "left": "The robot is left of the grey wall bar.",
+     "right": "The robot is right of the grey wall bar."
+    }
+   },
+   "in_bays": {
+    "type": "choice",
+    "instructions": "The picture is a top-down view of a workshop. The robot is the dark disc with a nose line. A crate is a coloured disc. A bay is a ring of the same colour as its crate. A held crate has a dark rim. A grey bar is a wall. In the last frame, how many crates have their centre inside the ring of their colour?",
+    "criteria": {
+     "0": "0 crates are inside their ring.",
+     "1": "1 crates are inside their ring.",
+     "2": "2 crates are inside their ring.",
+     "3": "3 crates are inside their ring."
+    }
+   },
+   "all_delivered": {
+    "type": "noul",
+    "instructions": "The picture is a top-down view of a workshop. The robot is the dark disc with a nose line. A crate is a coloured disc. A bay is a ring of the same colour as its crate. A held crate has a dark rim. A grey bar is a wall. Did the scene end with each crate inside the ring of its colour?",
+    "criteria": {
+     "true": "In the last frame, each crate is inside its ring.",
+     "false": "In the last frame, at least one crate is outside its ring."
+    }
+   },
+   "moved": {
+    "type": "noul",
+    "instructions": "The picture is a top-down view of a workshop. The robot is the dark disc with a nose line. A crate is a coloured disc. A bay is a ring of the same colour as its crate. A held crate has a dark rim. A grey bar is a wall. Did the robot move more than 0.5 m between the first and the last frame? The floor is 10 m wide.",
+    "criteria": {
+     "true": "The dark disc is at a clearly different place.",
+     "false": "The dark disc is at almost the same place."
+    }
+   }
+  },
+  "assets": {
+   "8f527135-6288-f1e6-726a-bbc6cfaace92": {
+    "type": "image",
+    "format": "png",
+    "data_base64": "sha256:04e8db3ffbe779041e687a76d1d7cbc3cb940f4fc7505aaf23f3819a5436de99"
+   },
+   "4ace71a0-d61b-a28b-a9e7-5439b72eeef8": {
+    "type": "image",
+    "format": "png",
+    "data_base64": "sha256:2b326e7ce2493c4cede2cb248eced833806c9b1ddd51081a167b44ae062f7b1e"
+   },
+   "53990c97-23ac-bfa7-021d-ae6d7456e579": {
+    "type": "image",
+    "format": "png",
+    "data_base64": "sha256:983056aa3df9828724eae4fda6ef98a2128378bebcb608e2473c7553a039a664"
+   },
+   "d054a0d0-38a1-7995-866b-c904df2ba80b": {
+    "type": "image",
+    "format": "png",
+    "data_base64": "sha256:5c8b18c2a9cbdac54e44290166d3db7d465afcdbeac7b86fb7eff214a1de6d41"
+   }
+  }
+ }
+}
