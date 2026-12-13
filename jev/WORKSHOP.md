@@ -1043,6 +1043,7 @@ two rules and the selected rule follow from `action_rules.py` when the five bodi
 |---|---|---|---|---|---|
 | `fork` | step 50,500, flat | 95 min | step 40,000 (0.984) | 0.880 +- 0.007 | 0.970 +- 0.005 |
 | `car` | step 39,000, flat | 65 min | step 19,500 (0.996) | 0.910 +- 0.006 | 0.946 +- 0.005 |
+| `omni` | step 32,500, flat | 63 min | step 28,000 (1.000) | 0.978 +- 0.003 | 0.979 +- 0.004 |
 
 The curve of `fork` (mean of the sampled evaluation for each 12,000 steps): 0.557, 0.909, 0.948,
 0.960. The rule stops the training when the last 12,000 steps are 0.0094 above the 12,000 steps
@@ -1053,6 +1054,10 @@ A fact for the claim: the plain training brings `fork` to 0.970. The room above 
 
 The curve of `car`: 0.585, 0.958, 0.976. The last 12,000 steps are 0.0081 above the 12,000 steps
 before. The stop has a success. The room above the baseline is 0.054, about 110 failed scenes.
+
+The curve of `omni`: 0.785, 0.986 (the last 24 evaluations: 0.989). The last 12,000 steps are
+0.0086 above the 12,000 steps before. The stop has a success. The room above the baseline is
+0.021, about 43 failed scenes.
 
 A limit of the checkpoint choice, seen on `car`: the best checkpoint is from step 19,500, which is
 half of the training. One evaluation has 256 scenes, so its standard error is near 0.01. On a flat
