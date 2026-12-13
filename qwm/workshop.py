@@ -191,13 +191,34 @@ class WorkshopEnv:
         cos_limit = (touch**2 - self.body.reach**2 - cfg.tow_link**2) / (2 * max(self.body.reach, 1e-6) * cfg.tow_link)
         self._link_limit = math.acos(max(-1.0, min(1.0, cos_limit))) - 0.02
         self._SAVED = CORE_SAVED + tuple(task_tensors)
+        self._check_place_shapes()
         self._reset_masked(torch.ones(num_envs, dtype=torch.bool, device=self.device))
+        core = {"local", "full", "pos_error", "angle_error", "in_bay"}  # the final_* keys of step()
+        taken = sorted(core & set(task.final(self)))
+        if taken:
+            raise ValueError(
+                f"Task {task.name!r}: final() returns the names {taken}, whose info keys final_<name> the core "
+                f"already sets. The constructor stopped. Rename them in final(); the core names are {sorted(core)}."
+            )
         width = self._observe()["local"].shape[-1]
         if width != self.local_dim:
             raise ValueError(
                 f"Task {task.name!r}: local has {width} columns, the sizes give {self.local_dim}. "
                 f"Make observe() return sizes().obs = {sizes.obs} columns."
             )
+
+    def _check_place_shapes(self) -> None:
+        """Refuse regions() and gaps() of a wrong shape, before the sampler reads them."""
+        rows = 1 + self.sizes.points
+        for method, cols in (("regions", 4), ("gaps", 2)):
+            value = getattr(self.task, method)(self)
+            if value is not None and (not isinstance(value, Tensor) or tuple(value.shape) != (rows, cols)):
+                got = tuple(value.shape) if isinstance(value, Tensor) else type(value).__name__
+                raise ValueError(
+                    f"Task {self.task.name!r}: {method}() returned {got}, not a tensor of shape ({rows}, {cols}) "
+                    f"or None. The constructor stopped. Return one row for the robot and one for each of the "
+                    f"{self.sizes.points} points."
+                )
 
     # ---- geometry -------------------------------------------------------------------------
 
@@ -217,6 +238,9 @@ class WorkshopEnv:
         """Return the distance of each point [..., 2] to the nearest wall, and with `doors` to the
         nearest wall or door. It is 0 inside one."""
         boxes = self._keep_out if doors else self.walls
+        if boxes.shape[0] == 0:
+            # No wall: each point is infinitely far from one. amin over zero boxes would raise.
+            return torch.full(points.shape[:-1], math.inf, device=points.device)
         nearest = torch.maximum(torch.minimum(points[..., None, :], boxes[:, 2:]), boxes[:, :2])
         return torch.linalg.vector_norm(points[..., None, :] - nearest, dim=-1).amin(dim=-1)
 
@@ -309,6 +333,8 @@ class WorkshopEnv:
         self.mover_v[mask] = 0.0
         self.mover_touch[mask] = False
         self.task.reset(self, mask, points[:, 1 : 1 + p])
+        if self.num_movers:
+            self._check_tracks(mask)
         if self._static:
             # The sampler tests the centre of the robot, not each disc of the robot group.
             # Move the robot out now, so that the first step shows no move that no action caused.
@@ -362,11 +388,13 @@ class WorkshopEnv:
         terminated = success | failed
         truncated = (self.step_count >= cfg.horizon) & ~terminated
         reward = success.to(torch.float32)
-        error, share = self.task.progress(self)
+        # The task can return its own tensors, and the reset below writes over them in place.
+        # So info holds copies of the values of the ended scene.
+        error, share = (value.clone() for value in self.task.progress(self))
         ended = self._observe()
         info = {
             "success": success,
-            "failed": failed,
+            "failed": failed.clone(),
             "final_local": ended["local"],
             "final_full": ended["full"],
             "final_pos_error": error,
@@ -374,7 +402,7 @@ class WorkshopEnv:
             "final_in_bay": share,
         }
         for name, value in self.task.final(self).items():
-            info[f"final_{name}"] = value
+            info[f"final_{name}"] = value.clone()
         self._reset_masked(terminated | truncated)
         return self._observe(), reward, terminated, truncated, info
 
@@ -574,6 +602,21 @@ class WorkshopEnv:
         under = s < 0
         self.mover_s, self.mover_v = torch.where(under, -s, s), torch.where(under, -v, v)
 
+    def _check_tracks(self, mask: Tensor) -> None:
+        """Refuse a track that a mover can leave. `_move_movers` folds a step back one time at each
+        end. So the step must be at most one track length, else s goes out of [0, L]."""
+        h = self.cfg.dt / self.cfg.substeps
+        length = torch.linalg.vector_norm(self.mover_track[mask, :, 2:] - self.mover_track[mask, :, :2], dim=-1)
+        travel = self.mover_v[mask].abs() * h
+        bad = travel > length
+        if bool(bad.any()):
+            at = bad.nonzero()[0]
+            raise ValueError(
+                f"Task {self.task.name!r}: a mover has a track of length {float(length[at[0], at[1]]):.4f} m and "
+                f"moves {float(travel[at[0], at[1]]):.4f} m in one physics step. The reset stopped. "
+                "Make each track longer than one physics step, or make the speed lower."
+            )
+
     def _touch_movers(self) -> None:
         """Mark each mover that overlaps the robot disc or a present crate after a physics step."""
         centre = self.movers()
@@ -730,7 +773,12 @@ class WorkshopEnv:
         restore is the scene that started after the snapshot. A restore of some rows leaves the
         generator as it is, because the rows share it.
         """
-        if saved.get("task") != self.task.name:
+        if "task" not in saved:
+            raise ValueError(
+                "The snapshot has no key 'task'. It comes from code before the task seam. The restore "
+                "stopped and changed no state. Make a new snapshot with this code."
+            )
+        if saved["task"] != self.task.name:
             raise ValueError(
                 f"The snapshot is of task {saved.get('task')!r}, this world runs {self.task.name!r}. "
                 "Restore a snapshot of the same task."

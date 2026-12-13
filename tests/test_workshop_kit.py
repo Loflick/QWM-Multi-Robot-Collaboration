@@ -12,7 +12,7 @@ import qwm.workshop_tasks as tasks_pkg
 from qwm.workshop import BODIES, WorkshopConfig, WorkshopEnv
 from qwm.workshop_script import WorkshopScript
 from qwm.workshop_tasks import load_task, task_names
-from qwm.workshop_tasks.base import CUSTOM, GO, TAKE, WAIT, Sizes, Subgoal, Task
+from qwm.workshop_tasks.base import CARRY, CUSTOM, GO, TAKE, WAIT, Sizes, Subgoal, Task
 
 DEV = "cpu"
 FIXED = (0.25, -0.5, -1.0)  # the action of the script of the probe
@@ -501,3 +501,230 @@ def test_custom_rows_get_the_action_of_the_task_script():
     action = WorkshopScript(env).act()[:, 0]
     assert action[0].tolist() == list(FIXED)
     assert action[1].tolist() == [0.0, 0.0, -1.0]
+
+
+# ---- 11. review fixes -----------------------------------------------------------------------
+
+EDGE = 4.5  # the arena half size of WorkshopConfig
+GO_LAYOUTS = {
+    **Probe.layouts,
+    "lone": lambda cfg: ((), (), ((-0.3, -1.2, 0.3, 1.2),)),  # a gate with no wall
+    "u": lambda cfg: (((-0.3, -EDGE, 0.3, 2.1),), (), ()),  # a U-turn in a corridor of 2.4 m
+    "two": lambda cfg: (  # two walls, each with a gate, at the two ends
+        ((-1.8, -EDGE, -1.2, 0.5), (-1.8, 2.9, -1.2, EDGE), (1.2, -EDGE, 1.8, -2.9), (1.2, -0.5, 1.8, EDGE)),
+        (),
+        ((-1.8, 0.5, -1.2, 2.9), (1.2, -2.9, 1.8, -0.5)),
+    ),
+}
+# The robot and the GO point start on the two sides of the walls of the layout.
+GO_REGIONS = {
+    "gate": ((-2.7, -2.7, -0.8, 2.7), (0.8, -2.7, 2.7, 2.7)),
+    "u": ((-3.6, -3.6, -0.8, 0.0), (0.8, -3.6, 3.6, 0.0)),
+    "two": ((-3.7, -3.7, -2.6, 3.7), (2.6, -3.7, 3.7, 3.7)),
+}
+
+
+class GoProbe(Probe):
+    """GO from a random start to the first sampled point. The crates are absent."""
+
+    layouts = GO_LAYOUTS
+
+    def __init__(self, layout: str = "open") -> None:
+        self.layout = layout
+
+    def regions(self, env):
+        if self.layout not in GO_REGIONS:
+            return None
+        return torch.tensor((*GO_REGIONS[self.layout], (-2.7, -2.7, 2.7, 2.7)))
+
+    def reset(self, env, mask, points):
+        super().reset(env, mask, points)
+        env.kind[mask] = GO
+        env.point[mask] = points[:, 0]
+        env.present[mask] = False
+        env.crate_on[mask] = False
+
+
+def go_env(body: str, layout: str, n: int, **opts: object) -> WorkshopEnv:
+    return make(body, n, layout=layout, task=GoProbe(layout), horizon=400, **opts)
+
+
+def go_gap(env: WorkshopEnv) -> torch.Tensor:
+    return torch.linalg.vector_norm(env.robot[:, :2] - env.point, dim=-1)
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_go_stays_at_its_point_with_the_jam_rule_on(body):
+    # Finding 1: a robot that stands at its GO point is not in a jam.
+    env = go_env(body, "open", 16, num_pillars=2)
+    assert env._static
+    env.point[:] = env.robot[:, :2]
+    script = WorkshopScript(env)
+    for _ in range(200):
+        env.step(script.act())
+        assert float(go_gap(env).max()) <= 0.5, go_gap(env).tolist()
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_go_arrives_from_random_starts(body):
+    # Finding 4: 256 scenes, 200 steps, the share within 0.5 m of the point at the end.
+    floor = 0.95 if BODIES[body].drive == "car" else 0.99
+    for layout, opts in (("open", {"num_pillars": 2}), ("gate", {}), ("u", {}), ("two", {})):
+        env = go_env(body, layout, 256, **opts)
+        script = WorkshopScript(env)
+        for _ in range(200):
+            env.step(script.act())
+        share = float((go_gap(env) <= 0.5).float().mean())
+        assert share >= floor, (layout, share)
+
+
+def test_the_car_runs_with_pillars_or_a_gate_and_no_wall():
+    # Finding 3: the distance to no wall is +inf, not an error of amin over zero boxes.
+    cfg = dataclasses.replace(WorkshopConfig(), layout="open", num_pillars=2)
+    deliver = WorkshopEnv(8, "car", DEV, cfg, seed=0)
+    script = WorkshopScript(deliver)
+    for _ in range(30):
+        deliver.step(script.act())
+    for layout, opts in (("open", {"num_pillars": 2}), ("lone", {})):
+        env = go_env("car", layout, 8, **opts)
+        env.present[:], env.crate_on[:] = True, True
+        script = WorkshopScript(env)
+        for kind in (CARRY, GO):
+            env.kind[:] = kind
+            for _ in range(30):
+                env.step(script.act())
+    assert bool(torch.isfinite(env.robot).all())
+
+
+class Leak(Probe):
+    """A task that returns its own tensors from rules, progress, and final, with no copy."""
+
+    def rules(self, env):
+        env.stage = env.stage + 1
+        return env.flag
+
+    def progress(self, env):
+        return env.point[:, 0], env.point[:, 1]
+
+    def final(self, env):
+        return {"stage": env.stage}
+
+
+def test_a_failed_end_reports_the_values_of_the_ended_scene():
+    # Finding 2: the core copies the values before the reset writes over them.
+    env = make("omni", 2, layout="open", task=Leak())
+    run(env, act(env, 0.0, 0.0, -1.0), 3)
+    env.flag[:] = torch.tensor([True, False])
+    env.point[:] = torch.tensor([0.7, 0.4])
+    _, reward, terminated, _, info = env.step(act(env, 0.0, 0.0, -1.0))
+    assert terminated.tolist() == [True, False] and reward.tolist() == [0.0, 0.0]
+    assert info["failed"].tolist() == [True, False]
+    assert info["final_stage"].tolist() == [4, 4]
+    assert info["final_pos_error"].tolist() == pytest.approx([0.7, 0.7])
+    assert info["final_in_bay"].tolist() == pytest.approx([0.4, 0.4])
+    assert env.stage.tolist() == [0, 4] and not bool(env.flag.any())
+
+
+class FinalClash(Probe):
+    def final(self, env):
+        return {"local": env.stage}
+
+
+class BadRegions(Probe):
+    def regions(self, env):
+        return torch.zeros(3, 2)
+
+
+class BadGaps(Probe):
+    def gaps(self, env):
+        return torch.ones(3), torch.ones(3)
+
+
+class StillTrack(Probe):
+    def reset(self, env, mask, points):
+        super().reset(env, mask, points)
+        env.mover_track[mask] = 1.0  # length 0, speed 1
+
+
+def test_a_final_name_that_takes_a_core_key_is_refused():
+    # Finding 2: "local" would replace final_local.
+    with pytest.raises(ValueError, match="'probe'.*final.*local"):
+        make(task=FinalClash())
+
+
+def test_regions_and_gaps_of_a_wrong_shape_are_refused():
+    # Finding 5.
+    with pytest.raises(ValueError, match=r"'probe'.*regions\(\).*\(3, 4\)"):
+        make(task=BadRegions())
+    with pytest.raises(ValueError, match=r"'probe'.*gaps\(\).*tuple.*\(3, 2\)"):
+        make(task=BadGaps())
+
+
+def test_a_track_that_a_mover_can_leave_is_refused():
+    # Finding 6: a track of length 0 with a speed of 1 m/s, physics step 0.125 s.
+    with pytest.raises(ValueError, match="'probe'.*track of length 0.0000 m.*0.1250 m"):
+        make(task=StillTrack())
+
+
+def test_a_snapshot_with_no_task_key_is_refused():
+    # Finding 7.
+    env = make()
+    old = env.snapshot()
+    del old["task"]
+    with pytest.raises(ValueError, match="no key 'task'.*before the task seam"):
+        env.restore(old)
+
+
+class Spaced(Probe):
+    """A region for each point, and a larger gap for the second point."""
+
+    def regions(self, env):
+        return torch.tensor([[-2.7, -2.7, -0.8, 2.7], [0.8, -2.7, 2.7, 0.0], [0.8, -2.7, 2.7, 2.7]])
+
+    def gaps(self, env):
+        return torch.tensor([[0.8, 1.1], [0.8, 1.1], [1.4, 2.5]])
+
+
+def test_resets_keep_the_regions_and_the_gaps():
+    task = Spaced()
+    env = make("omni", 256, task=task)
+    regions, gaps = task.regions(env), task.gaps(env)
+    for _ in range(16):
+        env.reset()
+        points = torch.cat((env.robot[:, None, :2], env.crates), dim=1)
+        assert bool((points >= regions[:, :2]).all() and (points <= regions[:, 2:]).all())
+        assert bool((env._wall_distance(points, doors=True) >= gaps[:, 0]).all())
+        dist = torch.linalg.vector_norm(points[:, :, None] - points[:, None, :], dim=-1)
+        need = torch.maximum(gaps[:, None, 1], gaps[None, :, 1]).fill_diagonal_(0.0)
+        assert bool((dist >= need).all())
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_no_body_or_crate_crosses_a_closed_gate(body):
+    # KIT.md section 8 item 10, with a held or towed crate: the side of each centre changes only
+    # in a step in which the gate was open.
+    env = make(body, 64, horizon=1100)
+    spec = env.body
+    sign = -1.0 if spec.handle == "tow" else 1.0
+    lead = max(spec.reach, spec.radius + env.cfg.crate_radius + 0.02)
+    put(env, (-2.0, 0.0), (-2.0 + sign * lead, 0.0), (3.5, -3.5))
+    env.step(act(env, 0.0, 0.0, 1.0))
+    assert bool((env.held == 0).all())
+    gen = torch.Generator().manual_seed(12)
+    crossings, passes, worst = 0, 0, 0.0
+    for _ in range(1000):
+        env.want = env.want ^ (torch.rand(64, 1, generator=gen) < 0.1)
+        closed = env.gate_closed[:, 0].clone()
+        before = torch.cat((env.robot[:, None, :2], env.crates), dim=1)[..., 0] > 0
+        on = env.crate_on.clone()
+        drive = torch.rand(64, 2, generator=gen) * 2 - 1
+        env.step(torch.cat((drive, torch.ones(64, 1)), dim=-1)[:, None])
+        after = torch.cat((env.robot[:, None, :2], env.crates), dim=1)[..., 0] > 0
+        moved = (before != after) & torch.cat((torch.ones(64, 1, dtype=torch.bool), on), dim=1)
+        crossings += int((moved & closed[:, None]).sum())
+        passes += int((moved & ~closed[:, None]).sum())
+        robot = penetration(env, env.robot[:, None, :2], spec.radius)
+        crates = penetration(env, env.crates, env.cfg.crate_radius) * env.crate_on
+        worst = max(worst, float(robot.max()), float(crates.max()))
+    # passes > 0: the random drive does take bodies and crates through the open gate.
+    assert crossings == 0 and passes > 0 and worst <= 0.07, (crossings, passes, worst)

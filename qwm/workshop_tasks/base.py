@@ -139,7 +139,8 @@ class Task:
         return {}
 
     def final(self, env: WorkshopEnv) -> dict[str, Tensor]:
-        """Return the values of the ended scene. The core adds each to info as final_<name>."""
+        """Return the [E] values of the ended scene. The core adds a copy of each to info as
+        final_<name>. A name must not be local, full, pos_error, angle_error, or in_bay."""
         return {}
 
     def subgoal(self, env: WorkshopEnv) -> Subgoal:

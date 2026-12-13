@@ -1278,14 +1278,29 @@ wins over a success. What it found, all in parts that Deliver does not use, with
 
 | Finding | State |
 |---|---|
-| The jam rule fires on a robot that stands at the point of a GO subgoal, and drives it away | Open, in the fix round |
-| The core reads the failed flag, the progress, and the finals of an ended scene after the reset wrote over them | Open, in the fix round |
-| Old defect: with pillars and no wall, the tow routine of the script takes a minimum over zero wall boxes and stops with an IndexError (for example the car in the open arena with 2 pillars) | Open, in the fix round |
-| GO for `car` and `fork` can loop at a door corner: through a gate the fork arrives in 0.86 of 256 scenes | Open, in the fix round |
-| No check of the shapes that `regions` and `gaps` return | Open, in the fix round |
-| A mover leaves its track when one physics step is longer than two track lengths | Open, in the fix round |
+| The jam rule fires on a robot that stands at the point of a GO subgoal, and drives it away | Fixed, with a test that fails without the fix |
+| The core reads the failed flag, the progress, and the finals of an ended scene after the reset wrote over them | Fixed, with a test that fails without the fix |
+| Old defect: with pillars and no wall, the tow routine of the script takes a minimum over zero wall boxes and stops with an IndexError (for example the car in the open arena with 2 pillars) | Fixed, with a test that fails without the fix |
+| GO for `car` and `fork` can loop at a door corner: through a gate the fork arrives in 0.86 of 256 scenes | Fixed, with a test that fails without the fix |
+| No check of the shapes that `regions` and `gaps` return | Fixed, with a test that fails without the fix |
+| A mover leaves its track when one physics step is longer than two track lengths | Fixed, with a test that fails without the fix |
 
-### 16.5 Open
+### 16.5 The fix round (2026-12-13)
 
-- The fix round of section 16.4.
+One agent fixed the six findings of the table and one unclear error text. `tests/test_workshop_kit.py`
+has 58 tests now. The whole folder `tests/` passes on the CPU: 343 passed and 2 skipped in 298 s,
+with the golden test.
+
+- GO for `car` and `fork`: the body reverses inside its turn circle on the last leg only, not at a
+  routed waypoint. Measured on 256 scenes of 200 steps, seeds 0 and 1: each of the five bodies
+  arrives within 0.5 m and stays there in 1.00 of the scenes, in the open arena with 2 pillars,
+  through one gate, through two gates, and round a U-turn in a corridor of 2.4 m.
+- A GO row within 0.25 m of its point is calm for the jam rule.
+- The core copies the failed flag, the progress, and the finals of an ended scene before the reset.
+- A mover track that is shorter than one physics step of the mover is refused.
+- Two new tests hold what the review asked for: no body and no free, held, or towed crate crosses
+  a gate that opens and closes at random, and 4,096 resets keep the regions and the gaps.
+
+### 16.6 Open
+
 - Phase 1 builds the four other tasks: Route, Fetch, Cook, and Build (`KIT.md` section 12).

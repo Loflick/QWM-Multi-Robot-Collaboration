@@ -164,6 +164,10 @@ class WorkshopScript:
         turn_radius = cfg.wheel_base / math.tan(body.turn)
         centre = xy + (side * turn_radius)[:, None] * left
         inside = torch.linalg.vector_norm(way - centre, dim=-1) < turn_radius + FORK_ROOM
+        # Only on the last leg. A reverse to a waypoint of the route takes the car back past a door
+        # corner, and the route then changes between the two sides of the door.
+        last = torch.linalg.vector_norm(way - point, dim=-1) < 1e-6
+        inside = inside & last
         forward = torch.where(inside, -FORK_TURN * torch.ones_like(forward), forward)
         steer = torch.where(inside, -side, steer)
         # Near the point the car stops, so that it does not circle the point.
@@ -251,9 +255,14 @@ class WorkshopScript:
         escaping = self._escape > 0
         self._escape = (self._escape - 1).clamp(min=0)
         out = torch.where(escaping[:, None], escape, action)
-        calm = (self._sub.kind == WAIT) | (self._sub.kind == TAKE) | (self._sub.kind == CUSTOM)
+        kind = self._sub.kind
+        calm = (kind == WAIT) | (kind == TAKE) | (kind == CUSTOM)
+        if bool((kind == GO).any()):
+            # A robot that stands at its GO point stands still on purpose. It is not in a jam.
+            at_point = torch.linalg.vector_norm(self._sub.point - xy, dim=-1) < GO_STOP
+            calm = calm | ((kind == GO) & at_point)
         if bool(calm.any()):
-            # The jam rule is off in WAIT, TAKE, and CUSTOM. Its memory restarts in those rows.
+            # The jam rule is off in WAIT, TAKE, CUSTOM, and GO at the point. Its memory restarts in those rows.
             self._ref = torch.where(calm[:, None], xy, self._ref)
             self._still = torch.where(calm, torch.zeros_like(self._still), self._still)
             self._escape = torch.where(calm, torch.zeros_like(self._escape), self._escape)
