@@ -50,6 +50,11 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 15 | What the robot plans with | Its own learned model, not a copy of the simulator. | "So we should do the robot's owned learned guess answers then right?" |
 | 16 | Physical robot | None. The work is in simulation. | "I have no physical robot to finally test on." |
 | 17 | The first run | Seed 0, all 5 robots, one task. | "We can try a seed 0 for all 5 robots on on task." |
+| 18 | The plain baseline | The best action rule for each body, and a training that is long enough to flatten. | "Go with your recommendation." (2026-12-12; the recommendation of Claude was: "the best rule for each body and a training long enough to flatten, or the comparison is not fair") |
+
+Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
+not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
+select it. "Flatten" needs a stop rule with a number, and no number is set.
 
 Not decided by Munish:
 
@@ -302,10 +307,12 @@ found open for the build of sections 5 and 6. Each item is a question for Munish
 In the order in which the build needs them:
 
 1. The bodies. Is the dozer out of the next build? Decisions 8 and 13 name five bodies, and the dozer
-   script solves 0.15 of the scenes of the layout `door`.
+   script solves 0.15 of the scenes of the layout `door`. Munish on 2026-12-12: "Why would it be
+   out?" Not decided.
 2. The label list of the task Deliver and the penalty of each label. Who writes them? Decision 1 says
    that a person writes the list. `WORKSHOP.md` section 13.3 holds a reading of the car failures by
-   Claude; it is not a label list.
+   Claude; it is not a label list. Munish on 2026-12-12: "I don't know yet. What's the most
+   academically appropriate way to do make the labels?" Not decided.
 3. A failure that fits no label (open since the talk).
 4. The camera: the resolution, one frame or a clip, the part of the episode that the model sees, and
    the frame rate. Decision 14 says only "Fixed camera on scene".
@@ -321,7 +328,8 @@ In the order in which the build needs them:
 10. The scenes: on which scenes does the loop practise, and which scenes stay apart for the report?
 11. The action rule of the robot in a test: the mean action, a sampled action, or the search. These
     give different success for one checkpoint (`WORKSHOP.md` section 13.5). The penalty of a label
-    acts through the search.
+    acts through the search. Decision 18 sets the rule of the plain baseline. The rule of the robot
+    inside the loop stays open.
 12. The comparison: the baselines, the unit of the budget (simulator steps, updates), the number of
     training seeds, the stop rule, and the statistic. Section 5 and section 7 hold proposals of
     Claude for it, and no decision.
@@ -342,7 +350,8 @@ What the code does not have yet for these. Each is build work that follows a dec
 - A place for a penalty. The search (`qwm/search.py`) scores a candidate with the critic on a learned
   latent state, 2 steps (0.5 s) ahead. The latent state has no read-out of the walls or of each
   crate. So a penalty such as "do not drive at a wall" needs a new read-out (new training), or it
-  acts on the true state of the simulator, which is not the robot's own model (decision 15).
+  acts on the true state of the simulator, which is not the robot's own model (decision 15). Munish
+  on 2026-12-12: "Lets clarify this more." Not decided.
 - A data path for practice. The update takes half of a batch from the prior data and half from the
   online data. No third source exists, and no rule says where a practice row goes.
 - A count of simulator steps, planner calls, and labelling calls, for a comparison at equal cost.
