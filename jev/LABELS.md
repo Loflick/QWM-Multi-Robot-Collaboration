@@ -68,6 +68,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 33 | What differs between the retries | The retries use the same random draws as the failed attempt. After each failed retry the labeller labels the new attempt, and the next retry carries the penalties of each label so far. | "Same draws, but the scene gets labelled again after each failed retry. The labeller watches the new failed attempt. It may give a different label, because the robot now fails later or in another way. The next retry carries both penalties. Everything stays traceable: each change in what the robot does comes from a label." (2026-12-13; Munish took the second of two options of Claude in these words. Claude had said why something must differ: with the same draws and the same penalty, each retry is a copy of the first. This answers questions 7 and 8 of section 9. The other option, new draws with no label, stays as a baseline of the comparison, which is a proposal of Claude.) |
 | 34 | The labelling model can be a paid service | Munish accepts the cost of a model behind an API as the labeller. Which model is not decided. | "I don't mind paying API costs for one." (2026-12-13; then: "Do research and find the specific models then." and "Give me some options about the models to use.") |
 | 35 | The class of the labelling model | The labeller is a model of the Jev class. A general vision model is not an option for the labeller. | "The whole point of this was using a jev model like model..." (2026-12-13; the answer of Munish to four options of Claude, of which two were general vision models. Options C and D of section 10.7 are out as labellers. Which model of the class is not decided.) |
+| 36 | The labelling model | The hosted Jev model through the API of its maker (option A of section 10.7, `jev-1.14.0` on 2026-12-13). | "So I think API jev is the best way to go." (2026-12-13. The open models of the class, options 2 and 3 of the talk, are not ordered. The camera settings and the first test are not decided.) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -606,7 +607,8 @@ searched, each from primary sources: the hosted Jev API of its maker, the open m
 that run on one RTX 5090, and general vision models. Read marks: FT a page read in full, EX an
 excerpt or a page read through a summary, SN a search snippet, MEM the memory of an agent. Check
 each source before a citation. Decision 35 of the same day takes options C and D out: the labeller
-is a model of the Jev class. Between A and B nothing is decided.
+is a model of the Jev class. Decision 36 takes option A, the hosted Jev model. Option B is not
+ordered.
 
 The job: 1 to 8 frames of a clip from the camera, a list of 4 to 8 labels for the task, one choice
 with a probability, and if possible the time of the first fault as a second question.
