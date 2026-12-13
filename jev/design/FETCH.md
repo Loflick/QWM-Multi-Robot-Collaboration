@@ -1,6 +1,6 @@
 # Fetch: design of the task
 
-Status on 2026-12-13: design. Not built. No learner has trained on it.
+Status on 2026-12-13: built, with the tests of section 13 (section 15). No learner has trained on it.
 
 Files of the task (FD10): `qwm/workshop_tasks/fetch.py`, `tests/test_task_fetch.py`, and this file.
 The decisions FD1 to FD10 of the main session of 2026-12-13 bind this design.
@@ -64,7 +64,7 @@ Start regions (`regions(env)`):
 | Pads P0 and P1 | H, each 2.2 m or more from each gate box |
 | Home bay B | H |
 | Item (crate 1) | S0 when `item_room` is 0, S1 when it is 1. Each value has a chance of 0.5 |
-| Pillars (2) | H only |
+| Pillars (1, corrected from 2 by the build, section 15) | H only |
 
 Gaps that each point keeps:
 
@@ -118,7 +118,7 @@ Constants of the task (FD7, a frozen dataclass in the task file):
 | Pad gap to a gate box | 2.2 m |
 | Edge gap | 1.0 m |
 | Horizon | 200 control steps |
-| Pillars | 2 |
+| Pillars | 1 (corrected from 2 by the build, section 15) |
 
 Definitions:
 
@@ -157,11 +157,13 @@ box, the distance from the hitch to the crate is 0.9 m or more. The link breaks 
 Assumption for the build: `set_gates` opens a gate in the same step, and the gate state does not
 change inside the physics substeps of a control step. Confirm this with the core build.
 
-How a robot becomes trapped. A robot becomes trapped only when it takes the wedge off the pad and
-is then in a store room when the gate box is free. Example: the robot grips the wedge on the pad,
-carries it through the open gate into the store room, and the gate closes behind it when the robot
-and the wedge leave the box. Nothing in a store room can move a crate onto a pad in H, so no action
-can then lead to success.
+How a robot becomes trapped. A robot becomes trapped only when it is in a store room when the pad
+is off and the gate box is free. Correction of the build (section 15): the robot cannot carry the
+wedge from its pad through the gate. The pad is 2.2 m or more from the gate, so the gate closes as
+soon as the wedge leaves the pad. A robot passes a gate with the pad off only when a crate holds
+the box open. Example: the robot carries the wedge from the open box into the store room, and the
+gate closes when the robot and the wedge leave the box. Nothing in a store room can move a crate
+onto a pad in H, so no action can then lead to success.
 
 ## 5. Success, failed end, horizon, and step budget
 
@@ -181,13 +183,13 @@ Step budget, measured on the CPU on 2026-12-13. The method:
 - Leg 1: the wedge from a random place in H to a random pad place in H.
 - Leg 2: the wedge already on its pad, the robot 0.9 m from the pad, the item from S0 to B.
 
-| Body | Leg 1 mean / p90 (measured) | Leg 2 mean / p90, 1.8 m gate (measured) | Chain mean (estimate) |
+| Body | Leg 1 mean / p90 (measured) | Leg 2 mean / p90, 1.8 m gate (measured) | Chain mean: estimate / measured (section 15) |
 |---|---|---|---|
-| `omni` | 25 / 38 | 51 / 64 | about 76 |
-| `diff` | 28 / 41 | 54 / 68 (2.4 m gate) | about 82 |
-| `car` | 28 / 36 | 54 / 75 | about 82 |
-| `reach` | 30 / 46 | 71 / 90 | about 101 |
-| `fork` | 35 / 52 | 70 / 84 | about 105 |
+| `omni` | 25 / 38 | 51 / 64 | about 76 / 79 |
+| `diff` | 28 / 41 | 54 / 68 (2.4 m gate) | about 82 / 85 |
+| `car` | 28 / 36 | 54 / 75 | about 82 / 81 |
+| `reach` | 30 / 46 | 71 / 90 | about 101 / 104 |
+| `fork` | 35 / 52 | 70 / 84 | about 105 / 107 |
 
 - Leg success: measured 0.980 to 1.000 for each body, and the same with a 1.6 m gate.
 - Leg 2, wedge off its pad during the leg (measured, 1.8 m gate): `car` 0.164, `reach` 0.043,
@@ -221,8 +223,8 @@ Task columns (`observe(env)`), T = 12. The task divides each position by the are
 | 8:10 | P1 minus robot |
 | 10:12 | one-hot of the held crate (wedge, item) |
 
-The core adds the time, the pillars, and `gate_closed` for the 2 gates (FD3). With 2 pillars,
-local has 9 + 12 + 1 + 4 + 2 = 28 columns.
+The core adds the time, the pillars, and `gate_closed` for the 2 gates (FD3). With 1 pillar (section
+15), local has 9 + 12 + 1 + 2 + 2 = 26 columns.
 
 `target(env)`, in metres:
 
@@ -308,7 +310,7 @@ Toward 0:
 - Easier values: a gate that stays open after it opens, a pad radius of 0.6 m, one store room,
   horizon 300, gate 2.4 m.
 
-The defaults are gate 1.8 m, horizon 200, and 2 pillars. Each change of a value is a commit, not a
+The defaults are gate 1.8 m, horizon 200, and 1 pillar (corrected from 2 by the build, section 15). Each change of a value is a commit, not a
 run option (FD7).
 
 ## 11. Events for a written label test (flags for each step)
@@ -385,3 +387,80 @@ A record holds `gate_closed` and the task tensors. The picture calculates `pad_o
    the scenes of Deliver do not change. The value itself is not answered.)
 7. Must one body (`reach` or `car`) train one time before the full grid? Only a training can show
    whether the result is between 0.80 and 0.98. (Not answered.)
+
+## 15. State of the build (2026-12-13)
+
+Files: `qwm/workshop_tasks/fetch.py` and `tests/test_task_fetch.py`. The build changed no core file.
+The build corrected these places of this file: the status line, the pillar count (sections 2, 3,
+7, and 10), the chain column of section 5, and the trapped example of section 4.
+
+### 15.1 Option line
+
+`QWM_WS_OPTS="task=fetch,layout=fetch,arena_half=5.0,edge_margin=1.0,horizon=200,num_pillars=1"`
+
+- The task refuses an arena half size other than 5.0 m and an edge margin other than 1.0 m. The
+  wall map and the regions are drawn for these values. So a run cannot get the core defaults (4.5
+  and 1.8) by mistake.
+- The task accepts `num_pillars` from 0 to 2 and a horizon of 1 or more.
+- The gaps read the core fields `wall_gap` (0.8), `min_gap` (1.1), and `pillar_gap` (1.6). Their
+  defaults are the values of section 2.
+
+### 15.2 Measured scripted success
+
+Method: 256 scenes, seed 1, horizon 200, the option line above, on the CPU. Steps is the mean
+count of steps of a solved scene. Wedge off is the share of scenes in which the wedge left the
+correct pad one time or more in the first scene. Each value is "success / steps / wedge off".
+
+| Body | 1 pillar, no noise | 1 pillar, noise 0.2 | 2 pillars, no noise | 2 pillars, noise 0.2 |
+|---|---|---|---|---|
+| `omni` | 1.000 / 78.7 / 0.012 | 1.000 / 86.6 / 0.012 | 0.980 / 80.9 / 0.000 | 0.984 / 88.9 / 0.004 |
+| `diff` | 0.988 / 85.3 / 0.004 | 0.988 / 94.6 / 0.008 | 0.941 / 87.1 / 0.016 | 0.949 / 96.8 / 0.047 |
+| `car` | 1.000 / 80.5 / 0.055 | 1.000 / 90.6 / 0.059 | 1.000 / 81.5 / 0.062 | 1.000 / 92.4 / 0.086 |
+| `reach` | 0.980 / 104.3 / 0.016 | 0.969 / 114.9 / 0.031 | 0.910 / 108.8 / 0.031 | 0.898 / 117.7 / 0.043 |
+| `fork` | 1.000 / 106.8 / 0.020 | 1.000 / 118.2 / 0.016 | 0.996 / 110.6 / 0.023 | 0.984 / 121.6 / 0.043 |
+
+The script gave 0 trapped scenes in each cell. With 2 pillars and no noise, `reach` gave 0.910,
+0.910, 0.914, and 0.895 on the seeds 1 to 4.
+
+### 15.3 Changes against the design
+
+1. Pillars: 1, not 2. The failed scenes of `reach` with 2 pillars show the cause. In each one, the
+   wedge or the item was near a pillar or against the arena edge, and the robot was in a jam. A
+   pillar keeps 1.6 m from the walls, so both pillars stand in the strip x < -1.9 m, where the pads
+   are too. The arm of `reach` (1.2 m) cannot turn a crate there. With 0 pillars `reach` gave 1.000.
+   With 2 pillars it stays at the floor (above). Section 10 names the pillar count as a default.
+   The option `num_pillars=2` gives the design value again.
+2. A pad keeps 2.2 m from the wall W2 too. The sampler applies one gap to the walls and the gates.
+3. The order of the points: P0, P1, the pillars, the wedge, B, the item. The most crowded points
+   come first, so that a first try finds a place more often.
+4. The item. A region is one box for each point, not for each scene. So the item lands in S0, and
+   reset mirrors it into S1 when `item_room` is 1. Reset draws `item_room` from the generator of
+   the world after the core draws.
+5. The script. The pad turns on (0.35 m) before the script lets go of the wedge (0.15 m). With the
+   subgoal of section 8, the script then steers to the item with the wedge in its grip. So in stage
+   I, a robot that holds the wedge gets CARRY of the wedge to the correct pad. The target of section
+   7 does not change.
+
+### 15.4 Work-rounds and needs of the core
+
+1. Pillars in H. The core places the pillars in the whole arena. So the task places its pillars as
+   task points in H, and reset writes them over the pillars of the core. When a discarded pillar of
+   the core finds no place, the core samples the whole scene again. Measured in 4,096 resets: 1.7%
+   of the scenes with 1 pillar, 8.6% with 2. No scene gets a fixed layout. Need: rows of
+   `regions` for the pillars, or a flag that the task places them.
+2. Colours. `COLOURS` has one gate colour. G1 and P1 use the colour `mover`, because Fetch has no
+   mover. Need: two checked gate colours.
+3. Events. `Fetch.events(env, before, ended, failed, truncated)` gives the flags of section 11. It
+   compares `env.state()` before the step with the state after it. In a row that ended, the world
+   already holds the next scene, so the flags that compare two states are false there. Need:
+   `link_broken` and `post_contact` come from the physics of the core.
+
+### 15.5 Tests
+
+Each test of section 13 exists and passes. Differences from the text of section 13:
+
+- Test 2 runs the script with noise 1.0 in place of uniform random actions, because random actions
+  seldom reach a gate. It takes about 26 s for each body.
+- Test 8: with walls the core never uses a fixed layout, and the test makes `fallback` raise. The
+  test also bounds the share of scenes that the core sampled again below 0.03 (measured 0.017).
+- Test 13 calls `tests/test_workshop_golden.py`. It takes about 53 s.
