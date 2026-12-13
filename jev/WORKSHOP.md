@@ -31,9 +31,9 @@ keeps the contract of `qwm/env.py`, so `qwm/rlpd.py`, `qwm/nets.py`, `qwm/search
 | `action` | `[E, 1, 3]`, each value in -1 to 1. A wrong shape or a value that is not finite raises `ValueError`. |
 | `reward` | `[E]`, 1 at the step of success, else 0. The critic of the learner clamps its target to 0 to 1. |
 | `terminated`, `truncated` | `[E]` bool. Success terminates. The horizon truncates. |
-| `info` | `success`, `final_local`, `final_full`, `final_pos_error`, `final_angle_error` (zeros). |
-| `state()` | A dict with `decoder_target` `[E, 1, 6]` and the physical tensors of section 3. |
-| Attributes | `num_envs`, `device`, `types`, `local_dim`, `full_dim`, `cfg` with `horizon`, `dt`, `v_max`, `arena_half`. |
+| `info` | `success`, `final_local`, `final_full`, `final_pos_error`, `final_angle_error` (zeros), `final_in_bay` (the share of crates in their bays). The `final_*` values hold the state before the reset. |
+| `state()` | A dict with `decoder_target` `[E, 1, 6]`, the physical tensors `robot`, `crates`, `bays`, `pillars`, `walls`, `held`, and the derived `in_bay` and `target`. It is the state after a reset when the scene ended in the last step. |
+| Attributes | `num_envs`, `device`, `types`, `local_dim`, `full_dim`, `cfg` with `horizon`, `dt`, `arena_half`. The top speed is in the body table (`env.body.v_max`), not in `cfg`. Only the option `--message-record` of `scripts/train.py` reads `cfg.v_max`, and this world does not support that option. |
 
 Two scripts get one new branch each: `scripts/common.py` (`make_env` builds this world when
 `QWM_SIM=workshop`; `QWM_BODY` names the body) and `scripts/collect_offline.py` (it builds the scripted
@@ -88,7 +88,7 @@ One table holds each body. A new body is a new row.
 
 | Body | Drive | Top speed | Turn | Radius | Handle | Detail |
 |---|---|---|---|---|---|---|
-| `omni` | In each direction: velocity = top speed times (a0, a1). The heading does not change | 1.5 m/s | none | 0.20 m | grip | Grips a crate whose edge is within 0.15 m of the body, in each direction |
+| `omni` | In each direction: velocity = top speed times (a0, a1), and an action vector longer than 1 is cut to length 1, so the top speed is the same in each direction. The heading does not change | 1.5 m/s | none | 0.20 m | grip | Grips a crate whose edge is within 0.15 m of the body, in each direction |
 | `diff` | Forward speed a0, turn rate a1 | 1.5 m/s | 2.0 rad/s | 0.20 m | grip | The grip point is 0.5 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
 | `car` | Forward speed a0, steering a1, wheel base 0.5 m, steering limit 0.6 rad | 1.8 m/s | radius of 0.73 m or more | 0.25 m | tow | The hitch is 0.25 m behind the centre; it takes a crate whose centre is within 0.45 m of the hitch; the crate follows at 0.6 m from the hitch |
 | `dozer` | Forward speed a0, turn rate a1 | 1.2 m/s | 1.6 rad/s | 0.35 m | push | A blade of 5 discs of radius 0.12 m across 1.0 m on a curve: the middle is 0.45 m ahead and the ends are 0.3 m further ahead. No grip. a2 has no effect |
@@ -142,14 +142,15 @@ bays.
 
 ## 7. Scripted controllers
 
-One class, `WorkshopScript(env, noise)`, with `act()` that returns `[E, 1, 3]`. It reads `env.state()`. It
+One class, `WorkshopScript(env, noise, seed)`, with `act()` that returns `[E, 1, 3]`. It reads `env.state()`. It
 has one routine for each handle. Each routine works on the nearest crate that is not in its bay.
 
 - grip: go to the crate until it is in grip range (a body with a heading turns to face it first), hold,
-  move until the crate is within 0.15 m of the bay, release, back off 0.6 m.
-- tow: drive to a point 0.9 m past the crate on the line from the robot through the crate, so that the
-  hitch passes the crate; hold when the crate is in range; drive toward a point 1.2 m past the bay on the
-  line from the crate through the bay; release when the crate is within 0.2 m of the bay.
+  move until the crate is within 0.15 m of the bay, release.
+- tow: turn by driving forward until the back points at the crate, then reverse onto the crate; hold
+  when the crate is in range of the hitch; drive toward the point 0.85 m past the bay on the line from
+  the crate through the bay (the hitch distance plus the link, so that the crate comes to rest on the
+  bay); release when the crate is within 0.25 m of the bay.
 - push: go to the point 1.37 m behind the crate on the line from the bay through the crate, turn to face
   the bay, drive forward with a limited turn until the crate is within 0.2 m of the bay, then reverse for
   three steps. When the crate is more than 0.35 m off the line, go to the point behind the crate again.
@@ -166,10 +167,14 @@ are the prior data of the learner.
 
 1. Contract: the shapes and keys of section 2.1 for each body; a bad action raises `ValueError`.
 2. Drive: `omni` moves in each direction; `diff`, `dozer`, and `reach` do not move sideways; the path of
-   `car` at full steering has a radius of 0.70 m or more.
+   `car` at full steering has a radius within 5 percent of 0.73 m (wheel base divided by the tangent of
+   the steering limit).
 3. Handle: a grip holds and releases; a towed crate stays at 0.6 m from the hitch; a blade pushes a crate
-   forward; a `dozer` that reverses leaves the crate; a robot knocks a free crate out of a bay.
-4. Bounds: after 2,000 random steps in 64 scenes, each centre is inside the arena and each value is finite.
+   forward; a `dozer` that reverses leaves the crate; a robot knocks a free crate out of a bay; a held
+   crate slows `omni`, `diff`, `reach`, and `car` to 0.6 of the top speed.
+4. Bounds: at each of 2,000 random steps in 64 scenes, the centre of the robot keeps its radius from the
+   arena edge, a crate that the robot does not hold keeps 0.3 m, a held crate passes that limit by at
+   most 0.01 m, and each value is finite.
 5. Restore: a snapshot, 50 steps, a restore, and the same 50 actions give equal tensors.
 6. Seeds: the same seed gives the same scenes.
 7. Layout: the share of fallback layouts in 4,096 resets is below 1 percent.
@@ -177,6 +182,9 @@ are the prior data of the learner.
    with 3 crates, with no noise. The measured values go into section 10.
 9. Learner: for each body, 5 updates of the learner run on the CPU with this world and prior data of 20
    scripted steps.
+10. Observation (added on 2026-12-12 after the review of section 13.4): for each body, each column of
+    `local` and each value of `decoder_target` equals the value that the test computes from the state
+    tensors and the table of section 6, in scenes with and without a held crate.
 
 ## 9. The first run
 
@@ -285,7 +293,8 @@ Success of the best checkpoint on 2,048 scenes (evaluation seed 1000), with its 
 | `dozer` | 0.547 | 0.170 ± 0.009 | 0.042 ± 0.004 | 1,699 | 143 |
 | `reach` | 1.000 | 0.990 ± 0.002 | 0.992 ± 0.003 | 21 | 87 |
 
-The evaluation inside the training (256 scenes, each 500 steps):
+The evaluation inside the training, one at each 500 training steps (256 scenes in 2 batches, the mean
+action of the policy, no search):
 
 | Body | Step 500 | Step 2,000 | Step 4,000 | Step 8,000 | Step 12,000 | Range of the last 4,000 steps |
 |---|---|---|---|---|---|---|
@@ -295,10 +304,16 @@ The evaluation inside the training (256 scenes, each 500 steps):
 | `dozer` | 0.000 | 0.000 | 0.000 | 0.008 | 0.043 | 0.012 to 0.059 |
 | `reach` | 0.098 | 0.633 | 0.961 | 0.992 | 0.984 | 0.941 to 0.996 |
 
+Two notes on the columns (review of section 13.4). "Prior data" is the rate over the episodes that
+ended in the collection, so a short solved episode counts more often than a long failed one; over the
+first episode of each scene the rate is at most 1 point lower. "Without the search" is the mean action
+of the policy, with no noise.
+
 What the run shows.
 
 - Four bodies learn the task in 12,000 steps. The dozer does not.
-- `omni` and `diff` solve each scene. For these two bodies the task has no failure to label.
+- `omni` and `diff` solve each scene or all but a few: with the search they fail 0 and 1 of 2,048
+  scenes, without it 4 and 0. For these two bodies the task has no failure to label.
 - `reach` fails 1 percent of the scenes and `car` fails 2 percent. The claim of `LABELS.md` (a higher
   final success than plain training gives) has a room of 1 and 2 points on these bodies.
 - The training of the dozer did not end. Its evaluation is 0 until step 4,500 and still rises at step
@@ -420,17 +435,20 @@ starts there. A crate that a robot loses can still end in a door.
 
 1. Contract: the shapes of section 2.1 with `28 + 2 M` columns, for each body. A bad layout name, a
    bad pillar count, and a thin wall raise `ValueError`.
-2. Walls: after 2,000 random steps in 64 scenes of the layout `door`, for each body: no body disc and no
-   crate overlaps a wall or a pillar by more than 0.07 m, each centre is inside the arena, and the
-   robot and each crate change the room only inside the door.
-3. Tow: a wall between the hitch and the crate breaks the link, and the crate stays in its room. A car
-   that reverses a crate against a wall keeps the crate in its room. Free towing with random drive
+2. Walls: at each of 2,000 random steps in 64 scenes of the layout `door`, for each body: no body disc
+   and no crate overlaps a wall or a pillar by more than 0.07 m, the robot and the crates keep the
+   edge limits of section 8 item 4, and the robot and each crate change the room only inside the
+   door. The test measures the walls with its own function, from the constants of the layout.
+3. Tow: the link pulls a crate round a door post and not through it, and the link holds. A link that
+   is too long breaks, and the crate stays in its room (a taut link of 0.6 m cannot span the wall, so
+   this state does not occur in a run). A car that reverses a crate against a wall keeps the crate in
+   its room. Free towing with random drive
    actions for 600 steps does not break the link. `reach` takes a crate from the other side of a wall
    and cannot pull it through.
 4. Layout: in 4,096 resets each point keeps the gaps to the walls, to the doors, and to the other
    points, and no reset raises.
 5. Restore: a snapshot, 50 steps, a restore, and the same 50 actions give equal tensors, pillars
-   included.
+   included. The same holds across a reset in the layout `door` (`diff`, `dozer`, `car`).
 6. Open arena: with the layout `open` and no pillar, 300 random steps give the tensors of the code
    before this change, bit for bit, for each body (checked once against commit `68483fe`).
 7. Script: for each body, the scripted success on 256 scenes of the layout `door` is at or above a
@@ -464,6 +482,12 @@ Known limits, accepted for the run:
 - A crate in the pocket where the wall meets the arena edge stops the dozer in part only: the blade
   ends a step up to 0.33 m inside it. The points of a scene start 1.8 m from that pocket.
 - The blade passes the arena edge (section 12.3), so above the edge it can enter the range of the wall.
+- A towed crate that overlaps a free crate that cannot move shifts the car by that overlap, sideways
+  too (found in the review of section 13.4). The largest such shift in 256 scenes of 600 random steps
+  was 0.035 m.
+- A scene that starts after a reset depends on which other scenes reset at the same step, because all
+  scenes share one random generator. The first scene of each row is equal for each body and each
+  policy, and each evaluation scores only that first scene. So this adds no bias.
 
 The lens of the learner ran the collection, the training, and both evaluations on the CPU with the
 layout `door` and found no place that assumes 28 columns, a horizon of 200, or an arena half size of
@@ -509,7 +533,8 @@ column of the open arena repeats section 11.
 | `dozer` | 0.095 | 0.000 | 0.000 | 2,048 | none | 0.170 |
 | `reach` | 0.950 | 0.840 ± 0.011 | 0.643 ± 0.006 | 328 | 155 | 0.990 |
 
-The evaluation inside the training (256 scenes, each 500 steps, without the search):
+The evaluation inside the training, one at each 500 training steps (256 scenes in 2 batches, the mean
+action of the policy, no search):
 
 | Body | Step 500 | Step 2,000 | Step 4,000 | Step 8,000 | Step 12,000 | Range of the last 4,000 steps |
 |---|---|---|---|---|---|---|
@@ -530,17 +555,19 @@ What the run shows.
   `car` by 9 points (0.775 to 0.686).
 - The dozer solves no scene. Its prior data hold a solved scene in 9.5 percent of 537 episodes.
   Section 12.7 names the limit of its script.
-- One training takes 21 to 25 minutes for four bodies, against 16 minutes in the open arena.
+- One body takes 21 to 25 minutes for four bodies (the collection, the training, and both
+  evaluations; the training alone takes 20 to 22 minutes), against 16 minutes in the open arena.
 
 What the run does not show.
 
 - Whether the failures stay after a longer training. The evaluation of `omni` and `car` has its best
-  value in the last 1,000 steps, and the script solves 95 to 99 percent of these scenes. So a part of
-  the gap can come from a training that did not end.
+  value in the last 1,000 steps, and the script solves 98 to 99 percent of the scenes for these two
+  bodies. So a part of the gap can come from a training that did not end.
 - The noise of one training. The run has one seed. The evaluation of `reach` moves between 0.48 and
   0.65 in the last 4,000 steps.
-- The kind of each failure. No analysis of the failed scenes ran.
-- The cause of the loss that the search gives the car.
+- The kind of each failure. Section 13.3 holds a look at the failed scenes of the car. No such look
+  exists for the other bodies.
+- The cause of the loss that the search gives the car. Section 13.5 holds a measurement on it.
 
 Against the rule of section 9, the outcome is a mix again. Four bodies are in the first case of the
 rule: each learns the task, and its success is below 1. The limit of this reading is the first point
@@ -565,7 +592,7 @@ the scenes and then wait for me on number 3. I think that's probably the next pr
 
 Munish asked to see the failed scenes on GitHub. The page is
 [`workshop/failures/door_car_s0/README.md`](workshop/failures/door_car_s0/README.md): one sheet with
-the traces of 12 failed scenes, 8 failed scenes in motion, and one solved scene.
+the traces of 12 failed scenes, 10 failed scenes in motion, and one solved scene.
 
 - `jev/workshop/record_scenes.py <run folder of one body>` runs the saved evaluation again and keeps
   each step of each scene. For the car, each of the 2,048 scenes has the outcome of the saved
@@ -578,6 +605,7 @@ Facts over the 644 failed scenes of the car (with the search), at the end of the
 | Fact | Failed scenes |
 |---|---|
 | 0, 1, or 2 of 3 crates in the bay | 193, 215, 233 |
+| 3 of 3 crates in the bay, and the car still holds one | 3 |
 | The car holds a crate | 456 |
 | The car is less than 0.6 m from a wall | 491 |
 | The car holds a crate whose bay is in the other room | 415 |
@@ -601,3 +629,96 @@ The reading of the pictures (by Claude; this is not a label list, and Munish has
 
 Not known: the cause inside the learner (the policy, the critic, or the learned model), and the kinds
 of failure of the other three bodies. No record of `omni`, `diff`, or `reach` exists yet.
+
+### 13.4 Review of 2026-12-12 before the build of the loop
+
+Munish asked for a review of all the code and of the readiness for the build: "I don't want any
+logical or coding errors." Five agents reviewed, each with its own part and each told to refute a
+claim: the world, the learner pipeline, the tests and the scripted controllers, the run scripts and
+the numbers, and the readiness for the build. Two agents then made the fixes of the tests and of the
+run scripts. Claude checked each finding and each change. After the fixes, 114 tests pass
+(`tests/test_workshop.py`, `tests/test_eval_rng.py`, `tests/test_learning.py`).
+
+What the review could not refute.
+
+- The world. No defect that changes a training or evaluation result of `omni`, `diff`, `car`, or
+  `reach`. Checked by runs: 256 scenes of 600 random steps for each body (nothing enters a wall or a
+  pillar, no change of room outside the door), each observation column and each decoder value against
+  a hand computation (largest difference 0), the end of an episode, and the snapshot and restore
+  across a reset (bit for bit).
+- The update of the learner on this world. The stored data hold the observation before the reset at
+  the end of an episode, a success does not bootstrap, the return window stops at the end of an
+  episode, and the one-robot message table is consistent.
+- The scripted controllers. No error that gives wrong or biased prior data. The jam memory is clear
+  at each start of a scene.
+- The numbers. About 250 numbers of sections 11, 13.2, 13.3, of `LABELS.md` section 8.5, of
+  `README.md`, and of the page of the failed scenes equal the raw result files.
+
+Findings and actions.
+
+| Finding | Action |
+|---|---|
+| An evaluation inside the training set the global random state to one fixed value. So after each evaluation, each run drew the same exploration noise and the same minibatch indices, and two training seeds differed less than they must | `qwm/evaluate.py` now leaves the random state of its caller as it found it. `tests/test_eval_rng.py` checks it and fails on the old code. A later run does not repeat the runs of sections 11 and 13 bit for bit |
+| The scenes that pick the best checkpoint (seeds 1000 and 1001, 128 scenes each) and the scenes of the report (seeds 1000 to 1007, 256 scenes each) used the same seed numbers. No scene is in both sets (0 of 128, on the CPU and on the GPU), but only because the batch sizes differ | `scripts/train.py` has the option `--eval-seed`, and `first_run.sh` sets it to 2000 (`SELECT_SEED`) and records it |
+| The column "Without the search" is the mean action of the policy. In the layout `door` a sampled action of the same checkpoint solves many more scenes, and for `car` the search is worse than a random choice between its own candidates | Section 13.5. The numbers of section 13.2 are correct for the action rule that they name |
+| The tests passed a world with a robot or a crate inside the arena edge, with a wrong observation column, and with no speed limit for a held crate (`omni`, `diff`, `reach`). One tow test did not need its wall | The tests of section 8 items 2, 3, 4, 10 and of section 12.6 items 2, 3, 5 are new or stronger. For each of 10 planted defects the named test now fails |
+| The plan point of the scripted `omni` between its body and its crate had a wrong sign, so the controller kept 0.1 m more clearance than its design | Corrected. The scripted success in the layout `door` goes from 0.977 to 0.984, and with noise 0.2 from 0.992 to 1.000. The prior data of a later `omni` run differ from those of section 13.2 |
+| A second start of `first_run.sh` continued on the code of the present checkout with no warning. A tree with changes that are not committed could run. The lock held for one output folder only. `run.env` did not hold the evaluation size. A relative output path failed. A smoke run collected its data again at each start | Corrected: a start stops on another commit, on other settings, and on a tree with changes (a smoke run marks itself `dirty`); one lock for the machine; `run.env` holds `EVAL_ENVS`, `EVAL_BATCHES`, `SELECT_SEED`. A folder of an older run is refused as "other settings" |
+| A killed write could leave a part of a result file, and the next start took the step as done | `write_json` writes a temporary file and renames it |
+| `first_run_summary.py` gave 0.0 for values that are measured on solved scenes only when no scene was solved (dozer), and a traceback for a missing or broken file | It writes null, stops with a message, checks that the bodies share the commit and the settings, and takes a list of bodies |
+| `record_scenes.py` wrote its record also when a scene had another outcome than in the saved evaluation | It stops then, unless `--allow-diff` is given, and it warns when the code differs from the commit of the run |
+| `failure_page.py` counted a crate that moved and came back as "did not move" (523, correct 522), skipped the scenes with each crate in its bay and one still held, and took any wall set with one x span as two rooms | Corrected. The page has a row for the arena edge and stops when its folder holds old pictures |
+| Six wording errors in sections 11, 13.2, 13.3 (for example "`omni` and `diff` solve each scene": `diff` fails 1 of 2,048) and stale statements in `LABELS.md` and `README.md` | Corrected in place |
+| The contract of section 2.1 named `cfg.v_max`, which this world does not have. The text of section 7 gave an old form of the tow and grip routines | The text now gives the built form |
+
+Left as they are, with the reason.
+
+- A truncated scene continues the value estimate (the learner bootstraps), and the observation holds
+  the time. The effect is not measured. It is question 15 of `LABELS.md` section 9.
+- The world model learns the latent state of the target encoder, and the search rolls the latent state
+  of the online encoder. The reviewer measured a gap of 0.27 against a step size of 1.09 for `car`.
+  It is not the cause of the loss of section 13.5, which shows at search depth 0.
+- The check that the open arena equals the code before the walls, bit for bit, ran once and is not a
+  test (section 12.6 item 6).
+- The dozer controller in the layout `door` (section 12.7).
+
+What the build of the loop still needs is in `LABELS.md` section 9.
+
+### 13.5 The action rule decides a large part of the success
+
+The review found that the success of one checkpoint depends on how the robot picks its action. The
+logs of the two runs show it. At step 12,000:
+
+| Body | Open arena: sampled action in training | Open arena: mean action | Layout `door`: sampled action in training | Layout `door`: mean action |
+|---|---|---|---|---|
+| `omni` | 0.998 | 1.000 | 0.986 | 0.914 |
+| `diff` | 1.000 | 1.000 | 0.972 | 0.855 |
+| `car` | 0.961 | 0.949 | 0.922 | 0.770 |
+| `reach` | 0.999 | 0.984 | 0.889 | 0.637 |
+
+The sampled column is the rate over the episodes that ended in the last 500 training steps, on the
+scenes of the training. The mean column is the evaluation inside the training (256 scenes). The two
+columns do not use the same scenes, and a rate over ended episodes counts a short solved episode
+more often. So the size of the gap needs the direct measurement below.
+
+The reviewer measured the `car` checkpoint of section 13.2 on the CPU, on 128 scenes (seeds 1004 to
+1011, 16 scenes in each batch), with each action rule on the same scenes:
+
+| Action rule | Success |
+|---|---|
+| Mean action | 0.82 |
+| Sampled action | 0.93 |
+| Search at depth 2, a random choice between the candidates | 0.94 |
+| Search at depth 0, critic | 0.75 |
+| Search at depth 2, critic (the rule of section 13.2) | 0.65 |
+
+The reading. In the layout `door` the mean action can repeat one move at a wall, and the noise of a
+sampled action breaks that loop. This fits section 13.3: the car stays at a wall with short moves
+forward and back. For `car` the critic ranks the candidates of the search worse than chance, and it
+does so at depth 0, where the learned model plays no part. For `reach` the reviewer found the
+opposite on 64 scenes: the critic helps (0.89 against 0.78 for a random choice).
+
+What this means for sections 13.2 and 13.3. The numbers are correct for their action rule. The 644
+failed scenes of the car are failures of the search with the critic. They are not a measure of what
+the policy learned. A measurement of each action rule on the 2,048 scenes of the report is in
+section 13.6.

@@ -1,8 +1,9 @@
 # Failure labels and a rule file: record of the talk of 2026-12-12
 
 Status on 2026-12-12: this file records a talk between Munish and Claude. It holds decisions of Munish
-in his own words, and proposals of Claude that are marked as proposals. No experiment has run. No code
-exists. The view of Logan is not recorded. Section 7 holds the check of prior work and section 8 the
+in his own words, and proposals of Claude that are marked as proposals. The loop of labels, penalties,
+and practice is not built, and no experiment on it has run. The world exists, and two runs of plain
+training ended (section 8.5). The view of Logan is not recorded. Section 7 holds the check of prior work and section 8 the
 decision on the simulator, both of 2026-12-12.
 
 ## 1. Where this comes from
@@ -208,6 +209,12 @@ above). Working name: the workshop world. Reasons:
    controllers for the check of decision 8, a renderer for a view from above (`perception/render.py`),
    and it runs on both machines.
 
+   Corrections of 2026-12-12 after the build and a review. One training takes 16 to 25 minutes
+   (`WORKSHOP.md` sections 11 and 13). The save and restore is exact for the state of the world; it
+   does not hold the memory of a scripted controller, the history of the runner, or the random state
+   of the search. `perception/render.py` draws the old team scene; the workshop world has no batched
+   renderer yet.
+
 The cost of this decision: the world is not a public benchmark. Three measures answer that. The task
 designs follow public tasks (a cooking chain as in Overcooked, key and door routes as in BabyAI). The
 world is released with the paper. One outside check on a public suite can follow later; the candidate
@@ -226,6 +233,9 @@ hold.
 | Car | Steering with a turn radius; it can reverse | A hitch at the back: it tows | Wide turns, an object that swings out |
 | Dozer | Two wheels, wide, strong, slow | A blade: it pushes and cannot pull | An object that slips off or sits at a wall |
 | Reach | Slow, in each direction | A grip at the end of an arm that turns | A slow base, an arm that hits a wall |
+
+The table is the plan of the talk. The build differs for `reach` (`WORKSHOP.md` section 4 and 12.3):
+its base has two wheels, its arm is fixed 1.2 m ahead, and the arm passes above a wall.
 
 ### 8.4 The five tasks
 
@@ -273,3 +283,59 @@ think that's probably the next probable step." Munish first wants to see the fai
 some validations. The failed scenes of the car are a page in the repository:
 `workshop/failures/door_car_s0/README.md` (`WORKSHOP.md` section 13.3). Most of these failures have
 one form: the car tows a crate for the other room and ends at the wall, not through the door.
+
+## 9. Open questions before the build of the loop (review of 2026-12-12)
+
+Munish asked for a review of the base before the build: "I don't want any logical or coding errors. I
+want something to go wrong, being more so, hey, our hypothesis doesn't hold up". Five agents reviewed
+the world, the learner pipeline, the tests, the run scripts, and the readiness for the build
+(`WORKSHOP.md` section 13.4 holds the findings and the fixes). This section holds what the review
+found open for the build of sections 5 and 6. Each item is a question for Munish. None is decided.
+
+In the order in which the build needs them:
+
+1. The bodies. Is the dozer out of the next build? Decisions 8 and 13 name five bodies, and the dozer
+   script solves 0.15 of the scenes of the layout `door`.
+2. The label list of the task Deliver and the penalty of each label. Who writes them? Decision 1 says
+   that a person writes the list. `WORKSHOP.md` section 13.3 holds a reading of the car failures by
+   Claude; it is not a label list.
+3. A failure that fits no label (open since the talk).
+4. The camera: the resolution, one frame or a clip, the part of the episode that the model sees, and
+   the frame rate. Decision 14 says only "Fixed camera on scene".
+5. The labelling model: which model, trained or not, and what gives the true label for its check.
+6. "fails 3 times still": three retries after the first failure, or three failures in all?
+7. "Off after retry": after each retry, or after the three? Is the scene labelled again before each
+   retry?
+8. The retry: from the start of the scene, or from a point before the fault? With the same random
+   draws or with new ones? The outcome of a scene changes with the action rule and its noise alone
+   (`WORKSHOP.md` sections 13.3 and 13.5), so a retry with new draws can succeed by chance.
+9. "it becomes training data": the failed episodes, or new practice in that scene? How many episodes,
+   from which point, and into which data set of the learner?
+10. The scenes: on which scenes does the loop practise, and which scenes stay apart for the report?
+11. The action rule of the robot in a test: the mean action, a sampled action, or the search. These
+    give different success for one checkpoint (`WORKSHOP.md` section 13.5). The penalty of a label
+    acts through the search.
+12. The comparison: the baselines, the unit of the budget (simulator steps, updates), the number of
+    training seeds, the stop rule, and the statistic. Section 5 and section 7 hold proposals of
+    Claude for it, and no decision.
+13. The final success: with the standing rules on, or off?
+14. The probability below which the person chooses the label (decision 9).
+15. A scene that ends by the time limit: the learner now continues the value estimate through that
+    end (it bootstraps), and the observation holds the time. Is that the wanted form for a task with
+    a fixed end? (Found by the review; its effect is not measured.)
+
+What the code does not have yet for these. Each is build work that follows a decision above.
+
+- A renderer of the workshop world for many scenes at once. `jev/workshop/failure_page.py` draws one
+  scene at a time for a person. `perception/render.py` draws the old team scene.
+- A trace of events. A broken tow link and a release both set the held crate to none, and the record
+  of `jev/workshop/record_scenes.py` holds no action, so a program cannot tell them apart.
+- A start of a scene from a given state inside the runner. `qwm/rollout.py` resets the world when it
+  starts, and its history of the last steps is not in a snapshot of the world.
+- A place for a penalty. The search (`qwm/search.py`) scores a candidate with the critic on a learned
+  latent state, 2 steps (0.5 s) ahead. The latent state has no read-out of the walls or of each
+  crate. So a penalty such as "do not drive at a wall" needs a new read-out (new training), or it
+  acts on the true state of the simulator, which is not the robot's own model (decision 15).
+- A data path for practice. The update takes half of a batch from the prior data and half from the
+  online data. No third source exists, and no rule says where a practice row goes.
+- A count of simulator steps, planner calls, and labelling calls, for a comparison at equal cost.

@@ -4,6 +4,10 @@ Research design for one pivot idea: an image model that gives each robot, in rea
 each object relative to the robot with a calibrated confidence, and a QWM team that uses it to keep
 stale messages useful.
 
+Since 2026-12-12 the active direction is another one: a model that labels the failures of a robot from a
+fixed list for the task (`LABELS.md`), on a new 2D world (`WORKSHOP.md`). The status below first
+describes the earlier direction and then the change.
+
 Status on 2026-12-12: the literature is read in full (`LITERATURE.md` section 1). E0a ran. The mover
 option, the oracle path P1, and the first form of P2 are built. E0b runs on the first machine
 (`e0/e0b_queue.sh`); for seed 0 an old message costs each team trained at lag 1 7 to 19
@@ -70,7 +74,7 @@ it does not touch the tree of the jobs that run.
 
 ## Rules
 
-- `DESIGN.md` section 15 holds the decisions. A change of a decision belongs to Munish and Logan.
+- `DESIGN.md` section 15 holds the decisions of the earlier direction (the velocity model). `LABELS.md` section 3 holds the decisions of the present direction (failure labels). A change of a decision belongs to Munish and Logan.
 - Logan pushes to the branch `jev-logan` and works in `jev/perception/`. The first machine pushes to
   `jev` and merges `jev-logan` into it.
 - A threshold changes only by their decision.
