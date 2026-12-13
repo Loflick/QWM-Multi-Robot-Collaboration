@@ -1028,7 +1028,7 @@ Left as they are, with a question for Munish each.
   Is that a hint for the notes, or a fact that a person needs to read a clip? Munish on
   2026-12-13: "Go with 1." (keep the lines). This is `LABELS.md` decision 23.
 
-### 15.5 Result of the baseline run (in work)
+### 15.5 Result of the baseline run
 
 The run folder is `runs/workshop_plain/` (not in git). The run uses the commit `224ed82`. This
 commit is older than the rule of decision 22, so the check "a flat stop has a success" is done by
@@ -1045,6 +1045,7 @@ two rules and the selected rule follow from `action_rules.py` when the five bodi
 | `car` | step 39,000, flat | 65 min | step 19,500 (0.996) | 0.910 +- 0.006 | 0.946 +- 0.005 |
 | `omni` | step 32,500, flat | 63 min | step 28,000 (1.000) | 0.978 +- 0.003 | 0.979 +- 0.004 |
 | `diff` | step 34,000, flat | 64 min | step 28,500 (0.996) | 0.984 +- 0.001 | 0.976 +- 0.003 |
+| `reach` | step 43,500, flat | 82 min | step 39,000 (0.965) | 0.912 +- 0.005 | 0.936 +- 0.006 |
 
 The curve of `fork` (mean of the sampled evaluation for each 12,000 steps): 0.557, 0.909, 0.948,
 0.960. The rule stops the training when the last 12,000 steps are 0.0094 above the 12,000 steps
@@ -1063,6 +1064,13 @@ The curve of `omni`: 0.785, 0.986 (the last 24 evaluations: 0.989). The last 12,
 The curve of `diff`: 0.711, 0.977 (the last 24 evaluations: 0.982). The last 12,000 steps are
 0.0094 above the 12,000 steps before. The stop has a success. The mean action is the better of
 the two rules for this body. The room above the baseline is 0.016, about 32 failed scenes.
+
+The curve of `reach`: 0.607, 0.904, 0.924. The last 12,000 steps are 0.0099 above the 12,000
+steps before. The stop has a success. The room above the baseline is 0.064, about 130 failed
+scenes.
+
+The run ended on 2026-12-13 at 07:21 after 6 hours and 20 minutes. Each of the five trainings
+stops as flat, and none comes near the limit of 144,000 steps.
 
 A limit of the checkpoint choice, seen on `car`: the best checkpoint is from step 19,500, which is
 half of the training. One evaluation has 256 scenes, so its standard error is near 0.01. On a flat
