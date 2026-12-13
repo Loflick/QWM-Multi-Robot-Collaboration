@@ -31,6 +31,7 @@ class Sizes:
     obs: int  # T, the task columns of local
     movers: int = 0  # V
     mover_radius: float = 0.0  # m, for mover_touch
+    strict_contact: bool = False  # the strict contact rule of jev/design/KIT.md section 5.9
 
 
 @dataclass

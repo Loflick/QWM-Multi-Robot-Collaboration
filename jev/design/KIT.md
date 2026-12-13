@@ -103,6 +103,7 @@ class Sizes:
     obs: int                  # T, task columns of local
     movers: int = 0           # V
     mover_radius: float = 0.0 # m, for mover_touch
+    strict_contact: bool = False  # the strict contact rule of section 5.9; False keeps the core bit for bit
 
 CARRY, GO, WAIT, TAKE, CUSTOM = 0, 1, 2, 3, 4
 
@@ -310,6 +311,40 @@ for the tests. Then cfg.task must equal task.name, else ValueError. The steps:
 11. Reset.
 12. Call final() one time and check its names (section 4).
 13. Call `_observe()` one time. A width other than local_dim raises ValueError that names the task.
+
+### 5.9 Strict contact (Sizes.strict_contact)
+
+Problem: the contact of section 3 of WORKSHOP.md lets bodies overlap when a wall squeezes one of
+them. The move back from a crate is one shift, and `_settle` can push the robot back into the
+crate. So in a channel of inner width 0.9 m, a robot passes a crate, and a held crate passes a
+free crate. A task that rests on the order of crates in a channel turns this rule on.
+
+The rule runs at the end of each physics step, after the last `_settle` (`_strict` in
+qwm/workshop.py). STRICT_ROOM is 0.01 m.
+
+- A body is the robot group (the robot and a gripped crate) or one other crate. A towed crate is a
+  body of its own.
+- A pair is the robot disc and a present crate that it does not grip, or two present crates.
+- A pair breaks the rule when its overlap is above the larger of STRICT_ROOM and its overlap at
+  the start of the physics step. So an overlap that set_crates_on made can only shrink.
+- Each pass sends both bodies of each pair that breaks the rule back to their poses at the start
+  of the physics step. The core runs 1 + N passes.
+- A towed crate that went back and has a link longer than tow_link + tow_slack breaks the link.
+
+Why the state holds the rule after the step when it held it before: two bodies at their start
+poses keep their start overlap. So a pair that breaks the rule has a body that is not back yet,
+and each such pass sends back one more body. With 1 + N bodies, no pair breaks the rule after
+1 + N passes. A body at its start pose is out of the walls, as a body that stays is.
+
+Results on the channel probe of tests/test_workshop_kit.py:
+
+- A robot that drives along a crate stops behind it. With the rule off it ends up to 1.26 m ahead.
+- A robot that the rule sends back stops up to one physics step of motion (0.19 m) short of the
+  crate. A drive away from a contact always moves it, because the overlap shrinks.
+- A towed crate that the rule holds back stretches the link. Without the last item of the list
+  above, `_tow_past_walls` breaks the link one physics step later, and only with walls. Between
+  the two steps the link was up to 1.03 m long.
+- With the rule off, the core gives the tensors of the present code bit for bit (the golden test).
 
 ## 6. Failure modes
 

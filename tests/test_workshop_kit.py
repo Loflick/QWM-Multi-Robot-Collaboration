@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 import sys
 
 import pytest
 import torch
 
 import qwm.workshop_tasks as tasks_pkg
-from qwm.workshop import BODIES, WorkshopConfig, WorkshopEnv
+from qwm.workshop import BODIES, WorkshopConfig, WorkshopEnv, rotate
 from qwm.workshop_script import WorkshopScript
 from qwm.workshop_tasks import load_task, task_names
 from qwm.workshop_tasks.base import CARRY, CUSTOM, GO, TAKE, WAIT, Sizes, Subgoal, Task
@@ -728,3 +729,213 @@ def test_no_body_or_crate_crosses_a_closed_gate(body):
         worst = max(worst, float(robot.max()), float(crates.max()))
     # passes > 0: the random drive does take bodies and crates through the open gate.
     assert crossings == 0 and passes > 0 and worst <= 0.07, (crossings, passes, worst)
+
+
+# ---- 9. strict contact (KIT.md section 5.9) -------------------------------------------------
+
+# A channel of inner width 0.9 m between two wall boxes. The arena edge at x = 5 is its dead end.
+# Two crates of radius 0.3 m cannot pass each other in it, and a robot cannot pass a crate.
+CHANNEL = ((2.0, 0.45, 5.0, 1.05), (2.0, -1.05, 5.0, -0.45))
+MOUTH, INNER = 2.0, 0.45
+FAR = ((-3.0, 3.0), (-3.0, -3.0))
+YS = (-0.25, -0.2, 0.0, 0.2, 0.25)
+# The distance from the robot centre to a held crate. The crate does not overlap the body disc.
+LEADS = {"omni": 0.55, "diff": 0.5, "reach": 1.2, "fork": 0.55, "car": 0.85}
+TOL = 0.01 + 1e-5  # STRICT_ROOM and the float error
+
+
+class Channel(Probe):
+    """The probe with 3 crates, the channel layout, and the strict contact rule on or off."""
+
+    name = "channel"
+    layouts = {"channel": lambda cfg: (CHANNEL, (), ())}
+
+    def __init__(self, strict: bool = True) -> None:
+        self.strict = strict
+
+    def sizes(self, cfg: WorkshopConfig) -> Sizes:
+        return Sizes(crates=3, points=3, obs=2, movers=1, mover_radius=0.3, strict_contact=self.strict)
+
+    def tensors(self, env: WorkshopEnv) -> dict[str, torch.Tensor]:
+        out = super().tensors(env)
+        out["present"] = torch.zeros(env.num_envs, env.num_crates, dtype=torch.bool, device=env.device)
+        return out
+
+
+def channel_env(body: str, n: int, strict: bool = True) -> WorkshopEnv:
+    return make(body, n, layout="channel", task=Channel(strict), arena_half=5.0, edge_margin=1.3, horizon=100_000)
+
+
+def place(env: WorkshopEnv, robot, heading: float, crates, held=-1) -> None:
+    """Write the robot [E, 2] or [2], the heading, the crates [E, 3, 2] or [3, 2], and the held crate."""
+    n = env.num_envs
+    env.robot[:, :2] = torch.as_tensor(robot, dtype=torch.float32).expand(n, 2)
+    env.robot[:, 2] = heading
+    env.crates[:] = torch.as_tensor(crates, dtype=torch.float32).expand(n, 3, 2)
+    env.held[:] = torch.as_tensor(held).expand(n)
+    rows = torch.arange(n)
+    offset = rotate(env.crates[rows, env.held.clamp(min=0)] - env.robot[:, :2], -env.robot[:, 2])
+    env.hold_offset[:] = torch.where((env.held >= 0)[:, None], offset, torch.zeros_like(offset))
+
+
+def contact_overlap(env: WorkshopEnv) -> torch.Tensor:
+    """Return [E]: the largest overlap of the robot disc with a present crate that it does not
+    grip, and of two present crates. The test has its own formula, not the one of the env."""
+    r = env.cfg.crate_radius
+    index = torch.arange(env.num_crates)
+    gripped = (index[None, :] == env.held[:, None]) & (env.body.handle == "grip")
+    robot = env.body.radius + r - torch.linalg.vector_norm(env.crates - env.robot[:, None, :2], dim=-1)
+    robot = torch.where(env.crate_on & ~gripped, robot, torch.full_like(robot, -1.0))
+    pair = 2 * r - torch.linalg.vector_norm(env.crates[:, :, None] - env.crates[:, None, :], dim=-1)
+    both = env.crate_on[:, :, None] & env.crate_on[:, None, :] & (index[:, None] != index[None, :])
+    pair = torch.where(both, pair, torch.full_like(pair, -1.0))
+    return torch.maximum(robot.amax(dim=1), pair.flatten(1).amax(dim=1))
+
+
+def in_channel(xy: torch.Tensor) -> torch.Tensor:
+    return (xy[..., 0] > MOUTH) & (xy[..., 1].abs() < INNER)
+
+
+class Order:
+    """Count the changes of the x order of two crates while both are in the channel."""
+
+    def __init__(self, env: WorkshopEnv) -> None:
+        self.env = env
+        self.order = torch.zeros(env.num_envs, env.num_crates, env.num_crates)
+        self.swaps = 0
+        self.update()
+
+    def update(self) -> None:
+        crates = self.env.crates
+        inside = in_channel(crates)
+        both = inside[:, :, None] & inside[:, None, :]
+        sign = torch.sign(crates[:, None, :, 0] - crates[:, :, None, 0])
+        self.swaps += int((both & (sign * self.order < 0)).sum())
+        kept = torch.where(self.order == 0, sign, self.order)
+        self.order = torch.where(both, kept, torch.zeros_like(self.order))
+
+
+def drive_along(body: str, strict: bool) -> torch.Tensor:
+    """Drive the robot along a free crate in the channel with y held at each value of YS.
+    Return the largest lead [E] of the robot over the crate while the crate is in the channel."""
+    env = channel_env(body, len(YS), strict)
+    ys = torch.tensor(YS)
+    place(env, torch.stack((torch.full_like(ys, 2.6), ys), dim=-1), 0.0, ((3.4, 0.0), *FAR))
+    lead = torch.full_like(ys, -math.inf)
+    for _ in range(40):
+        _, y, theta = env.robot.unbind(dim=-1)
+        turn = 2.0 * (ys - y) if body == "omni" else (3.0 * (ys - y) - 2.0 * theta).clamp(-1.0, 1.0)
+        env.step(torch.stack((torch.ones_like(ys), turn, -torch.ones_like(ys)), dim=-1)[:, None])
+        crate = env.crates[:, 0]
+        lead = torch.where(in_channel(crate), torch.maximum(lead, env.robot[:, 0] - crate[:, 0]), lead)
+    return lead
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_strict_a_robot_does_not_pass_a_crate_in_the_channel(body):
+    lead = drive_along(body, strict=True)
+    assert bool((lead < 0.0).all()), lead
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_strict_off_lets_a_robot_pass_a_crate_in_the_channel(body):
+    # The proof that the rule does the work: the same drive with the rule off passes the crate.
+    lead = drive_along(body, strict=False)
+    assert float(lead.max()) > 0.0, lead
+
+
+def test_strict_a_held_crate_does_not_swing_past_a_free_crate():
+    # The case of the review of Build: diff holds crate 1 behind crate 2 and swings it past.
+    env = channel_env("diff", 1)
+    place(env, (3.42, 0.24), -2.61, ((4.62, 0.0), (3.11, -0.15), (3.8, -0.15)), held=1)
+    order = Order(env)
+    for _ in range(10):
+        env.step(act(env, -0.91, -0.56, 1.0))
+        order.update()
+        assert float(contact_overlap(env).max()) <= TOL
+    assert order.swaps == 0 and bool((env.crates[:, 1, 0] < env.crates[:, 2, 0]).all())
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_strict_a_held_or_towed_crate_keeps_the_order_in_the_channel(body):
+    # 16 constant actions push and swing crate 1 (held or towed) against free crate 2 ahead of it.
+    grid = torch.tensor([(a, b) for a in (1.0, 0.5, -0.5, -1.0) for b in (-1.0, -0.5, 0.5, 1.0)])
+    env = channel_env(body, len(grid))
+    tow = BODIES[body].handle == "tow"
+    x = 2.4 if tow else 2.8 - LEADS[body]
+    near = x + LEADS[body]
+    place(env, (x, 0.0), math.pi if tow else 0.0, (FAR[0], (near, 0.0), (near + 0.7, -0.05)), held=1)
+    order = Order(env)
+    for _ in range(40):
+        env.step(torch.cat((grid, torch.ones(len(grid), 1)), dim=-1)[:, None])
+        order.update()
+        assert float(contact_overlap(env).max()) <= TOL
+    assert order.swaps == 0
+
+
+def random_drive(env: WorkshopEnv, gen: torch.Generator, action: torch.Tensor, left: torch.Tensor):
+    """Return the next persistent strong random action [E, 1, 3] and the steps left [E]."""
+    n = env.num_envs
+    fresh = torch.rand(n, 1, 3, generator=gen) * 2 - 1
+    fresh = torch.sign(fresh) * fresh.abs() ** 0.3
+    forward = -1.0 if env.body.handle == "tow" else 1.0  # the car drives into the channel in reverse
+    if env.body.drive == "omni":
+        fresh[..., 0] = fresh[..., 0].abs()
+    else:
+        fresh[..., 0] = torch.where(torch.rand(n, 1, generator=gen) < 0.65, forward, fresh[..., 0])
+    fresh[..., 2] = torch.where(torch.rand(n, 1, generator=gen) < 0.8, 1.0, -1.0)
+    new = left <= 0
+    action = torch.where(new[:, None, None], fresh, action)
+    left = torch.where(new, torch.randint(3, 25, (n,), generator=gen), left - 1)
+    return action, left
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_strict_stress_keeps_contact_and_order(body):
+    # 64 scenes of 600 steps. Half start at the mouth, half hold or tow crate 0 at the mouth.
+    n = 64
+    env = channel_env(body, n)
+    tow = BODIES[body].handle == "tow"
+    crates = torch.tensor([[2.7, 0.0], [3.5, 0.05], [4.5, -0.05]]).expand(n, 3, 2).clone()
+    robot = torch.tensor([1.3, 0.0]).expand(n, 2).clone()
+    held = torch.full((n,), -1)
+    half = torch.arange(n) >= n // 2
+    x = 1.0 if body == "reach" else 1.6
+    robot[half] = torch.tensor([x, 0.0])
+    crates[half, 0] = torch.tensor([x + LEADS[body], 0.0])
+    held[half] = 0
+    place(env, robot, math.pi if tow else 0.0, crates, held=held)
+    start = env.crates.clone()
+    order = Order(env)
+    gen = torch.Generator().manual_seed(2)
+    action, left = torch.zeros(n, 1, 3), torch.zeros(n, dtype=torch.long)
+    worst = -1.0
+    for _ in range(600):
+        action, left = random_drive(env, gen, action, left)
+        env.step(action)
+        order.update()
+        worst = max(worst, float(contact_overlap(env).max()))
+    moved = float(torch.linalg.vector_norm(env.crates - start, dim=-1).max())
+    assert worst <= TOL and order.swaps == 0 and moved > 0.5, (worst, order.swaps, moved)
+
+
+@pytest.mark.parametrize("body", sorted(BODIES))
+def test_strict_a_robot_that_pushes_at_the_dead_end_can_drive_away(body):
+    # 6 scenes push into crates at the dead end for 100 steps, then reverse for 20 steps.
+    ys = torch.tensor([-0.2, -0.1, 0.0, 0.0, 0.1, 0.2])
+    turns = torch.tensor([0.0, 0.5, -0.5, 0.0, 1.0, -1.0])
+    env = channel_env(body, len(ys))
+    place(env, torch.stack((torch.full_like(ys, 3.6), ys), dim=-1), 0.0, ((4.7, 0.1), (4.1, -0.1), FAR[0]))
+    push = torch.stack((torch.ones_like(ys), turns, -torch.ones_like(ys)), dim=-1)[:, None]
+    for _ in range(100):
+        env.step(push)
+    gap = torch.linalg.vector_norm(env.crates[:, :2] - env.robot[:, None, :2], dim=-1).amin(dim=1)
+    # Each robot is in contact. A robot that the rule sends back stops up to one physics step of
+    # motion (0.19 m) short of the crate.
+    assert bool((gap < env.body.radius + 0.3 + 0.2).all()), gap
+    squeezed = env.robot[:, :2].clone()
+    back = torch.stack((-torch.ones_like(ys), torch.zeros_like(ys), -torch.ones_like(ys)), dim=-1)[:, None]
+    for _ in range(20):
+        env.step(back)
+    moved = torch.linalg.vector_norm(env.robot[:, :2] - squeezed, dim=-1)
+    assert bool((moved >= 0.5).all()), moved

@@ -91,6 +91,7 @@ CORE_SAVED = (
     "gate_closed", "mover_track", "mover_s", "mover_v", "mover_touch",
 )
 GATE_ROOM = 0.02  # m: a gate closes only when the robot, each present crate, and a tow link keep this distance from its box
+STRICT_ROOM = 0.01  # m: with Sizes.strict_contact, the largest overlap of a pair of bodies after a physics step
 
 
 def heading_vec(theta: Tensor) -> Tensor:
@@ -468,6 +469,7 @@ class WorkshopEnv:
         limit_robot = cfg.arena_half - self.body.radius
         limit_crate = cfg.arena_half - cfg.crate_radius
         before = self.robot
+        start = self.crates.clone() if self.sizes.strict_contact else None
         towed = self.crates[self._rows, self.held.clamp(min=0)]  # a copy: the place before the link moves it
         self._drive(act, h)
         xy = self.robot[:, :2].clamp(-limit_robot, limit_robot)
@@ -516,6 +518,8 @@ class WorkshopEnv:
             self._carry()
         if self._static:
             self._settle(before)  # the move back from a crate can end in a wall
+        if start is not None:
+            self._strict(before, start)
 
     # ---- walls and pillars ----------------------------------------------------------------
 
@@ -709,6 +713,55 @@ class WorkshopEnv:
                 move = 0.5 * (2 * self.cfg.crate_radius - dist).clamp(min=0.0) * both * unit
                 self.crates[:, i] = self.crates[:, i] - move
                 self.crates[:, j] = self.crates[:, j] + move
+
+    def _depths(self, xy: Tensor, crates: Tensor) -> tuple[Tensor, Tensor]:
+        """Return the overlap of the robot disc at xy [E, 2] with each crate [E, N], and of each two
+        crates [E, N, N]. A negative value is a gap."""
+        r = self.cfg.crate_radius
+        robot = self.body.radius + r - torch.linalg.vector_norm(crates - xy[:, None, :], dim=-1)
+        pair = 2 * r - torch.linalg.vector_norm(crates[:, :, None, :] - crates[:, None, :, :], dim=-1)
+        return robot, pair
+
+    def _strict(self, before: Tensor, start: Tensor) -> None:
+        """Send back each body that ends the physics step in a crate (jev/design/KIT.md section 5.9).
+
+        `before` and `start` are the robot pose and the crates at the start of the physics step. A
+        body is the robot group (the robot and a gripped crate) or one other crate. A pair is the
+        robot disc and a present crate that it does not grip, or two present crates. A pair breaks
+        the rule when its overlap is above the larger of STRICT_ROOM and its overlap at the start. So
+        an overlap that set_crates_on made can only shrink, and a drive away from it is free.
+
+        Each pass sends both bodies of each pair that breaks the rule back to their start poses. Two
+        bodies at their start poses keep the overlap of the start, so a pair that breaks the rule has
+        a body that is not back yet, and each such pass sends back one more body. There are at most
+        1 + N bodies, so after 1 + N passes no pair breaks the rule. A body at its start pose is out of the walls, as
+        a body that stays is, so the walls hold too."""
+        cfg = self.cfg
+        n = self.num_crates
+        index = torch.arange(n, device=self.device)
+        holding = self.held >= 0
+        gripped = (index[None, :] == self.held[:, None]) & (self.body.handle == "grip")
+        robot_pairs = self.crate_on & ~gripped
+        crate_pairs = self.crate_on[:, :, None] & self.crate_on[:, None, :] & (index[:, None] != index[None, :])
+        robot_room, crate_room = (depth.clamp(min=STRICT_ROOM) for depth in self._depths(before[:, :2], start))
+        back_robot = torch.zeros_like(holding)
+        back = torch.zeros_like(self.crate_on)
+        for _ in range(n + 1):
+            robot_depth, crate_depth = self._depths(self.robot[:, :2], self.crates)
+            bad_robot = robot_pairs & (robot_depth > robot_room)
+            bad_crate = (crate_pairs & (crate_depth > crate_room)).any(dim=2)
+            group = bad_robot.any(dim=1) | (gripped & bad_crate).any(dim=1)
+            back_robot = back_robot | group
+            back = back | bad_robot | bad_crate | (gripped & group[:, None])
+            self.robot = torch.where(back_robot[:, None], before, self.robot)
+            self.crates = torch.where(back[..., None], start, self.crates)
+        if self.body.handle == "tow":
+            # A towed crate that the rule holds back stretches the link. The rule of the walls
+            # (_tow_past_walls) breaks a link that is too long. This line applies it with no walls too.
+            crate = self.crates[self._rows, self.held.clamp(min=0)]
+            link = torch.linalg.vector_norm(crate - self.handle_point(), dim=-1)
+            broken = holding & back[self._rows, self.held.clamp(min=0)] & (link > cfg.tow_link + cfg.tow_slack)
+            self.held = torch.where(broken, torch.full_like(self.held, -1), self.held)
 
     # ---- observation ----------------------------------------------------------------------
 
