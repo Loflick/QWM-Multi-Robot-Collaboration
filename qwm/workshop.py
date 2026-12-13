@@ -42,6 +42,7 @@ BODIES: dict[str, Body] = {
     "car": Body("car", 1.8, 0.6, 0.25, "tow", 0.25, 0.45),
     "dozer": Body("diff", 1.2, 1.6, 0.35, "push", 0.0, 0.0),
     "reach": Body("diff", 1.0, 1.5, 0.25, "grip", 1.2, 0.2),
+    "fork": Body("car", 1.5, 0.6, 0.25, "grip", 0.5, 0.2),
 }
 
 

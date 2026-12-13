@@ -84,8 +84,18 @@ def test_a_body_with_a_heading_does_not_move_sideways(body):
     assert torch.allclose(env.robot[:, 0], torch.tensor(BODIES[body].v_max * ONE.dt), atol=1e-5)
 
 
-def test_the_car_has_a_turn_radius():
-    env = WorkshopEnv(1, "car", DEV, ONE, seed=0)
+@pytest.mark.parametrize("body", ["car", "fork"])
+def test_the_drive_of_a_car_does_not_turn_on_the_spot(body):
+    env = WorkshopEnv(2, body, DEV, ONE, seed=0)
+    place(env, (0.0, 0.0, 0.5), (3.0, -3.0))
+    before = env.robot.clone()
+    env.step(act(env, 0.0, 1.0))
+    assert torch.allclose(env.robot, before, atol=1e-6)
+
+
+@pytest.mark.parametrize("body", ["car", "fork"])
+def test_the_drive_of_a_car_has_a_turn_radius(body):
+    env = WorkshopEnv(1, body, DEV, ONE, seed=0)
     place(env, (0.0, 0.0, 0.0), (3.0, -3.0))
     path, turned = 0.0, 0.0
     for _ in range(4):
@@ -95,18 +105,19 @@ def test_the_car_has_a_turn_radius():
         turned += float(torch.atan2(torch.sin(env.robot[0, 2] - before[0, 2]), torch.cos(env.robot[0, 2] - before[0, 2])))
     assert turned > 0
     # The design radius: the wheel base over the tangent of the steering limit, 0.731 m.
-    radius = ONE.wheel_base / math.tan(BODIES["car"].turn)
+    radius = ONE.wheel_base / math.tan(BODIES[body].turn)
     # The path is the sum of the chords of the control steps. A chord is shorter than its arc, so
     # the measured value (0.722 m) is a little below the design radius.
     assert 0.95 * radius <= path / turned <= 1.05 * radius
 
 
-@pytest.mark.parametrize("body", ["omni", "diff", "reach", "car"])
+@pytest.mark.parametrize("body", ["omni", "diff", "reach", "car", "fork"])
 def test_a_held_crate_slows_the_robot(body):
     top = BODIES[body].v_max * ONE.dt
     # The crate at the grip point, or 0.4 m behind the hitch: in catch range. The link takes its
-    # length in the first step, so the second step has a steady speed.
-    ahead = {"omni": 0.6, "car": -0.65}.get(body, BODIES[body].reach)
+    # length in the first step, so the second step has a steady speed. The body of the fork is
+    # wider, so its crate starts 0.1 m past the grip point, where it does not touch the body.
+    ahead = {"omni": 0.6, "car": -0.65, "fork": 0.6}.get(body, BODIES[body].reach)
     for crate, hold, distance in (((ahead, 0.0), 1.0, top * ONE.carry_slow), ((3.0, -3.0), -1.0, top)):
         env = WorkshopEnv(2, body, DEV, ONE, seed=0)
         place(env, (0.0, 0.0, 0.0), crate)
@@ -117,10 +128,10 @@ def test_a_held_crate_slows_the_robot(body):
         assert torch.allclose(env.robot[:, 0] - start, torch.tensor(distance), atol=1e-5)
 
 
-@pytest.mark.parametrize("body", ["omni", "diff", "reach"])
+@pytest.mark.parametrize("body", ["omni", "diff", "reach", "fork"])
 def test_a_grip_holds_and_releases(body):
     env = WorkshopEnv(2, body, DEV, ONE, seed=0)
-    ahead = BODIES[body].reach if body != "omni" else 0.6
+    ahead = {"omni": 0.6, "fork": 0.6}.get(body, BODIES[body].reach)
     place(env, (0.0, 0.0, 0.0), (ahead, 0.0))
     for _ in range(3):
         env.step(act(env, 1.0, 0.0, 1.0))
@@ -343,7 +354,7 @@ def test_a_towed_crate_does_not_enter_the_body():
 
 @pytest.mark.parametrize(
     "body,layout",
-    [("diff", "open"), ("dozer", "open"), ("diff", "door"), ("dozer", "door"), ("car", "door")],
+    [("diff", "open"), ("dozer", "open"), ("diff", "door"), ("dozer", "door"), ("car", "door"), ("fork", "door")],
 )
 def test_a_restore_repeats_a_reset(body, layout):
     # With walls, a reset samples a scene again and moves a robot out of a wall, so it draws more
@@ -380,7 +391,7 @@ def test_state_returns_copies():
 
 DOOR = WorkshopConfig(layout="door", arena_half=5.0, horizon=300, num_pillars=2)
 DOOR_BARE = dataclasses.replace(DOOR, num_pillars=0, num_crates=1)
-DOOR_FLOORS = {"omni": 0.9, "diff": 0.9, "car": 0.9, "reach": 0.85, "dozer": 0.05}
+DOOR_FLOORS = {"omni": 0.9, "diff": 0.9, "car": 0.9, "reach": 0.85, "dozer": 0.05, "fork": 0.9}
 
 
 def door_wall_distance(points: torch.Tensor, doors: bool = False) -> torch.Tensor:

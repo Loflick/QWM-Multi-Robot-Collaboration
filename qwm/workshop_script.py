@@ -22,6 +22,9 @@ VIEW_MARGIN = 0.1  # a straight way is free when it keeps the clearance less thi
 JAM_STEPS = 16  # with walls or pillars: a robot that moved less than 0.3 m in these steps is in a jam
 ESCAPE_STEPS = 6  # it then lets go of its crate and moves away for these steps
 TOW_TURNS = (0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0)  # degrees, in the order of the tries
+FORK_TURN = 0.6  # fork: the share of the top speed at the steering limit
+FORK_ROOM = 0.1  # fork: a point this near to the turn circle counts as inside it
+FORK_BACK = 1.15  # fork: with a crate in its bay nearer than this ahead, a turn pushes that crate out
 
 
 def wrap(angle: Tensor) -> Tensor:
@@ -148,6 +151,9 @@ class WorkshopScript:
             escape = torch.cat((0.6 * rotate(out, side * math.radians(100.0)), -torch.ones_like(side)[:, None]), dim=-1)
         elif env.body.handle == "tow":
             escape = torch.stack((torch.ones_like(side), 0.5 * side, -torch.ones_like(side)), dim=-1)
+        elif env.body.drive == "car":
+            # A wall can be behind the body or ahead of it: reverse and drive forward in turn.
+            escape = torch.stack((-0.8 * side, 0.8 * torch.ones_like(side), -torch.ones_like(side)), dim=-1)
         else:
             escape = torch.stack((-0.8 * torch.ones_like(side), 0.8 * side, -torch.ones_like(side)), dim=-1)
         escaping = self._escape > 0
@@ -275,6 +281,9 @@ class WorkshopScript:
         goal = torch.where(holding[:, None], bay, crate)
         way = self._detour(xy, self._route_held(xy, goal, holding), others, clearance)
         direct = (way == goal).all(dim=-1)
+        if body.drive == "car":
+            forward, steer = self._fork(xy, theta, way, direct, offset, holding)
+            return torch.stack((forward, steer, hold), dim=-1)
         line = goal - xy
         dist = torch.linalg.vector_norm(line, dim=-1)
         err = wrap(torch.atan2(line[:, 1], line[:, 0]) - arm_angle - theta)
@@ -285,6 +294,50 @@ class WorkshopScript:
         forward = torch.where(direct, forward, far_forward)
         turn = torch.where(direct, turn, far_turn)
         return torch.stack((forward, turn, hold), dim=-1)
+
+    def _fork(self, xy: Tensor, theta: Tensor, way: Tensor, direct: Tensor, offset: Tensor, holding: Tensor) -> tuple[Tensor, Tensor]:
+        """Forward speed and steering for a body with the drive of a car and a grip at the front.
+
+        The body cannot turn on the spot. It steers the hold point, which moves as a steered front
+        wheel does. A forward arc does not reach a point inside the turn circle: the body then
+        reverses with the steering at the other limit, and its front swings to the point."""
+        env = self.env
+        body, cfg = env.body, env.cfg
+        ahead = heading_vec(theta)
+        left = torch.stack((-ahead[:, 1], ahead[:, 0]), dim=-1)
+        point = xy + rotate(offset, theta)
+        line = way - point
+        gap = torch.linalg.vector_norm(line, dim=-1)
+        bearing = wrap(torch.atan2(line[:, 1], line[:, 0]) - theta)
+        # The hold point (a, b), in wheel bases, moves along the bearing when tan(steering) is t.
+        a, b = offset[:, 0] / cfg.wheel_base, offset[:, 1] / cfg.wheel_base
+        t = torch.sin(bearing) / (a * torch.cos(bearing) + b * torch.sin(bearing)).clamp(min=0.05)
+        steer = torch.atan(t) / body.turn
+        in_reach = steer.abs() <= 1.0
+        side = torch.where(bearing >= 0, 1.0, -1.0)
+        centre = xy + (side * cfg.wheel_base / math.tan(body.turn))[:, None] * left
+        circle = torch.linalg.vector_norm(point - centre, dim=-1)
+        inside = torch.linalg.vector_norm(way - centre, dim=-1) < circle + FORK_ROOM
+        forward = torch.where(in_reach, (gap / 0.4).clamp(0.2, 1.0), torch.where(inside, -FORK_TURN, FORK_TURN))
+        steer = torch.where(in_reach, steer, torch.where(inside, -side, side))
+        # A point of a way round a wall, a pillar, or a crate is a point for the centre of the body.
+        # The centre drives forward to it, as the car does.
+        to_way = way - xy
+        err = wrap(torch.atan2(to_way[:, 1], to_way[:, 0]) - theta)
+        forward = torch.where(direct, forward, torch.where(err.abs() < 1.0, 1.0, FORK_TURN))
+        steer = torch.where(direct, steer, (2.0 * err).clamp(-1.0, 1.0))
+        # A crate in its bay just ahead of a body with no crate, for example the crate that the body
+        # released. A forward arc from here pushes it out of the bay. The body reverses, and its
+        # front swings to the side of the point, so that the crate leaves the way.
+        count = cfg.num_crates
+        rel = rotate(env.crates - xy[:, None, :], -theta[:, None].expand(-1, count))
+        width = body.radius + cfg.crate_radius + 0.1
+        near = env.in_bay() & (rel[..., 0] > 0) & (rel[..., 0] < FORK_BACK) & (rel[..., 1].abs() < width)
+        back = near.any(dim=1) & ~holding & (forward > 0)
+        swing = -torch.where(torch.where(direct, bearing, err) >= 0, 1.0, -1.0)
+        forward = torch.where(back, -FORK_TURN * torch.ones_like(forward), forward)
+        steer = torch.where(back, swing, steer)
+        return forward, steer
 
     # ---- tow ------------------------------------------------------------------------------
 

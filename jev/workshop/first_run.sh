@@ -6,10 +6,14 @@
 # Usage: QWM_PYTHON=<python of the QWM environment> bash jev/workshop/first_run.sh [body ...]
 #        With no body, the five bodies run one after the other.
 # Environment: WS_OUT (default <repository>/runs/workshop), SEED (0), STEPS (12000), NOISE (0.2),
-#              EVAL_ENVS (256), EVAL_BATCHES (8), SELECT_SEED (2000), SMOKE (1 runs each step in its
-#              smoke mode).
-# SELECT_SEED is the first seed of the scenes that pick the best checkpoint during the training. The
-# report uses the seeds from 1000, so the two sets of scenes are apart.
+#              EVAL_ENVS (256), EVAL_BATCHES (8), SELECT_SEED (2000), EVAL_SEED (1000),
+#              STOP_WINDOW (0), STOP_GAIN (0.01), SMOKE (1 runs each step in its smoke mode).
+# SELECT_SEED is the first seed of the scenes that pick the best checkpoint during the training.
+# EVAL_SEED is the first seed of the scenes of the two evaluations after the training. The sets of
+# scenes and their uses are in jev/LABELS.md section 10.4; keep them apart.
+# STOP_WINDOW is the window of the stop rule of train.py in steps. With 0 the training has STEPS
+# steps. With a window, STEPS is the longest training, and the training stops before it when the
+# mean evaluation success of the last window is less than STOP_GAIN above that of the window before.
 # Output: <WS_OUT>/<body>_s<seed>/ with run.env, data/, checkpoints/, results/. The file
 #         <WS_OUT>/status holds one line for each step.
 # A start stops before the first step when the tracked files have changes that are not committed
@@ -31,6 +35,9 @@ NOISE="${NOISE:-0.2}"
 EVAL_ENVS="${EVAL_ENVS:-256}"
 EVAL_BATCHES="${EVAL_BATCHES:-8}"
 SELECT_SEED="${SELECT_SEED:-2000}"
+EVAL_SEED="${EVAL_SEED:-1000}"
+STOP_WINDOW="${STOP_WINDOW:-0}"
+STOP_GAIN="${STOP_GAIN:-0.01}"
 LOCK="${XDG_RUNTIME_DIR:-/tmp}/qwm_workshop_run.lock"
 SMOKE_FLAGS=()
 NAME=belief
@@ -42,11 +49,11 @@ if [ "${SMOKE:-0}" = 1 ]; then
 fi
 
 BODIES=("$@")
-[ "${#BODIES[@]}" -gt 0 ] || BODIES=(omni diff car dozer reach)
+[ "${#BODIES[@]}" -gt 0 ] || BODIES=(omni diff car reach fork)
 for body in "${BODIES[@]}"; do
   case "$body" in
-    omni|diff|car|dozer|reach) ;;
-    *) echo "Unknown body '$body'. Use omni, diff, car, dozer, or reach." >&2; exit 2 ;;
+    omni|diff|car|reach|fork|dozer) ;;
+    *) echo "Unknown body '$body'. Use omni, diff, car, reach, or fork." >&2; exit 2 ;;
   esac
 done
 if [ -n "${QWM_ENV_OPTS:-}" ]; then
@@ -77,7 +84,8 @@ note() { echo "$(date '+%F %T') $*" | tee -a "$OUT/status"; }
 
 settings_of() {
   echo "QWM_SIM=workshop QWM_BODY=$1 QWM_WS_OPTS=${QWM_WS_OPTS:-} SEED=$SEED STEPS=$STEPS NOISE=$NOISE" \
-    "EVAL_ENVS=$EVAL_ENVS EVAL_BATCHES=$EVAL_BATCHES SELECT_SEED=$SELECT_SEED SMOKE=${SMOKE:-0}"
+    "EVAL_ENVS=$EVAL_ENVS EVAL_BATCHES=$EVAL_BATCHES SELECT_SEED=$SELECT_SEED EVAL_SEED=$EVAL_SEED" \
+    "STOP_WINDOW=$STOP_WINDOW STOP_GAIN=$STOP_GAIN SMOKE=${SMOKE:-0}"
 }
 
 # Check each body before the first step, so a mismatch does not stop the run after some bodies.
@@ -121,8 +129,9 @@ for body in "${BODIES[@]}"; do
   # train.py writes its checkpoint during the training, so the end of the step is its result file.
   if [ ! -e "results/train_${NAME}_final.json" ]; then
     need_memory
-    note "$body: train, $STEPS steps, seed $SEED, commit ${COMMIT:0:7}"
+    note "$body: train, up to $STEPS steps, stop window $STOP_WINDOW, seed $SEED, commit ${COMMIT:0:7}"
     "$P" "$ROOT/scripts/train.py" --obs belief --steps "$STEPS" --seed "$SEED" --eval-seed "$SELECT_SEED" \
+      --stop-window "$STOP_WINDOW" --stop-gain "$STOP_GAIN" \
       --out belief "${SMOKE_FLAGS[@]}" > results/logs/train.log 2>&1 \
       || { note "$body: failed: train.py, see $run/results/logs/train.log"; exit 1; }
   fi
@@ -132,7 +141,7 @@ for body in "${BODIES[@]}"; do
     need_memory
     note "$body: evaluate the best checkpoint, search depth $depth (-1 is no search)"
     "$P" "$ROOT/scripts/evaluate.py" --ckpt "checkpoints/${NAME}_best.pt" --depth "$depth" \
-      --envs "$EVAL_ENVS" --batches "$EVAL_BATCHES" --seed 1000 --out "$result" > "results/logs/eval_depth${depth}.log" 2>&1 \
+      --envs "$EVAL_ENVS" --batches "$EVAL_BATCHES" --seed "$EVAL_SEED" --out "$result" > "results/logs/eval_depth${depth}.log" 2>&1 \
       || { note "$body: failed: evaluate.py at depth $depth, see $run/results/logs/eval_depth${depth}.log"; exit 1; }
   done
   note "$body: done"

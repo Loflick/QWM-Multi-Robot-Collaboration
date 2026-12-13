@@ -4,7 +4,8 @@ Status on 2026-12-12: the build exists and its tests pass (sections 10 and 12.6)
 training with seed 0 ended: the open arena (section 11) and the layout `door` with walls and pillars
 (section 13). The failed scenes of the car are drawn on a page (section 13.3). A review of the code
 ended and its fixes are in (section 13.4). A longer training of the car and a measurement of each
-action rule ran (sections 13.5 and 13.6). `LABELS.md` section 8 holds the decision for this world, the
+action rule ran (sections 13.5 and 13.6). On 2026-12-13 the body `fork` took the place of the dozer in
+the grid of the five bodies (section 14). `LABELS.md` section 8 holds the decision for this world, the
 five bodies, and the five tasks, and its section 9 holds the open questions before the next build. This document is the specification of the first build: the
 world, the five bodies, the task Deliver, and its scripted controllers. The other four tasks, the camera,
 the labels, and the loop are not in this build.
@@ -95,6 +96,10 @@ One table holds each body. A new body is a new row.
 | `car` | Forward speed a0, steering a1, wheel base 0.5 m, steering limit 0.6 rad | 1.8 m/s | radius of 0.73 m or more | 0.25 m | tow | The hitch is 0.25 m behind the centre; it takes a crate whose centre is within 0.45 m of the hitch; the crate follows at 0.6 m from the hitch |
 | `dozer` | Forward speed a0, turn rate a1 | 1.2 m/s | 1.6 rad/s | 0.35 m | push | A blade of 5 discs of radius 0.12 m across 1.0 m on a curve: the middle is 0.45 m ahead and the ends are 0.3 m further ahead. No grip. a2 has no effect |
 | `reach` | Forward speed a0, turn rate a1 | 1.0 m/s | 1.5 rad/s | 0.25 m | grip | The grip point is 1.2 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
+| `fork` | As `car`: forward speed a0, steering a1, wheel base 0.5 m, steering limit 0.6 rad | 1.5 m/s | radius of 0.73 m or more | 0.25 m | grip | As `diff`: the grip point is 0.5 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
+
+The grid of the five bodies since 2026-12-13 is `omni`, `diff`, `car`, `reach`, and `fork` (`LABELS.md`
+decision 20, and section 14 of this document). The row of the `dozer` is the body of the first two runs.
 
 Rules for a handle.
 
@@ -148,7 +153,8 @@ One class, `WorkshopScript(env, noise, seed)`, with `act()` that returns `[E, 1,
 has one routine for each handle. Each routine works on the nearest crate that is not in its bay.
 
 - grip: go to the crate until it is in grip range (a body with a heading turns to face it first), hold,
-  move until the crate is within 0.15 m of the bay, release.
+  move until the crate is within 0.15 m of the bay, release. A body with the drive of a car (`fork`)
+  cannot turn on the spot, so it has its own steering rule (section 14.2).
 - tow: turn by driving forward until the back points at the crate, then reverse onto the crate; hold
   when the crate is in range of the hitch; drive toward the point 0.85 m past the bay on the line from
   the crate through the bay (the hitch distance plus the link, so that the crate comes to rest on the
@@ -169,11 +175,11 @@ are the prior data of the learner.
 
 1. Contract: the shapes and keys of section 2.1 for each body; a bad action raises `ValueError`.
 2. Drive: `omni` moves in each direction; `diff`, `dozer`, and `reach` do not move sideways; the path of
-   `car` at full steering has a radius within 5 percent of 0.73 m (wheel base divided by the tangent of
-   the steering limit).
+   `car` and of `fork` at full steering has a radius within 5 percent of 0.73 m (wheel base divided by
+   the tangent of the steering limit), and neither turns on the spot.
 3. Handle: a grip holds and releases; a towed crate stays at 0.6 m from the hitch; a blade pushes a crate
    forward; a `dozer` that reverses leaves the crate; a robot knocks a free crate out of a bay; a held
-   crate slows `omni`, `diff`, `reach`, and `car` to 0.6 of the top speed.
+   crate slows `omni`, `diff`, `reach`, `car`, and `fork` to 0.6 of the top speed.
 4. Bounds: at each of 2,000 random steps in 64 scenes, the centre of the robot keeps its radius from the
    arena edge, a crate that the robot does not hold keeps 0.3 m, a held crate passes that limit by at
    most 0.01 m, and each value is finite.
@@ -785,3 +791,75 @@ For the claim of `LABELS.md` decision 12. With its best rule, a body fails 4 (`o
 36,000 steps. So the room above a plain training gets small when the plain training is long and uses
 its best rule. The action rule and the length of the plain training in the comparison are decisions
 of Munish (`LABELS.md` section 9, questions 11 and 12).
+
+## 14. The body `fork` (2026-12-13)
+
+Munish: "Swap the dozer for something else." (`LABELS.md` decision 20). `LABELS.md` section 10.2 holds
+the choice and its reasons. This section is the specification.
+
+### 14.1 The body
+
+`fork` is a forklift. It is one new row of the table of section 4: the drive of `car` and the handle
+of `diff`. The world has no new rule of physics for it, and no line of the other four bodies changes.
+
+- Drive: forward speed a0 and steering a1, with the wheel base and the steering limit of `car`. It
+  does not turn on the spot. It reverses.
+- Handle: a grip point 0.5 m ahead of the centre, with a catch of 0.2 m. The body disc has a radius of
+  0.25 m, so a free crate touches the body at 0.55 m. A crate is in range between 0.55 m and 0.7 m
+  straight ahead, and up to 21 degrees to each side at the touch distance (`diff`: 23 degrees).
+- Top speed 1.5 m/s, and 0.6 of it with a crate, as each body with a grip.
+
+What differs for a learner. `diff` lines up with a crate by a turn on the spot. `fork` must line up
+on an arc, or reverse and come again. The crate is fixed at the front, so the load leads through a
+door and swings wide in a turn. `car` has the same drive, and its crate follows on a link behind.
+
+### 14.2 The scripted controller
+
+The routine `_grip` of `qwm/workshop_script.py` plans the way as for `diff`. The steering comes from
+`_fork`. It is a function of the present state, with no memory.
+
+- To the crate or the bay, with a free straight way: the body steers its hold point, which is the
+  grip point or the held crate. That point moves as a steered front wheel does, so the steering that
+  moves it along the line to the goal has a closed form. The speed falls near the goal.
+- A goal that needs more than the steering limit: when the goal is outside the turn circle of the hold
+  point, the body drives forward at the limit, at 0.6 of the speed. When the goal is inside that
+  circle, no forward arc reaches it: the body reverses with the steering at the other limit, and its
+  front swings to the goal.
+- A point of a way round a wall, a pillar, or a crate is a point for the centre of the body. The
+  centre drives forward to it, as `car` does.
+- After a release the crate lies just ahead, in its bay. A forward arc from there pushes it out. With
+  a crate in its bay nearer than 1.15 m ahead, a body with no crate reverses, and its front swings to
+  the side of the next point. 1.15 m is the distance from which an arc at the steering limit passes a
+  crate straight ahead with no touch.
+- The jam rule of section 12.5 gives this body an escape that reverses and drives forward in turn,
+  because a wall can be behind it or ahead of it.
+
+### 14.3 Measured values
+
+Scripted success on 256 scenes with seed 1, no learner, on the CPU:
+
+| Scenes | No noise | Noise 0.2 | Steps of a solved scene, no noise |
+|---|---|---|---|
+| Open arena, 1 crate | 1.000 | not measured | 32 |
+| Open arena, 3 crates | 0.992 | 0.996 | 99 |
+| Layout `door`, 3 crates, 2 pillars | 0.977 | 0.984 | 139 |
+
+Layout `door` with seeds 2 and 3, no noise: 0.984 and 0.973. The values of the other bodies in the
+layout `door` are 0.938 to 0.988 (section 13.1), so the scenes have a solution for `fork` as for them.
+This is the evidence for `LABELS.md` decision 8. It is not a proof for each scene: the script fails 6
+of 256 scenes of seed 1, each with 1 or 2 crates in their bays and no crate held at the end.
+
+Two faults of the first two versions, found in traces and fixed before these values:
+
+- The body steered its hold point to each point of a way. A point of a way is for the centre, so the
+  body swung forward and back at a door post with no end. Success in the layout `door`: 0.566.
+- After a release the body reversed in a straight line until the crate was 1.15 m ahead, then drove
+  forward, came nearer than 1.15 m, and reversed again, with no end. Success: 0.934. The reverse now
+  swings the front, so the crate leaves the way.
+
+### 14.4 Tests
+
+The tests of section 8 and 12.6 that run for each body run for `fork`. The floor of the script in the
+layout `door` is 0.9. Tests that name the body: the drive does not turn on the spot and has the turn
+radius; the grip holds and releases; a held crate slows the body; a restore repeats a reset in the
+layout `door`.

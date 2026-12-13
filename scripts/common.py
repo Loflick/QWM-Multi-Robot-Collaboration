@@ -96,7 +96,7 @@ def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, 
         # let a run mix two bodies.
         body = os.environ.get("QWM_BODY")
         if not body:
-            raise ValueError("QWM_SIM=workshop needs QWM_BODY: omni, diff, car, dozer, or reach.")
+            raise ValueError("QWM_SIM=workshop needs QWM_BODY: omni, diff, car, reach, fork, or dozer.")
         if os.environ.get("QWM_ENV_OPTS"):
             raise ValueError("QWM_ENV_OPTS has no effect on the workshop world. Use QWM_WS_OPTS, or remove it.")
         ws = WorkshopConfig()

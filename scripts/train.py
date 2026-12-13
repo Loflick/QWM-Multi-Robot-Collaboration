@@ -19,7 +19,7 @@ from common import make_env, setup, write_json  # noqa: E402
 
 from qwm.belief import BeliefConfig  # noqa: E402
 from qwm.buffer import GUARD, Buffer  # noqa: E402
-from qwm.evaluate import evaluate  # noqa: E402
+from qwm.evaluate import evaluate, is_flat  # noqa: E402
 from qwm.rlpd import Agent, RLPDConfig  # noqa: E402
 from qwm.rollout import Runner  # noqa: E402
 from qwm.search import SearchConfig  # noqa: E402
@@ -40,6 +40,10 @@ def main() -> None:
     p.add_argument("--eval-envs", type=int, default=128)
     p.add_argument("--eval-seed", type=int, default=1000,
                    help="first seed of the scenes that pick the best checkpoint; keep it apart from the seeds of a report")
+    p.add_argument("--stop-window", type=int, default=0,
+                   help="steps of one window of the stop rule: the training stops when the mean evaluation success of the "
+                        "last window is less than --stop-gain above that of the window before; 0 is no stop rule")
+    p.add_argument("--stop-gain", type=float, default=0.01)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--team", default=None, help="team name or p<N>g<N>s<N>; default QWM_TEAM")
     p.add_argument("--out", default="belief")
@@ -51,6 +55,10 @@ def main() -> None:
         args.envs, args.steps, args.eval_every, args.eval_envs = 16, 60, 30, 16
         args.offline = "data/offline_smoke.pt"
         args.out = args.out + "_smoke"
+    if args.stop_window < 0 or args.stop_window % args.eval_every:
+        p.error(f"--stop-window must be 0 or a multiple of --eval-every ({args.eval_every}), got {args.stop_window}.")
+    if args.stop_gain <= 0:
+        p.error(f"--stop-gain must be above 0, got {args.stop_gain}.")
     dev = setup(args.seed)
     env = make_env(args.envs, args.seed, training=True, team=args.team, device=dev)
     types = env.types
@@ -80,6 +88,8 @@ def main() -> None:
     log = open(log_path, "w")
     ep_success, ep_count = 0, 0
     best = -1.0
+    curve: list[float] = []  # the evaluation success at each evaluation, for the stop rule
+    stop = "steps"
     t0 = time.time()
     metrics: dict[str, float] = {}
     for step in range(args.steps):
@@ -107,8 +117,14 @@ def main() -> None:
             if ev["success"] >= best:
                 best = ev["success"]
                 agent.save(f"checkpoints/{args.out}_best.pt", {"step": step + 1, "args": vars(args), "eval_success": best})
+            curve.append(ev["success"])
+            if args.stop_window and is_flat(curve, args.stop_window // args.eval_every, args.stop_gain):
+                stop = "flat"
+                break
     log.close()
-    write_json(f"results/train_{args.out}_final.json", {"args": vars(args), "last": row})
+    # "stop" tells why the training ended: "flat" by the stop rule, "steps" at the length of --steps.
+    print(json.dumps({"stop": stop, "step": row["step"]}))
+    write_json(f"results/train_{args.out}_final.json", {"args": vars(args), "last": row, "stop": stop})
 
 
 if __name__ == "__main__":

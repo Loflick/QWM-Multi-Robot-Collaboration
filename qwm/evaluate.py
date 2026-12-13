@@ -96,3 +96,16 @@ def evaluate(agent: Agent, make_env, belief_cfg: BeliefConfig, policy: str = "me
         out[k + "_se"] = math.sqrt(var / len(vals))
     out["batches"] = batches
     return out
+
+
+def is_flat(curve: list[float], window: int, gain: float) -> bool:
+    """Return true when a curve of evaluations rises no more.
+
+    The curve is flat when the mean of its last `window` values is less than `gain` above the mean
+    of the `window` values before them. A curve with fewer than two windows is not flat."""
+    if window <= 0:
+        raise ValueError(f"window must be 1 or more, got {window}.")
+    if len(curve) < 2 * window:
+        return False
+    last, before = curve[-window:], curve[-2 * window : -window]
+    return sum(last) / window - sum(before) / window < gain

@@ -8,7 +8,7 @@ import json
 import os
 import sys
 
-BODIES = ["omni", "diff", "car", "dozer", "reach"]
+BODIES = ["omni", "diff", "car", "reach", "fork"]
 KEEP = ["success", "success_se", "length_on_success", "pos_error", "pos_error_on_success", "ms_per_step"]
 # These values are measured on the solved scenes only. With no solved scene they are not measured.
 ON_SUCCESS = ["length_on_success", "pos_error_on_success"]
