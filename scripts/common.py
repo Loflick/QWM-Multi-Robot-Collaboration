@@ -120,7 +120,15 @@ def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, 
 
 
 def write_json(path: str, data: dict) -> None:
+    # A result file marks a finished step, so a killed write must not leave a part of the file.
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w") as f:
-        json.dump(data, f, indent=2)
+    tmp = f"{path}.tmp{os.getpid()}"
+    try:
+        with open(tmp, "w") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
     print(f"wrote {path}")

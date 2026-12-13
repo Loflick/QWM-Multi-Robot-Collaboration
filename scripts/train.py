@@ -38,6 +38,8 @@ def main() -> None:
     p.add_argument("--n-step", type=int, default=5, help="rows in the critic return window; 1 reproduces results.md sections 3 to 20")
     p.add_argument("--eval-every", type=int, default=500)
     p.add_argument("--eval-envs", type=int, default=128)
+    p.add_argument("--eval-seed", type=int, default=1000,
+                   help="first seed of the scenes that pick the best checkpoint; keep it apart from the seeds of a report")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--team", default=None, help="team name or p<N>g<N>s<N>; default QWM_TEAM")
     p.add_argument("--out", default="belief")
@@ -90,7 +92,7 @@ def main() -> None:
                 metrics = agent.update(offline, online)
         if (step + 1) % args.eval_every == 0 or step + 1 == args.steps:
             ev = evaluate(agent, lambda s: make_env(args.eval_envs, s, False, args.team, dev),
-                          belief_cfg, "mean", None, batches=2)
+                          belief_cfg, "mean", None, batches=2, seed=args.eval_seed)
             row = {"step": step + 1, "transitions": (step + 1) * env.num_envs,
                    "train_success": ep_success / max(ep_count, 1), "eval_success": ev["success"],
                    "eval_length": ev["length_on_success"], "wall_min": (time.time() - t0) / 60, **metrics}

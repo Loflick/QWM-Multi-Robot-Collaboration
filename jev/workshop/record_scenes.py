@@ -1,16 +1,19 @@
 """Run one evaluation of a workshop run again and keep each scene, step by step.
 
-Usage: record_scenes.py <run folder of one body> [--depth 2]
+Usage: record_scenes.py <run folder of one body> [--depth 2] [--allow-diff]
 The run folder is one body folder of first_run.sh, for example <WS_OUT>/car_s0. The script reads
 the settings from run.env and the arguments from results/eval_depth<depth>.json, so the record
 uses the scenes, the checkpoint, and the search of that evaluation. It writes
 results/scenes_depth<depth>.npz in the same folder. The file is an input of failure_page.py.
 It needs the GPU for a search depth of 0 or more.
+The script stops and writes no record when a scene has another outcome than in the saved evaluation,
+unless --allow-diff is given.
 """
 import argparse
 import dataclasses
 import json
 import os
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -42,12 +45,38 @@ def load_inputs(run, depth):
     return settings, saved, ckpt
 
 
+def git(*args):
+    return subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True)
+
+
+def check_code(settings):
+    """Warn when the code that the record runs is not the code of the run. Return the present commit."""
+    run_commit = settings.get("commit", "").split()
+    present = git("rev-parse", "HEAD").stdout.strip()
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        present += " dirty"
+    if not run_commit:
+        print("warning: run.env names no commit, so the record cannot show that it runs the code of the run.")
+        return present
+    code = git("diff", "--quiet", run_commit[0], "--", "qwm", "scripts").returncode
+    if code == 1 or "dirty" in run_commit:
+        print(f"warning: the code in qwm/ or scripts/ of this checkout ({present}) differs from the code of the run "
+              f"({' '.join(run_commit)}). Scenes can get another outcome than in the saved evaluation.")
+    elif code != 0:
+        print(f"warning: git cannot compare this checkout with the commit {run_commit[0]} of the run. "
+              "Scenes can get another outcome than in the saved evaluation.")
+    return present
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("run")
     p.add_argument("--depth", type=int, default=2, help="-1 means no search")
+    p.add_argument("--allow-diff", action="store_true",
+                   help="write the record also when a scene has another outcome than in the saved evaluation")
     cli = p.parse_args()
     settings, saved, ckpt = load_inputs(cli.run, cli.depth)
+    present = check_code(settings)
     # common.py reads QWM_SIM at import, so the settings of the run go into the environment first.
     for key in ("QWM_SIM", "QWM_BODY", "QWM_WS_OPTS"):
         os.environ[key] = settings.get(key, "")
@@ -146,11 +175,14 @@ def main():
     changed = int((before != data["success"]).sum())
     print(f"success {data['success'].mean():.4f} on {len(before)} scenes; the saved evaluation gave {before.mean():.4f}; "
           f"{changed} scenes have another outcome than in the saved evaluation")
+    if changed and not cli.allow_diff:
+        stop(f"{changed} scenes have another outcome than in the saved evaluation, so the record does not show "
+             "that evaluation. Check out the commit of run.env and run again, or give --allow-diff to keep the record.")
     spec = BODIES[body]
     out = os.path.join(cli.run, "results", f"scenes_depth{cli.depth}.npz")
     np.savez_compressed(
         out, **data, saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=cli.depth,
-        opts=settings.get("QWM_WS_OPTS", ""), commit=settings.get("commit", ""), train_seed=settings.get("SEED", ""),
+        opts=settings.get("QWM_WS_OPTS", ""), commit=settings.get("commit", ""), record_commit=present, train_seed=settings.get("SEED", ""),
         arena_half=cfg.arena_half, crate_radius=cfg.crate_radius, bay_tol=cfg.bay_tol,
         pillar_radius=cfg.pillar_radius, tow_link=cfg.tow_link, dt=cfg.dt,
         body_radius=spec.radius, body_reach=spec.reach, body_handle=spec.handle)

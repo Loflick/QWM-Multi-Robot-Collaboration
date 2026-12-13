@@ -94,8 +94,27 @@ def test_the_car_has_a_turn_radius():
         path += float(torch.linalg.vector_norm(env.robot[0, :2] - before[0, :2]))
         turned += float(torch.atan2(torch.sin(env.robot[0, 2] - before[0, 2]), torch.cos(env.robot[0, 2] - before[0, 2])))
     assert turned > 0
-    # The chord of each step is shorter than its arc, so this bound holds with a margin.
-    assert path / turned >= 0.70 * 0.95
+    # The design radius: the wheel base over the tangent of the steering limit, 0.731 m.
+    radius = ONE.wheel_base / math.tan(BODIES["car"].turn)
+    # The path is the sum of the chords of the control steps. A chord is shorter than its arc, so
+    # the measured value (0.722 m) is a little below the design radius.
+    assert 0.95 * radius <= path / turned <= 1.05 * radius
+
+
+@pytest.mark.parametrize("body", ["omni", "diff", "reach", "car"])
+def test_a_held_crate_slows_the_robot(body):
+    top = BODIES[body].v_max * ONE.dt
+    # The crate at the grip point, or 0.4 m behind the hitch: in catch range. The link takes its
+    # length in the first step, so the second step has a steady speed.
+    ahead = {"omni": 0.6, "car": -0.65}.get(body, BODIES[body].reach)
+    for crate, hold, distance in (((ahead, 0.0), 1.0, top * ONE.carry_slow), ((3.0, -3.0), -1.0, top)):
+        env = WorkshopEnv(2, body, DEV, ONE, seed=0)
+        place(env, (0.0, 0.0, 0.0), crate)
+        env.step(act(env, 1.0, 0.0, hold))  # the latch takes the crate in this step
+        assert env.held.tolist() == ([0, 0] if hold > 0 else [-1, -1])
+        start = env.robot[:, 0].clone()
+        env.step(act(env, 1.0, 0.0, hold))  # a step at a steady speed
+        assert torch.allclose(env.robot[:, 0] - start, torch.tensor(distance), atol=1e-5)
 
 
 @pytest.mark.parametrize("body", ["omni", "diff", "reach"])
@@ -159,15 +178,39 @@ def test_success_needs_a_release():
     assert env.step_count.tolist() == [0, 0]  # the scene reset inside step
 
 
+def edge_excess(env: WorkshopEnv) -> torch.Tensor:
+    """Return how far past its edge limit the robot, the free crates, and a held crate are: [3].
+    A value of 0 or less is inside. A held crate has the limit of a free crate."""
+    cfg = env.cfg
+    robot = env.robot[:, :2].abs().amax() - (cfg.arena_half - env.body.radius)
+    crates = env.crates.abs().amax(dim=-1) - (cfg.arena_half - cfg.crate_radius)
+    held = torch.arange(cfg.num_crates)[None, :] == env.held[:, None]
+    lowest = torch.tensor(-math.inf)
+    return torch.stack(
+        (robot, torch.where(held, lowest, crates).amax(), torch.where(held, crates, lowest).amax())
+    )
+
+
+def assert_inside_the_edge(worst: torch.Tensor) -> None:
+    """Check the largest excess of edge_excess over all steps."""
+    assert bool(torch.isfinite(worst[:2]).all())
+    assert float(worst[0]) <= 1e-4  # the robot centre
+    assert float(worst[1]) <= 1e-4  # a free crate
+    # A held crate: _settle lets a gripped crate pass the edge by up to 0.01 m before it moves the
+    # robot back. Measured largest values: omni 0.0097 m and reach 0.0022 m in the door scenes.
+    assert float(worst[2]) <= 0.01 + 1e-4
+
+
 @pytest.mark.parametrize("body", ALL)
 def test_random_steps_stay_inside_the_arena(body):
     env = WorkshopEnv(64, body, DEV, seed=1)
     gen = torch.Generator().manual_seed(0)
+    worst = torch.full((3,), -math.inf)
     for _ in range(2000):
         env.step(torch.rand(64, 1, 3, generator=gen) * 2 - 1)
-    for tensor in (env.robot[:, :2], env.crates):
-        assert torch.isfinite(tensor).all()
-        assert float(tensor.abs().max()) <= env.cfg.arena_half + 1e-5
+        worst = torch.maximum(worst, edge_excess(env))
+    assert torch.isfinite(env.robot).all() and torch.isfinite(env.crates).all()
+    assert_inside_the_edge(worst)
 
 
 @pytest.mark.parametrize("body", ALL)
@@ -298,9 +341,15 @@ def test_a_towed_crate_does_not_enter_the_body():
     assert towed > 1000  # the test saw many towed steps
 
 
-@pytest.mark.parametrize("body", ["diff", "dozer"])
-def test_a_restore_repeats_a_reset(body):
-    env = WorkshopEnv(8, body, DEV, seed=2)
+@pytest.mark.parametrize(
+    "body,layout",
+    [("diff", "open"), ("dozer", "open"), ("diff", "door"), ("dozer", "door"), ("car", "door")],
+)
+def test_a_restore_repeats_a_reset(body, layout):
+    # With walls, a reset samples a scene again and moves a robot out of a wall, so it draws more
+    # numbers from the generator of the world.
+    cfg = WorkshopConfig() if layout == "open" else DOOR
+    env = WorkshopEnv(8, body, DEV, cfg, seed=2)
     env.step_count[:] = env.cfg.horizon - 10  # every scene ends inside the window
     gen = torch.Generator().manual_seed(0)
     actions = [torch.rand(8, 1, 3, generator=gen) * 2 - 1 for _ in range(30)]
@@ -334,6 +383,20 @@ DOOR_BARE = dataclasses.replace(DOOR, num_pillars=0, num_crates=1)
 DOOR_FLOORS = {"omni": 0.9, "diff": 0.9, "car": 0.9, "reach": 0.85, "dozer": 0.05}
 
 
+def door_wall_distance(points: torch.Tensor, doors: bool = False) -> torch.Tensor:
+    """Return the distance of each point [..., 2] to the walls of the layout door, from the DOOR
+    constants alone, so that the tests do not measure with the code under test. It is 0 inside a wall.
+
+    The walls are two boxes: x in [-wall_half, wall_half] with y in [door_half, arena_half] or in
+    [-arena_half, -door_half]. With `doors`, the walls and the door fill the full strip of x."""
+    dx = (points[..., 0].abs() - DOOR.wall_half).clamp(min=0.0)
+    if doors:
+        return dx
+    y = points[..., 1].abs()  # the two walls are mirror images in y
+    dy = torch.maximum(DOOR.door_half - y, y - DOOR.arena_half).clamp(min=0.0)
+    return torch.hypot(dx, dy)
+
+
 @pytest.mark.parametrize("body", ALL)
 def test_door_contract(body):
     env = WorkshopEnv(4, body, DEV, DOOR, seed=0)
@@ -345,6 +408,63 @@ def test_door_contract(body):
     state = env.state()
     assert state["pillars"].shape == (4, 2, 2) and state["walls"].shape == (2, 4)
     assert state["decoder_target"].shape == (4, 1, TARGET_DIM)
+
+
+def expected_observation(env: WorkshopEnv, row: int) -> tuple[list[float], list[float]] | None:
+    """Return the local row and the decoder target of one scene, from the tables of jev/WORKSHOP.md
+    sections 6 and 12.2 and the state tensors alone. Return None when the scene has no target."""
+    cfg, scale, n = env.cfg, env.cfg.arena_half, env.cfg.num_crates
+    x, y, theta = env.robot[row].tolist()
+    crates, bays, held = env.crates[row].tolist(), env.bays[row].tolist(), int(env.held[row])
+    in_bay = [math.dist(crates[i], bays[i]) < cfg.bay_tol for i in range(n)]
+    if held >= 0:
+        target = held
+    else:
+        open_crates = [i for i in range(n) if not in_bay[i]]
+        if not open_crates:
+            return None
+        target = min(open_crates, key=lambda i: math.dist(crates[i], (x, y)))
+    goal_point = bays[target] if held >= 0 else crates[target]
+    goal = (goal_point[0] - x, goal_point[1] - y)
+    length = math.hypot(*goal)
+    holding = 1.0 if held >= 0 else 0.0
+    local = [x / scale, y / scale, math.cos(theta), math.sin(theta), holding]
+    local += [goal[0] / scale, goal[1] / scale, goal[0] / length, goal[1] / length]
+    for i in range(3):  # three crate slots; an unused slot is 0
+        if i < n:
+            (cx, cy), (bx, by) = crates[i], bays[i]
+            local += [(cx - x) / scale, (cy - y) / scale, (bx - cx) / scale, (by - cy) / scale, float(in_bay[i])]
+        else:
+            local += [0.0] * 5
+    local += [1.0 if i == held else 0.0 for i in range(3)]
+    local.append(int(env.step_count[row]) / cfg.horizon)
+    for px, py in env.pillars[row].tolist():
+        local += [(px - x) / scale, (py - y) / scale]
+    (cx, cy), (bx, by) = crates[target], bays[target]
+    decoder_target = [(cx - x) / scale, (cy - y) / scale, (bx - cx) / scale, (by - cy) / scale, holding, sum(in_bay) / n]
+    return local, decoder_target
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_the_observation_and_the_decoder_target_hold_their_values(body):
+    env = WorkshopEnv(32, body, DEV, DOOR, seed=3)
+    script = WorkshopScript(env, noise=0.0)
+    rows_held = rows_free = 0
+    for step in range(121):
+        if step % 20 == 0:
+            local = env._observe()["local"][:, 0]
+            decoder_target = env.state()["decoder_target"][:, 0]
+            for row in range(env.num_envs):
+                expected = expected_observation(env, row)
+                if expected is None:  # each crate is in its bay and no crate is held
+                    continue
+                torch.testing.assert_close(local[row], torch.tensor(expected[0]), atol=1e-5, rtol=0.0)
+                torch.testing.assert_close(decoder_target[row], torch.tensor(expected[1]), atol=1e-5, rtol=0.0)
+                rows_held += int(env.held[row] >= 0)
+                rows_free += int(env.held[row] < 0)
+        env.step(script.act())
+    assert rows_free > 0
+    assert rows_held > 0 or body == "dozer"  # a blade holds no crate
 
 
 def test_bad_wall_settings_raise():
@@ -364,7 +484,7 @@ def test_walls_and_pillars_stop_each_part(body):
     radius, crate_radius, door = env.body.radius, DOOR.crate_radius, DOOR.door_half
     wrong_room = torch.zeros((), dtype=torch.bool)
     overlap = torch.zeros(())
-    furthest = torch.zeros(())
+    worst = torch.full((3,), -math.inf)
     for step in range(2000):
         if step % 8 == 0:  # an action that lasts 8 steps takes a robot further than noise does
             action = torch.rand(64, 1, 3, generator=gen) * 2 - 1
@@ -378,31 +498,52 @@ def test_walls_and_pillars_stop_each_part(body):
         wrong_room |= (moved & (robot[:, 1].abs() > door) & (now[:, 1].abs() > door)).any()
         moved = live[:, None] & (torch.sign(crates[..., 0]) != torch.sign(crates_now[..., 0]))
         wrong_room |= (moved & (crates[..., 1].abs() > door) & (crates_now[..., 1].abs() > door)).any()
-        # The largest overlap with a wall or a pillar, and the largest distance from the middle.
+        # The largest overlap with a wall or a pillar, and the largest excess past the edge limit.
         robot_pillar = torch.linalg.vector_norm(now[:, None, :] - env.pillars, dim=-1)
         crate_pillar = torch.linalg.vector_norm(crates_now[:, :, None, :] - env.pillars[:, None, :, :], dim=-1)
         overlap = torch.stack(
             (
                 overlap,
-                (radius - env._wall_distance(now)).max(),
-                (crate_radius - env._wall_distance(crates_now)).max(),
+                (radius - door_wall_distance(now)).max(),
+                (crate_radius - door_wall_distance(crates_now)).max(),
                 (radius + DOOR.pillar_radius - robot_pillar).max(),
                 (crate_radius + DOOR.pillar_radius - crate_pillar).max(),
             )
         ).max()
-        furthest = torch.stack((furthest, now.abs().max(), crates_now.abs().max())).max()
+        worst = torch.maximum(worst, edge_excess(env))
     assert not bool(wrong_room)
     assert float(overlap) <= 0.07
-    assert math.isfinite(float(furthest)) and float(furthest) <= DOOR.arena_half + 1e-5
+    assert_inside_the_edge(worst)
 
 
-def test_a_wall_between_the_hitch_and_the_crate_breaks_the_link():
+# The link (0.6 m) cannot span the wall (0.6 m) while it is taut, so a run never gives this state.
+# The test checks the rule for a link that is too long, which a wall in a run also gives.
+def test_a_link_that_is_too_long_breaks_and_the_crate_stays_in_its_room():
     env = WorkshopEnv(2, "car", DEV, DOOR_BARE, seed=0)
     place(env, (0.9, 3.0, 0.0), (-0.75, 3.0))  # the car right of the wall, the crate left of it
     env.held[:] = 0
     env.step(act(env, 1.0, 0.0, 1.0))
     assert bool((env.held == -1).all())
     assert float(env.crates[:, 0, 0].max()) < -0.3 - DOOR.crate_radius + 0.07  # the crate stays in its room
+
+
+def test_a_link_pulls_a_crate_round_a_door_post_and_not_through_it():
+    env = WorkshopEnv(2, "car", DEV, DOOR_BARE, seed=0)
+    # The hitch is at (0.6, 1.5). The crate touches the underside of the upper wall, left of the
+    # corner of the post at (0.3, 1.2). The straight line from the hitch to the crate crosses the wall.
+    place(env, (0.85, 1.5, 0.0), (0.2, 0.9), bay=(3.0, -3.0))
+    env.held[:] = 0
+    for _ in range(20):
+        env.step(act(env, 0.0, 0.0, 1.0))
+        assert float((DOOR.crate_radius - door_wall_distance(env.crates[:, 0])).max()) <= 0.07
+    assert bool((env.held == 0).all())
+    link = torch.linalg.vector_norm(env.crates[:, 0] - env.handle_point(), dim=-1)
+    assert torch.allclose(link, torch.tensor(DOOR.tow_link), atol=1e-4)
+    # The crate went round the corner: it ends right of the post, and it touches the corner.
+    assert bool((env.crates[:, 0, 0] > DOOR.wall_half).all())
+    corner = torch.tensor([DOOR.wall_half, DOOR.door_half])
+    touch = torch.linalg.vector_norm(env.crates[:, 0] - corner, dim=-1)
+    assert torch.allclose(touch, torch.tensor(DOOR.crate_radius), atol=1e-3)
 
 
 def test_a_car_that_reverses_keeps_the_crate_in_its_room():
@@ -449,8 +590,8 @@ def test_door_layouts_keep_the_gaps():
     gaps = gaps + 99.0 * torch.eye(points.shape[1])
     assert float(gaps.min()) >= DOOR.min_gap - 1e-4
     assert float(points.abs().max()) <= DOOR.arena_half - DOOR.edge_margin + 1e-4
-    assert float(env._wall_distance(points[:, : 1 + 2 * n], doors=True).min()) >= DOOR.wall_gap - 1e-4
-    assert float(env._wall_distance(env.pillars, doors=True).min()) >= DOOR.pillar_gap - 1e-4
+    assert float(door_wall_distance(points[:, : 1 + 2 * n], doors=True).min()) >= DOOR.wall_gap - 1e-4
+    assert float(door_wall_distance(env.pillars, doors=True).min()) >= DOOR.pillar_gap - 1e-4
     assert env.fallback_layouts < 0.5 * 4096  # these scenes were sampled again
 
 

@@ -33,11 +33,12 @@ in which the robot holds no crate at the end.
 | The robot holds a crate | 456 |
 | The robot is less than 1.0 m from where it was 50 steps before | 496 |
 | The robot is less than 0.6 m from a wall | 491 |
+| The robot is less than 0.6 m from the arena edge (from its centre) | 58 |
 | A crate that the robot does not hold is less than 1.0 m from its bay, but not in it | 88 |
 | The robot holds a crate, and the bay of this crate is in the other room | 415 |
 | Both: it holds a crate for the other room and is less than 0.6 m from a wall | 392 |
 
-The failed scenes leave 1,242 crates out of the bay. 523 of them did not move in the scene.
+The failed scenes leave 1,242 crates out of the bay. 522 of them did not move in the scene.
 821 of them end in the room that does not hold their bay.
 
 Success by the number of crates that start in the other room than their bay (these crates must pass the door):
@@ -80,6 +81,14 @@ Each panel shows one whole scene.
 **seed 1000, scene 16.** Crates in the bay at the end: 2 of 3. The robot holds crate 2 at the end. It ends at a wall. In the last 50 steps it drove 0.8 m and ended 0.1 m from where it was 50 steps before.
 
 ![seed 1000, scene 16](scene_1000_16.gif)
+
+**seed 1004, scene 86.** Crates in the bay at the end: 3 of 3. The robot holds crate 2 at the end. In the last 50 steps it drove 13.4 m and ended 2.8 m from where it was 50 steps before.
+
+![seed 1004, scene 86](scene_1004_86.gif)
+
+**seed 1005, scene 11.** Crates in the bay at the end: 3 of 3. The robot holds crate 1 at the end. In the last 50 steps it drove 12.5 m and ended 3.6 m from where it was 50 steps before.
+
+![seed 1005, scene 11](scene_1005_11.gif)
 
 **seed 1000, scene 29.** Crates in the bay at the end: 2 of 3. The robot holds no crate at the end. In the last 50 steps it drove 6.2 m and ended 2.5 m from where it was 50 steps before.
 

@@ -51,8 +51,9 @@ class WorkshopScript:
         self._clear_free = wide + 0.15
         if body.drive == "omni":
             # The crate sits at a side of the body. The way is planned for the point between them
-            # from which the body and the crate reach equally far.
-            self._mid = 0.5 + (body.radius - cfg.crate_radius) / (2 * body.catch)
+            # from which the body and the crate reach equally far: with the share m of the way
+            # from the body to the crate, m * catch + body radius = (1 - m) * catch + crate radius.
+            self._mid = 0.5 + (cfg.crate_radius - body.radius) / (2 * body.catch)
             self._clear_hold = (1 - self._mid) * body.catch + cfg.crate_radius + 0.1
         elif body.handle == "tow":
             self._clear_hold = 0.6  # the crate cuts a corner behind the car

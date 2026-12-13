@@ -66,15 +66,27 @@ def run_batch(agent: Agent, env, belief_cfg: BeliefConfig, policy: str,
 
 def evaluate(agent: Agent, make_env, belief_cfg: BeliefConfig, policy: str = "mean",
              search_cfg: SearchConfig | None = None, batches: int = 3, seed: int = 1000) -> dict:
-    """Mean and standard error over batches. `make_env(seed)` builds a fresh env."""
+    """Mean and standard error over batches. `make_env(seed)` builds a fresh env.
+
+    The call leaves the global torch RNG as it found it. Without this, an evaluation inside a
+    training set the RNG to the same state in each run, so two training seeds shared the noise of
+    the exploration and the minibatch draws after each evaluation.
+    """
     rows = []
-    for i in range(batches):
-        # The candidate samples of the search and the dropout draws use the torch RNG. Seeding it
-        # per batch makes a cell repeatable across scripts. Before this seed the same cell differed
-        # by up to four points between sweep groups (results.md section 13.9).
-        torch.manual_seed(seed + i)
-        env = make_env(seed + i)
-        rows.append(run_batch(agent, env, belief_cfg, policy, search_cfg, env.cfg.horizon))
+    cpu_state = torch.random.get_rng_state()
+    cuda_state = torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
+    try:
+        for i in range(batches):
+            # The candidate samples of the search and the dropout draws use the torch RNG. Seeding
+            # it per batch makes a cell repeatable across scripts. Before this seed the same cell
+            # differed by up to four points between sweep groups (results.md section 13.9).
+            torch.manual_seed(seed + i)
+            env = make_env(seed + i)
+            rows.append(run_batch(agent, env, belief_cfg, policy, search_cfg, env.cfg.horizon))
+    finally:
+        torch.random.set_rng_state(cpu_state)
+        if cuda_state is not None:
+            torch.cuda.set_rng_state_all(cuda_state)
     out = {"per_batch_success": [r.pop("per_env_success") for r in rows]}
     for k in rows[0]:
         vals = [r[k] for r in rows]

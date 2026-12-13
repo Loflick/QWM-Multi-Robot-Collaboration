@@ -478,9 +478,9 @@
    "search_depth_2": {
     "success": 0.0,
     "success_se": 0.0,
-    "length_on_success": 0.0,
+    "length_on_success": null,
     "pos_error": 4.1558,
-    "pos_error_on_success": 0.0,
+    "pos_error_on_success": null,
     "ms_per_step": 42.81625,
     "scenes": 2048,
     "per_batch_success": [
@@ -497,9 +497,9 @@
    "no_search": {
     "success": 0.0,
     "success_se": 0.0,
-    "length_on_success": 0.0,
+    "length_on_success": null,
     "pos_error": 4.28323,
-    "pos_error_on_success": 0.0,
+    "pos_error_on_success": null,
     "ms_per_step": 39.01827,
     "scenes": 2048,
     "per_batch_success": [

@@ -3,8 +3,9 @@
 Usage: failure_page.py <scenes file of record_scenes.py> <page folder>
 The page folder gets README.md, one sheet of traces (PNG), and animations (GIF). The script picks
 the scenes by a fixed rule, not by their look: the sheet holds the first failed scenes in scene
-order, and the animations are the first failed scenes for each count of crates in the bay and
-the first failed scenes in which the robot holds no crate at the end.
+order, and the animations are the first failed scenes for each count of crates in the bay (from 0
+to all) and the first failed scenes in which the robot holds no crate at the end.
+The script stops and writes nothing when the page folder holds a file that the new page does not write.
 The pictures are plots of the state of the world. They are not the camera of jev/LABELS.md.
 """
 import os
@@ -25,6 +26,9 @@ from matplotlib.patches import Circle, Rectangle  # noqa: E402
 CRATE = ("#257de0", "#f47230", "#00b894")
 INK, INK2, EDGE, STATIC = "#191919", "#666666", "#c2c2c2", "#8a8a8a"
 SHEET, PER_COUNT, LAST, NEAR_M, STAY_M, BESIDE_M = 12, 2, 50, 0.6, 1.0, 1.0
+KEYS = ("robot", "crates", "held", "bays", "pillars", "length", "success", "seed", "row", "saved_success", "walls",
+        "body", "depth", "opts", "commit", "train_seed", "arena_half", "crate_radius", "bay_tol", "pillar_radius",
+        "body_radius", "body_reach", "body_handle")
 
 
 def backdrop(ax, d, i, title):
@@ -76,8 +80,15 @@ def draw_trace(ax, d, i, title):
     ax.add_patch(Circle(centre, float(d["body_radius"]), fc=INK, ec="white", lw=1, zorder=5))
 
 
-def legend_handles():
+def static_name(d):
+    """Return the name of the grey shapes in the record, or None when it has no wall and no pillar."""
+    parts = (["wall"] if len(d["walls"]) else []) + (["pillar"] if d["pillars"].shape[1] else [])
+    return " or ".join(parts) or None
+
+
+def legend_handles(d):
     mark = dict(ls="none", marker="o", ms=11)
+    static = static_name(d)
     return [
         Line2D([], [], mfc="white", mec=CRATE[0], mew=2, label="bay (its number is beside the ring)", **mark),
         Line2D([], [], mfc=CRATE[0], mec="white", label="crate at the end", **mark),
@@ -86,8 +97,7 @@ def legend_handles():
         Line2D([], [], mfc=INK, mec="white", label="robot at the end, with its nose", **mark),
         Line2D([], [], ls="none", marker="s", ms=7, mfc="white", mec=INK, label="robot at the start"),
         Line2D([], [], color="0.45", lw=1.2, label="path of the robot (light: early, dark: late)"),
-        Line2D([], [], ls="none", marker="s", ms=11, mfc=STATIC, mec="none", label="wall or pillar"),
-    ]
+    ] + ([Line2D([], [], ls="none", marker="s", ms=11, mfc=STATIC, mec="none", label=static)] if static else [])
 
 
 def save_sheet(d, scenes, names, path):
@@ -98,7 +108,7 @@ def save_sheet(d, scenes, names, path):
         ax.axis("off")
     for ax, i in zip(np.ravel(axes), scenes):
         draw_trace(ax, d, i, names[i])
-    fig.legend(handles=legend_handles(), loc="upper center", ncol=4, frameon=False, fontsize=9, labelcolor=INK2)
+    fig.legend(handles=legend_handles(d), loc="upper center", ncol=4, frameon=False, fontsize=9, labelcolor=INK2)
     fig.tight_layout(rect=(0, 0, 1, 1 - 0.9 / (4.4 * rows + 0.9)))
     fig.savefig(path, facecolor="white")
     plt.close(fig)
@@ -144,15 +154,28 @@ def wall_distance(d, points):
     return out
 
 
+def room_split_x(walls):
+    """Return the x of the wall line that splits the arena into two rooms, or None for another layout.
+
+    The layout must be walls that are each taller than wide and share one x span, as in the layout door.
+    """
+    if len(walls) == 0:
+        return None
+    x0, y0, x1, y1 = walls.T
+    if not ((y1 - y0) > (x1 - x0)).all() or not ((x0 == x0[0]) & (x1 == x1[0])).all():
+        return None
+    return float(x0[0] + x1[0]) / 2
+
+
 def facts(d):
     """Return per-scene values that the record gives with no judgement."""
     gap = np.linalg.norm(d["crates"][:, -1] - d["bays"], axis=-1)
     in_bay = gap < float(d["bay_tol"])
     free = np.arange(gap.shape[1])[None, :] != d["held"][:, -1][:, None]
     steps = np.linalg.norm(np.diff(d["robot"][:, :, :2], axis=1), axis=-1)
-    walls_x = d["walls"][:, [0, 2]]
-    one_wall = len(d["walls"]) > 0 and bool((walls_x == walls_x[0]).all())  # one wall line that splits the arena
-    side = (lambda p: np.sign(p[..., 0] - walls_x[0].mean())) if one_wall else None
+    split = room_split_x(d["walls"])
+    side = (lambda p: np.sign(p[..., 0] - split)) if split is not None else None
+    end = d["robot"][:, -1, :2]
     return {
         "in_bay": in_bay,
         "count": in_bay.sum(axis=1),
@@ -160,8 +183,10 @@ def facts(d):
         "beside": (~in_bay & free & (gap < BESIDE_M)).any(axis=1),
         "late_path": steps[:, -LAST:].sum(axis=1),
         "late_net": np.linalg.norm(d["robot"][:, -1, :2] - d["robot"][:, -1 - LAST, :2], axis=-1),
-        "at_wall": wall_distance(d, d["robot"][:, -1, :2]) < NEAR_M,
-        "moved": np.linalg.norm(d["crates"][:, -1] - d["crates"][:, 0], axis=-1) > 0.05,
+        "at_wall": wall_distance(d, end) < NEAR_M,
+        "at_edge": float(d["arena_half"]) - np.abs(end).max(axis=-1) < NEAR_M,
+        # A crate that moved away and came back has moved, so the test uses the largest distance from the start.
+        "moved": np.linalg.norm(d["crates"] - d["crates"][:, :1], axis=-1).max(axis=1) > 0.05,
         "must_pass": side(d["crates"][:, 0]) != side(d["bays"]) if side else None,
         "wrong_room": side(d["crates"][:, -1]) != side(d["bays"]) if side else None,
     }
@@ -187,6 +212,10 @@ def caption(d, f, i):
 def write_page(d, f, fail, sheet, moving, solved, names, files, folder):
     n, total, bad = d["crates"].shape[2], len(fail), int(fail.sum())
     search = f"the search at depth {int(d['depth'])}" if int(d["depth"]) >= 0 else "no search"
+    grey = ((["A grey block is a wall."] if len(d["walls"]) else [])
+            + (["A grey disc is a pillar."] if d["pillars"].shape[1] else [])
+            + (["The gap in the wall is the door."] if f["wrong_room"] is not None else []))
+    read = [f"- {' '.join(grey)}"] if grey else []
     out = [
         f"# Failed scenes: `{d['body']}`, layout options `{d['opts']}`, training seed {d['train_seed']}",
         "",
@@ -206,7 +235,7 @@ def write_page(d, f, fail, sheet, moving, solved, names, files, folder):
         "",
         "- A ring is a bay, with its number beside it. A disc with the same number and colour is its crate.",
         "- The black disc is the robot. Its short black line points ahead. A grey line from the robot to a crate is the tow link or the grip.",
-        "- A grey block is a wall. A grey disc is a pillar. The gap in the wall is the door.",
+        *read,
         "",
     ]
     if solved is not None:
@@ -223,7 +252,11 @@ def write_page(d, f, fail, sheet, moving, solved, names, files, folder):
     out += [
         f"| The robot holds a crate | {int((fail & f['holds']).sum()):,} |",
         f"| The robot is less than {STAY_M} m from where it was {LAST} steps before | {int((fail & (f['late_net'] < STAY_M)).sum()):,} |",
-        f"| The robot is less than {NEAR_M} m from a wall | {int((fail & f['at_wall']).sum()):,} |",
+    ]
+    if len(d["walls"]):
+        out.append(f"| The robot is less than {NEAR_M} m from a wall | {int((fail & f['at_wall']).sum()):,} |")
+    out += [
+        f"| The robot is less than {NEAR_M} m from the arena edge (from its centre) | {int((fail & f['at_edge']).sum()):,} |",
         f"| A crate that the robot does not hold is less than {BESIDE_M} m from its bay, but not in it | {int((fail & f['beside']).sum()):,} |",
     ]
     if f["wrong_room"] is not None:
@@ -258,21 +291,33 @@ def main():
     source, folder = sys.argv[1], sys.argv[2]
     if not os.path.exists(source):
         sys.exit(f"The file {source} does not exist. Run record_scenes.py for this body first. No page is written.")
-    d = dict(np.load(source))
+    try:
+        d = dict(np.load(source))
+    except (OSError, ValueError) as err:
+        sys.exit(f"Cannot read {source}: {err}. Run record_scenes.py for this body again. No page is written.")
+    lost = [k for k in KEYS if k not in d]
+    if lost:
+        sys.exit(f"The record {source} has no {', '.join(lost)}. Run record_scenes.py of this checkout again. "
+                 "No page is written.")
     if d["crates"].shape[2] > len(CRATE):
         sys.exit(f"The record has {d['crates'].shape[2]} crates and the page has {len(CRATE)} colours. No page is written.")
     fail = ~d["success"]
     if not fail.any():
         sys.exit("The record has no failed scene. No page is written.")
-    os.makedirs(folder, exist_ok=True)
     f = facts(d)
     order = np.flatnonzero(fail)
     names = {int(i): f"seed {int(d['seed'][i])}, scene {int(d['row'][i])}" for i in range(len(fail))}
     sheet = [int(i) for i in order[:SHEET]]
-    moving = [int(i) for k in range(d["crates"].shape[2]) for i in order[f["count"][order] == k][:PER_COUNT]]
+    moving = [int(i) for k in range(d["crates"].shape[2] + 1) for i in order[f["count"][order] == k][:PER_COUNT]]
     moving += [int(i) for i in order[~f["holds"][order]][:PER_COUNT] if int(i) not in moving]
     solved = int(np.flatnonzero(d["success"])[0]) if d["success"].any() else None
     files = {i: f"scene_{int(d['seed'][i])}_{int(d['row'][i])}.gif" for i in moving + ([solved] if solved is not None else [])}
+    # An old picture that the new page does not name would stay in the folder and look current.
+    stale = sorted(set(os.listdir(folder)) - {"README.md", "traces.png", *files.values()}) if os.path.isdir(folder) else []
+    if stale:
+        sys.exit(f"The folder {folder} holds {', '.join(stale)}, and the new page does not write these files. "
+                 "Remove them or give an empty folder. No page is written.")
+    os.makedirs(folder, exist_ok=True)
     save_sheet(d, sheet, {i: f"{names[i]}: {int(f['count'][i])} in the bay" for i in sheet}, os.path.join(folder, "traces.png"))
     for i, name in files.items():
         save_animation(d, i, names[i], os.path.join(folder, name))
