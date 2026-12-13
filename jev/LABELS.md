@@ -253,3 +253,13 @@ Result (2026-12-12, `WORKSHOP.md` section 11): four bodies learn Deliver in 12,0
 (0.170, its training did not end). One training of one body takes 16 minutes. So Deliver in this form
 leaves too few failures on four bodies for the claim of section 5. The next step is a decision of
 Munish: a harder layout, the next task, or a longer training of the dozer first.
+
+Munish on that result: "Let's make the tasks harder with walls and obstacles. Then try again. We can
+wait on 2 and 3." Here 2 is the dozer question and 3 is the question of more seeds. The layout `door`
+adds one wall with a door and two pillars (`WORKSHOP.md` section 12).
+
+Result of the second run (2026-12-12, `WORKSHOP.md` section 13): with the search, `omni` 0.943, `diff`
+0.933, `reach` 0.840, `car` 0.686, and the dozer 0.000 (2,048 scenes, seed 0, 12,000 steps). So four
+bodies now fail 6 to 31 percent of the scenes. The limit: the learner ends below its scripted prior
+data (0.95 to 0.99), and no longer training ran, so a part of the failures can come from a training
+that did not end. The next step is a decision of Munish.

@@ -1,6 +1,8 @@
 # The workshop world: design
 
-Status on 2026-12-12: the first build exists and its tests pass (section 10). No training has run. `LABELS.md` section 8 holds the decision for this
+Status on 2026-12-12: the build exists and its tests pass (sections 10 and 12.6). Two runs of plain
+training with seed 0 ended: the open arena (section 11) and the layout `door` with walls and pillars
+(section 13). `LABELS.md` section 8 holds the decision for this
 world, the five bodies, and the five tasks. This document is the specification of the first build: the
 world, the five bodies, the task Deliver, and its scripted controllers. The other four tasks, the camera,
 the labels, and the loop are not in this build.
@@ -433,7 +435,7 @@ starts there. A crate that a robot loses can still end in a door.
    before this change, bit for bit, for each body (checked once against commit `68483fe`).
 7. Script: for each body, the scripted success on 256 scenes of the layout `door` is at or above a
    floor: 0.9 for `omni`, `diff`, and `car`, 0.85 for `reach`, 0.05 for `dozer`. The measured values
-   are in section 13.
+   are in section 13.1.
 8. Learner: for each body, 5 updates of the learner run on the CPU with the layout `door`.
 
 ### 12.7 Review of 2026-12-12 (walls and pillars)
@@ -467,3 +469,87 @@ The lens of the learner ran the collection, the training, and both evaluations o
 layout `door` and found no place that assumes 28 columns, a horizon of 200, or an arena half size of
 4.5. In the open arena the controllers give the same actions as before (largest difference 0 in
 32 scenes and 420 steps, with and without noise).
+
+## 13. Result of the door run (2026-12-12)
+
+Munish: "Let's make the tasks harder with walls and obstacles. Then try again." This is the run of
+section 9 again, in the layout `door` of section 12.
+
+### 13.1 Measured values of the scripted controllers
+
+Scripted success on 256 scenes of the layout `door` (seed 1, arena 10 m by 10 m, horizon 300, 2 pillars):
+
+| Body | No noise | Noise 0.2 | Steps of a solved scene, no noise |
+|---|---|---|---|
+| `omni` | 0.977 | 0.992 | 106 |
+| `diff` | 0.969 | 0.949 | 112 |
+| `car` | 0.988 | 0.996 | 126 |
+| `reach` | 0.938 | 0.949 | 132 |
+| `dozer` | 0.152 | 0.070 | 199 |
+
+In the open arena the controllers give the same actions as before (section 12.7), so the values of
+section 10 stay.
+
+### 13.2 The run
+
+`jev/workshop/first_run.sh` at commit `7f4774e`, with the settings
+`QWM_WS_OPTS="layout=door,arena_half=5.0,horizon=300,num_pillars=2"`: plain training, seed 0, 12,000
+steps, task Deliver with three crates. No label and no loop ran. The five bodies took 129 minutes on
+the GPU: 21 to 25 minutes for each of four bodies and 34 minutes for the dozer.
+`jev/workshop/results/door_run_s0.json` holds the numbers.
+
+Success of the best checkpoint on 2,048 scenes (evaluation seed 1000), with its standard error. The
+column of the open arena repeats section 11.
+
+| Body | Prior data (script, noise 0.2) | With the search (depth 2) | Without the search | Failed scenes, with the search | Steps of a solved scene | Open arena, with the search |
+|---|---|---|---|---|---|---|
+| `omni` | 0.992 | 0.943 ± 0.004 | 0.891 ± 0.007 | 117 | 114 | 1.000 |
+| `diff` | 0.970 | 0.933 ± 0.005 | 0.873 ± 0.006 | 137 | 132 | 0.9995 |
+| `car` | 0.989 | 0.686 ± 0.012 | 0.775 ± 0.011 | 644 | 145 | 0.979 |
+| `dozer` | 0.095 | 0.000 | 0.000 | 2,048 | none | 0.170 |
+| `reach` | 0.950 | 0.840 ± 0.011 | 0.643 ± 0.006 | 328 | 155 | 0.990 |
+
+The evaluation inside the training (256 scenes, each 500 steps, without the search):
+
+| Body | Step 500 | Step 2,000 | Step 4,000 | Step 8,000 | Step 12,000 | Range of the last 4,000 steps |
+|---|---|---|---|---|---|---|
+| `omni` | 0.207 | 0.461 | 0.805 | 0.867 | 0.914 | 0.848 to 0.914 |
+| `diff` | 0.121 | 0.559 | 0.695 | 0.848 | 0.855 | 0.805 to 0.895 |
+| `car` | 0.000 | 0.008 | 0.480 | 0.645 | 0.770 | 0.582 to 0.773 |
+| `dozer` | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| `reach` | 0.000 | 0.141 | 0.227 | 0.570 | 0.637 | 0.480 to 0.645 |
+
+What the run shows.
+
+- Four bodies learn the task and fail a part of the scenes. With the search they fail 117, 137, 328,
+  and 644 of 2,048 scenes (6, 7, 16, and 31 percent). In the open arena they failed 0 to 2 percent.
+- The learner ends below its prior data on each of the four bodies: 5 points for `omni`, 4 for `diff`,
+  11 for `reach`, and 30 for `car`, with the search. In the open arena the learner ended at the level
+  of its prior data.
+- The search lifts `omni` by 5 points, `diff` by 6 points, and `reach` by 20 points. The search lowers
+  `car` by 9 points (0.775 to 0.686).
+- The dozer solves no scene. Its prior data hold a solved scene in 9.5 percent of 537 episodes.
+  Section 12.7 names the limit of its script.
+- One training takes 21 to 25 minutes for four bodies, against 16 minutes in the open arena.
+
+What the run does not show.
+
+- Whether the failures stay after a longer training. The evaluation of `omni` and `car` has its best
+  value in the last 1,000 steps, and the script solves 95 to 99 percent of these scenes. So a part of
+  the gap can come from a training that did not end.
+- The noise of one training. The run has one seed. The evaluation of `reach` moves between 0.48 and
+  0.65 in the last 4,000 steps.
+- The kind of each failure. No analysis of the failed scenes ran.
+- The cause of the loss that the search gives the car.
+
+Against the rule of section 9, the outcome is a mix again. Four bodies are in the first case of the
+rule: each learns the task, and its success is below 1. The limit of this reading is the first point
+above: no longer training ran. The dozer is in the second case (it stays at 0). Munish parked the
+dozer question on 2026-12-12 ("We can wait on 2 and 3."), and the question of more seeds with it.
+
+The next step is a decision of Munish. The options, in the order of their cost:
+
+- a look at the failed scenes of one body, to see what kinds of failure the layout gives (no GPU time);
+- a longer training of one body, to see whether its failures stay (36,000 steps of `car` cost about
+  65 minutes);
+- the next build of section 9: the camera, the labels, and the loop, for the four bodies.

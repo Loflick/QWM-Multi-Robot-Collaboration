@@ -23,6 +23,8 @@ idea, which `LABELS.md` records. `DESIGN.md` is not rewritten yet.
 For that idea a new 2D world exists (`WORKSHOP.md`, `qwm/workshop.py`): five robot bodies and the task
 Deliver. The first run (plain training, seed 0) gives a success of 0.98 to 1.00 for four bodies and 0.17
 for the dozer, so the task in this form leaves too few failures to label (`WORKSHOP.md` section 11).
+Munish then asked for walls and obstacles. The second run, in the layout `door` (one wall with a door,
+two pillars), gives 0.69 to 0.94 for four bodies and 0.00 for the dozer (`WORKSHOP.md` section 13).
 
 ## Files
 
@@ -31,8 +33,8 @@ for the dozer, so the task in this form leaves too few failures to label (`WORKS
 | `DESIGN.md` | Problem, hypotheses J0 to J4, environment, the form of the model, experiments E0 to E6 with expected and hoped findings, controls, failure modes, open decisions |
 | `LOGAN.md` | The tasks for the second machine, with the scene format that both machines use |
 | `LABELS.md` | A new idea of Munish of 2026-12-12: a Jev model labels the failures of a robot from a fixed list for the task, and the labels drive a rule file and a practice loop. Record of the talk, with the decisions |
-| `WORKSHOP.md` | The workshop world for the idea of `LABELS.md`: the contract with the learner, five bodies, the task Deliver, scripted controllers, tests, and the result of the first run (section 11) |
-| `workshop/first_run.sh`, `workshop/first_run_summary.py`, `workshop/results/` | The first run of the five bodies, the script that collects its numbers, and the numbers |
+| `WORKSHOP.md` | The workshop world for the idea of `LABELS.md`: the contract with the learner, five bodies, the task Deliver, scripted controllers, tests, the result of the first run (section 11), the walls and pillars (section 12), and the result of the door run (section 13) |
+| `workshop/first_run.sh`, `workshop/first_run_summary.py`, `workshop/results/` | The run script of the five bodies, the script that collects the numbers of a run, and the numbers of the two runs |
 | `LITERATURE.md` | The synthesis: what the literature decides for the design, the baselines to compare against, the nearest prior work for each part of the claim, the points that are not verified, and the reading list |
 | `literature/part_A_class_and_calibration.md` | 44 entries: the System One class, open training recipes, robot uses, calibration of a continuous output |
 | `literature/part_B_perception.md` | 63 entries: perception methods with speed and licence, data sets, metrics, uncertainty for motion |
