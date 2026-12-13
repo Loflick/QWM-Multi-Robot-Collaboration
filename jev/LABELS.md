@@ -51,6 +51,9 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 16 | Physical robot | None. The work is in simulation. | "I have no physical robot to finally test on." |
 | 17 | The first run | Seed 0, all 5 robots, one task. | "We can try a seed 0 for all 5 robots on on task." |
 | 18 | The plain baseline | The best action rule for each body, and a training that is long enough to flatten. | "Go with your recommendation." (2026-12-12; the recommendation of Claude was: "the best rule for each body and a training long enough to flatten, or the comparison is not fair") |
+| 19 | What the penalty of a label reads | The robot's own prediction of its place, through a small trained read-out (option B of section 10.1). The true state of the simulator is a control only (option C). | "Let's do B with C." (2026-12-13) |
+| 20 | The fifth body | The dozer is out. Another body takes its place. | "Swap the dozer for something else." (2026-12-13) |
+| 21 | How the label list is made | The six steps of section 10.3. | "Let's go with that idea of making the labels list." (2026-12-13) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -236,8 +239,11 @@ hold.
 | Omni | In each direction | A grip at the front | The plain case |
 | Diff | Two wheels: it turns on the spot and cannot move sideways | A grip at the front | It must face the object |
 | Car | Steering with a turn radius; it can reverse | A hitch at the back: it tows | Wide turns, an object that swings out |
-| Dozer | Two wheels, wide, strong, slow | A blade: it pushes and cannot pull | An object that slips off or sits at a wall |
+| Fork | Steering with a turn radius; it can reverse | A grip at the front | It cannot turn on the spot to line up, and a load at the front swings wide |
 | Reach | Slow, in each direction | A grip at the end of an arm that turns | A slow base, an arm that hits a wall |
+
+The body `fork` replaces the dozer since 2026-12-13 (decision 20, section 10.2). The dozer pushed with a
+blade and had no grip; its results stay in `WORKSHOP.md` sections 11 and 13 as a record.
 
 The table is the plan of the talk. The build differs for `reach` (`WORKSHOP.md` section 4 and 12.3):
 its base has two wheels, its arm is fixed 1.2 m ahead, and the arm passes above a wall.
@@ -245,7 +251,7 @@ its base has two wheels, its arm is fixed 1.2 m ahead, and the arm passes above 
 ### 8.4 The five tasks
 
 Each task is a chain of steps with the reward at the end. Each layout must have a solution for the
-Dozer (push only) and for the Car (tow only). A scripted controller for each body shows that each scene
+Car (tow only). The rule for the Dozer (push only) ended with decision 20. A scripted controller for each body shows that each scene
 has a solution, and its episodes are the prior data of the learner.
 
 | Task | Kind | Chain |
@@ -308,11 +314,12 @@ In the order in which the build needs them:
 
 1. The bodies. Is the dozer out of the next build? Decisions 8 and 13 name five bodies, and the dozer
    script solves 0.15 of the scenes of the layout `door`. Munish on 2026-12-12: "Why would it be
-   out?" Not decided.
+   out?" Decided on 2026-12-13: decision 20.
 2. The label list of the task Deliver and the penalty of each label. Who writes them? Decision 1 says
    that a person writes the list. `WORKSHOP.md` section 13.3 holds a reading of the car failures by
    Claude; it is not a label list. Munish on 2026-12-12: "I don't know yet. What's the most
-   academically appropriate way to do make the labels?" Not decided.
+   academically appropriate way to do make the labels?" Decided on 2026-12-13: decision 21. The list
+   itself does not exist yet.
 3. A failure that fits no label (open since the talk).
 4. The camera: the resolution, one frame or a clip, the part of the episode that the model sees, and
    the frame rate. Decision 14 says only "Fixed camera on scene".
@@ -351,7 +358,104 @@ What the code does not have yet for these. Each is build work that follows a dec
   latent state, 2 steps (0.5 s) ahead. The latent state has no read-out of the walls or of each
   crate. So a penalty such as "do not drive at a wall" needs a new read-out (new training), or it
   acts on the true state of the simulator, which is not the robot's own model (decision 15). Munish
-  on 2026-12-12: "Lets clarify this more." Not decided.
+  on 2026-12-12: "Lets clarify this more." Decided on 2026-12-13: decision 19.
 - A data path for practice. The update takes half of a batch from the prior data and half from the
   online data. No third source exists, and no rule says where a practice row goes.
 - A count of simulator steps, planner calls, and labelling calls, for a comparison at equal cost.
+
+## 10. The decisions of 2026-12-13 and what follows from them
+
+### 10.1 What the penalty reads (decision 19)
+
+A penalty of the task card is a sentence in task terms, for example "the robot holds a crate for the
+other room and moves to the wall and not to the door". The planner must test each action that it
+considers against that sentence. The learned model gives a state with no named values, and its
+decoder gives six values of one crate only (`WORKSHOP.md` section 6). Claude put three options to
+Munish on 2026-12-12:
+
+| Option | The penalty reads | Cost | Problem |
+|---|---|---|---|
+| A | What the robot senses now, and a motion rule that a person writes for each body | No training | Five motion rules by hand are a small copy of the simulator (decision 15) |
+| B | The prediction of the robot's own model, through a small trained read-out | A short training for each body on its stored data, and a check of the error | An error of the prediction makes the penalty noisy |
+| C | The true state of the simulator | None | Against decision 15 |
+
+Munish: "Let's do B with C." B is the method. C is a control: it shows the most that a penalty can
+do, and it is not a method of the paper.
+
+Proposals of Claude for the build (not decided):
+
+- The read-out trains on the stored data of a robot with the learned model frozen, so the robot does
+  not train again.
+- The first measurement is the error of the read-out 1 step and 2 steps (0.5 s) ahead, before a
+  penalty exists.
+- A penalty can pull and not only push. "Do not drive at the wall" does not say where to go. A cost
+  such as the distance to the door does.
+- With decision 18 a body can act with no value search. For that body the penalty alone ranks the
+  candidates.
+
+### 10.2 The fifth body (decision 20)
+
+Munish: "Swap the dozer for something else." Section 8 gives the choice of the bodies to Claude, and
+Munish can change it. The choice is `fork`, a forklift: the drive of the car (steering with a turn
+radius, it can reverse) and a grip at the front, as `diff` has it.
+
+Reasons:
+
+1. With it, the bodies fill a plain grid of how a body moves and how it holds: `omni` (each
+   direction, grip), `diff` (turn on the spot, grip), `reach` (turn on the spot, grip at a long
+   arm), `car` (steering, tow), `fork` (steering, grip). `car` and `fork` differ in the handle only,
+   and `diff` and `fork` in the drive only.
+2. It can do each task physically (decision 8): it grips, carries, and releases, and it reverses out
+   of a corner. The dozer could not pull a crate away from a wall.
+3. It is one new row of the body table. The world needs no new physics, so the other four bodies do
+   not change.
+
+`WORKSHOP.md` section 4 holds the row and section 7 its scripted controller.
+
+### 10.3 How the label list is made (decision 21)
+
+Munish asked for the most academically appropriate way and accepted this one. A reviewer attacks a
+label list on three points: it fits the results, it is subjective, or it is not complete. Each step
+answers one of them.
+
+1. Failures come from development scenes only, from each body, with the baseline of decision 18. No
+   report scene is used.
+2. Two persons (Munish and Logan) watch the same sample of clips. Each writes free notes on what
+   went wrong and when. Neither sees the notes of the other.
+3. The notes are merged into a short list. Each label gets a definition, one example clip, and one
+   clip that is not an example. The list ends with "none of these".
+4. Each label gets a written test on the state of the simulator. The test gives the true label of a
+   scene with no person, and it scores the labelling model later.
+5. A check on a fresh sample: both persons label by the definitions. The record holds the agreement
+   between the two persons and between each person and the written test (Cohen's kappa), and the
+   share of "none of these".
+6. The list is frozen with a date in this repository before a report scene is used.
+
+The part of Claude: the pages with the clips, as for the car (`jev/workshop/failures/`), and a
+first draft of the written tests after the list exists. The persons write the list (decision 1).
+
+The nearest works use fixed lists of 4 to 7 failure types (section 7: RoboFAC, AHA, CorrectVLA).
+They were read in excerpts only. How each made its list is not checked.
+
+### 10.4 The scenes and the stop rule (proposals of Claude for decisions 18 and 21, not decided)
+
+One set of scenes has one use, so that no choice is made on a scene of the report.
+
+| Set | Seeds | Scenes | Use |
+|---|---|---|---|
+| Training | 0 | the scenes of the learner | The plain training |
+| Checkpoint selection | 2000, 2001 | 256 | The best checkpoint, and the stop rule |
+| Rule selection | 3000 to 3007 | 2,048 | The action rule of each body (decision 18) |
+| Development | 4000 to 4007 | 2,048 | The failures for the notes of step 2 |
+| Agreement | 5000 to 5007 | 2,048 | The fresh sample of step 5 |
+| Report | 1000 to 1007 | 2,048 | The comparison only |
+
+The stop rule of "long enough to flatten" (decision 18). The training evaluates the mean action on
+the checkpoint selection scenes at each 500 steps. It stops when the mean of these values over the
+last 12,000 steps is less than 0.01 above the mean over the 12,000 steps before. It stops at 144,000
+steps in each case, and the record then says that the curve was not flat. Why these numbers: the
+curve of the car still rose by 0.05 between its last two windows at 36,000 steps (the log of the
+run of `WORKSHOP.md` section 13.6), and one window is the length of the first training.
+
+Known limit: the mean action selects the checkpoint, and it is not the best action rule of each
+body.
