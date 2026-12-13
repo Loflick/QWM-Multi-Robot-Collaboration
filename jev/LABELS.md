@@ -60,6 +60,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 25 | Which model predicts the move for the read-out of decision 19 | The small motion model (`move_action` of `readout.py`). The present pose is the pose that the robot observes. | "It has to be B." (2026-12-13; B in the table of Claude of that day was the small motion model, and A was the world model of the planner. A run with A as a comparison is not decided. Munish wants an answer to the objection that the motion model is a second model beside the planner.) |
 | 26 | An ablation for the motion model | The work goes on with the motion model of decision 25. An ablation experiment must show that the gain comes from the labels and not from the motion model. Its design comes later. | "We'll push forward with the solution. We need to run an ablation experiment to show that the gains come from the labels not the outside model but that can be designed later." (2026-12-13) |
 | 27 | Runs on two machines | A machine gets whole bodies or whole tasks. All runs of one body of one task stay on one machine. Section 10.6 holds the rule. | "Make that a rule established in documentation." (2026-12-13; "that" is the rule that Claude suggested the same day, after Munish said that Logan has a second machine with an RTX 5090: "give each machine whole bodies or whole tasks, and keep the baseline and the labels run of one body on the same machine.") |
+| 28 | The split between the two machines | The tasks are split evenly between the two machines. The run script does not write a machine name. | "You don't need to do that. It's okay as long as the tasks are evenly split up." (2026-12-13; "that" is a machine name in `run.env`, which Claude had named as a gap) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -537,13 +538,13 @@ the same GPU. This rule says how the runs are split between the two.
 
 The rule:
 
-1. A machine gets whole units of work: a whole body of a task, or a whole task. A training does not
-   move from one machine to the other.
+1. A machine gets whole tasks, and the tasks are split evenly between the two machines (decision
+   28). A training does not move from one machine to the other.
 2. All runs of one cell stay on one machine. A cell is one body of one task with one training seed.
    The runs of a cell are the baseline training, the run with the labels, each ablation run, and
    each evaluation, scene record, and read-out that enters a comparison of that cell.
 3. Both machines use the same commit and the same settings for the cells of one task.
-4. The record of each result names the machine of its cell.
+4. The documents say which machine runs which task. One line for each task is enough.
 
 The reason. Two machines do not give the same result bit for bit as a guarantee: the driver, the
 libraries, and the hardware can change a rounding, and a rounding can change the outcome of a
@@ -570,6 +571,8 @@ The state on 2026-12-13:
 - The software of the first machine at that run: python 3.13.13, torch 2.9.0+cu128, the driver
   620.73.04, one RTX 5090. The `run.env` files of that run do not hold this line, because the run
   used a commit from before the line was added.
-- A gap: `run.env` names the device and not the machine, and both machines have the same device. The
-  record in the documents names the machine until `first_run.sh` writes a machine name.
+- `run.env` names the device and not the machine, and both machines have the same device. Munish
+  decided that the script needs no machine name (decision 28). The line for each task in the
+  documents is the record.
+- Which task goes to which machine is not decided. The other four tasks are not built yet.
 - No job runs on the second machine yet.

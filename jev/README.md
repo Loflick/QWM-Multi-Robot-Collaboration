@@ -85,9 +85,9 @@ it does not touch the tree of the jobs that run.
 - Logan pushes to the branch `jev-logan` and works in `jev/perception/`. The first machine pushes to
   `jev` and merges `jev-logan` into it.
 - A threshold changes only by their decision.
-- Runs on two machines: a machine gets whole bodies or whole tasks, and all runs of one body of one
-  task (the baseline, the run with the labels, the ablations, the evaluations) stay on one machine.
-  `LABELS.md` section 10.6 holds the rule and its reason (decision 27).
+- Runs on two machines: a machine gets whole tasks, the tasks are split evenly, and all runs of one
+  body of one task (the baseline, the run with the labels, the ablations, the evaluations) stay on
+  one machine. `LABELS.md` section 10.6 holds the rule and its reason (decisions 27 and 28).
 - New work goes into new files. The switches of `DESIGN.md` section 4.2 are off by default, so every
   earlier QWM result stays valid.
 - Read each cited work in full before a claim enters a paper. `LITERATURE.md` marks how each source
