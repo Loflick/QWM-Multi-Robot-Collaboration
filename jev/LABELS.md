@@ -63,6 +63,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 28 | The split between the two machines | The tasks are split evenly between the two machines. The run script does not write a machine name. | "You don't need to do that. It's okay as long as the tasks are evenly split up." (2026-12-13; "that" is a machine name in `run.env`, which Claude had named as a gap) |
 | 29 | Who writes the notes on the clips | Munish and Logan both write notes, as step 2 of section 10.3 says. | "We're both doing the labels." (2026-12-13) |
 | 30 | The work beside the notes | Three pieces start now, with agent teams: the other four tasks, the motion model inside the planner, and the camera. The loop of labels follows the frozen list. | "Start on those three tasks with agent teams." (2026-12-13; "those three tasks" are the three pieces that Claude listed the same day as work that needs no label list. Munish also asked: "The real work starts once labels are done and arrives right?" Claude answered yes: the three pieces are preparation, and the loop is the experiment.) |
+| 31 | The machine of the Fetch baseline | The second machine (Logan) runs the baseline of Fetch. Claude wrote the run message, and Munish sent it. | "Okay i sent it to him." (2026-12-13; before that: "Rework this message. His claude can fix issues and match our env if needed." The message lets the environment change and forbids a change of the settings, the commit, and the experiment code.) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -586,7 +587,7 @@ section 16). One line for each task, as the rule asks:
 | Deliver | first | The baseline is done (section 10.5) |
 | Route | first | The baseline started on 2026-12-13 at 13:56, commit f46c7cb, `runs/workshop_plain_route` |
 | Cook | first | The baseline follows Route in the same start, commit f46c7cb, `runs/workshop_plain_cook` |
-| Fetch | second (proposal of Claude, not decided by Munish) | Built and reviewed. The fixes of the review are in work |
+| Fetch | second (decision 31) | Built, reviewed, and fixed. Munish sent the run message to Logan on 2026-12-13: commit cb8ba6a, the settings of the Deliver baseline, results to `jev-logan` under `jev/workshop/results/fetch_plain_s0/` |
 | Build | second (proposal of Claude, not decided by Munish) | Built. The review broke its order rule; a fix of the contact rule is in work |
 
 The settings of the two new baselines are those of the Deliver baseline: seed 0, at most 144,000

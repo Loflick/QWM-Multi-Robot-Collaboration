@@ -1,0 +1,20 @@
+# Golden script on the GPU of the first machine (RTX 5090), 2026-12-13.
+# Command: QWM_GOLDEN_DEVICE=cuda python tests/workshop_golden.py
+# The 15 hashes are equal for the package of commit 224ed82 and of commit 2715da1.
+# python 3.13.13, torch 2.9.0+cu128.
+DEVICE cuda
+CASE omni open3 c2de3d5d25d1fd0d2d95ae0f79780550f0a6055c8a2bbf051f328cfabfbe5213
+CASE diff open3 3f196cd025c9f47a1fb49380ad0b35c28fda4bc27305e9a55f932e8653ec9539
+CASE car open3 6a9846860f352d731dd5a4c87b5e0ea92de97d66f0ab2ef51f8eb894fdaeaafa
+CASE reach open3 0eb41f92655bfc15f4a4b32f8ba2ea6612d09177e7d8fab62fa38709f7f0e8f6
+CASE fork open3 938f33e46455e5cff402c80d66e18f9fb0a13c82bddc516fdca65d80d9bac1ce
+CASE omni open1 ce13835afed1496b8da153643b4cd06d3c67d111f7562d31f794e628642884ac
+CASE diff open1 c0a9c3aa4e78e00c690bfb178dea0aa72a768d1c57aea2200d70c78015d7181d
+CASE car open1 9f48d478713d558fc49799ce907cb16f6cb78f7b8225f7f25fcd5ad1d336d764
+CASE reach open1 7f0894d96d3a896b3beac9c6e3ba218a4ba7dd4cd8910cae711752477615ce95
+CASE fork open1 48d6be20e6f54a641a65e38589f03467ae14a0239de3dc7b435ef8caf2109930
+CASE omni door 25941980a57cca11dc9b0f4809c1b5fd4bb0cbfdf7eee48ec3b8cf07a02c6285
+CASE diff door 13ad330be25117812b299016f85c572f131b981808e263bcca1f8a077ccd8be7
+CASE car door f7724931462611a1c836780293a6aa76ae53ce6c603e4f5276fa44d52274140a
+CASE reach door 87afcb99e5bcd835bca0aa4ebbc9a626535b65d5a7fa7482873322af9a9a5603
+CASE fork door d5843b65d06d1b029869b111efd79c60bbc6f3d00f7837fc1bd46968e5d90dcc
