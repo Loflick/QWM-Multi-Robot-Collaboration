@@ -1079,6 +1079,21 @@ evaluation is thus too high as an estimate, and a later checkpoint can be as goo
 rule of the choice does not change without a decision of Munish. A measurement of the last
 checkpoint (`belief.pt`) on the scenes of the rule selection shows the size of this effect.
 
+The measurement (the selected rule of section 15.6, the 2,048 scenes of the rule selection; the
+files are `results/diag_last_selected_rule.json` in each body folder of the run):
+
+| Body | Best checkpoint | Last checkpoint |
+|---|---|---|
+| `omni` | step 28,000: 0.992 +- 0.002 | step 32,500: 0.991 +- 0.001 |
+| `diff` | step 28,500: 0.988 +- 0.002 | step 34,000: 0.985 +- 0.002 |
+| `car` | step 19,500: 0.987 +- 0.002 | step 39,000: 0.986 +- 0.003 |
+| `reach` | step 39,000: 0.952 +- 0.003 | step 43,500: 0.945 +- 0.007 |
+| `fork` | step 40,000: 0.973 +- 0.003 | step 50,500: 0.974 +- 0.003 |
+
+The two checkpoints are equal within the standard errors for each body. The limit thus has no
+effect that these scenes can show, and the best checkpoint stays the checkpoint of the baseline.
+For `car` it also shows that the training is flat from step 19,500 on.
+
 ### 15.6 The action rule of each body (rule selection scenes)
 
 `action_rules.py` measures the best checkpoint of each body with the four rules on the 2,048 scenes
@@ -1186,7 +1201,7 @@ What the tables show. The development result of section 15.3 holds for each of t
 - A read-out of the move works when the present pose comes from a sensor. With the world model of
   the planner (`move_model`) the error is 0.06 to 0.11 m after 1 step, and the pick loses 0.02 to
   0.07 m of 0.25 to 0.53 m.
-- A small motion model on the same data (`move_action`) is 3 to 5 times more exact (0.02 to 0.03 m)
+- A small motion model on the same data (`move_action`) is 2 to 5 times more exact (0.02 to 0.03 m)
   and loses 0.005 to 0.011 m.
 
 The open point for Munish stays the same: which of the two is the read-out of decision 19. With
