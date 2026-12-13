@@ -27,8 +27,33 @@ CRATE = ("#257de0", "#f47230", "#00b894")
 INK, INK2, EDGE, STATIC = "#191919", "#666666", "#c2c2c2", "#8a8a8a"
 SHEET, PER_COUNT, LAST, NEAR_M, STAY_M, BESIDE_M = 12, 2, 50, 0.6, 1.0, 1.0
 KEYS = ("robot", "crates", "held", "bays", "pillars", "length", "success", "seed", "row", "saved_success", "walls",
-        "body", "depth", "opts", "commit", "train_seed", "arena_half", "crate_radius", "bay_tol", "pillar_radius",
-        "body_radius", "body_reach", "body_handle")
+        "body", "depth", "policy", "scorer", "opts", "commit", "train_seed", "arena_half", "crate_radius", "bay_tol",
+        "pillar_radius", "body_radius", "body_reach", "body_handle")
+
+
+def load_record(source, script):
+    """Return the record of record_scenes.py as a dict. Stop with a message when it cannot be used."""
+    if not os.path.exists(source):
+        sys.exit(f"{script}: The file {source} does not exist. Run record_scenes.py for this body first. No page is written.")
+    try:
+        d = dict(np.load(source))
+    except (OSError, ValueError) as err:
+        sys.exit(f"{script}: Cannot read {source}: {err}. Run record_scenes.py for this body again. No page is written.")
+    lost = [k for k in KEYS if k not in d]
+    if lost:
+        sys.exit(f"{script}: The record {source} has no {', '.join(lost)}. Run record_scenes.py of this checkout again. "
+                 "No page is written.")
+    if d["crates"].shape[2] > len(CRATE):
+        sys.exit(f"{script}: The record has {d['crates'].shape[2]} crates and the page has {len(CRATE)} colours. No page is written.")
+    return d
+
+
+def rule_text(d):
+    """Return the action rule of the recorded evaluation in words."""
+    if int(d["depth"]) < 0:
+        return "the mean action of the policy" if str(d["policy"]) == "mean" else "an action sampled from the policy"
+    pick = {"q": "the critic picks", "random": "a random pick"}.get(str(d["scorer"]), f"the scorer {d['scorer']}")
+    return f"the search at depth {int(d['depth'])}, {pick}"
 
 
 def backdrop(ax, d, i, title):
@@ -114,8 +139,8 @@ def save_sheet(d, scenes, names, path):
     plt.close(fig)
 
 
-def save_animation(d, i, title, path):
-    fig, ax = plt.subplots(figsize=(4.4, 4.7), dpi=100)
+def save_animation(d, i, title, path, inches=(4.4, 4.7), fps=16, every=3):
+    fig, ax = plt.subplots(figsize=inches, dpi=100)
     backdrop(ax, d, i, title)
     a, n = float(d["arena_half"]), d["crates"].shape[2]
     discs = [ax.add_patch(Circle((0, 0), float(d["crate_radius"]), fc=CRATE[k], ec="white", lw=1, zorder=3)) for k in range(n)]
@@ -139,8 +164,8 @@ def save_animation(d, i, title, path):
         clock.set_text(f"step {f} of {d['robot'].shape[1] - 1}")
 
     last = int(d["length"][i])
-    frames = list(range(0, last, 3)) + [last] * 24  # the last frame stays for 1.5 s
-    FuncAnimation(fig, show, frames=frames).save(path, writer=PillowWriter(fps=16), dpi=100)
+    frames = list(range(0, last, every)) + [last] * int(1.5 * fps)  # the last frame stays for 1.5 s
+    FuncAnimation(fig, show, frames=frames).save(path, writer=PillowWriter(fps=fps), dpi=100)
     plt.close(fig)
 
 
@@ -211,7 +236,7 @@ def caption(d, f, i):
 
 def write_page(d, f, fail, sheet, moving, solved, names, files, folder):
     n, total, bad = d["crates"].shape[2], len(fail), int(fail.sum())
-    search = f"the search at depth {int(d['depth'])}" if int(d["depth"]) >= 0 else "no search"
+    search = rule_text(d)
     grey = ((["A grey block is a wall."] if len(d["walls"]) else [])
             + (["A grey disc is a pillar."] if d["pillars"].shape[1] else [])
             + (["The gap in the wall is the door."] if f["wrong_room"] is not None else []))
@@ -289,18 +314,7 @@ def main():
     if len(sys.argv) != 3:
         sys.exit("Usage: failure_page.py <scenes file of record_scenes.py> <page folder>")
     source, folder = sys.argv[1], sys.argv[2]
-    if not os.path.exists(source):
-        sys.exit(f"The file {source} does not exist. Run record_scenes.py for this body first. No page is written.")
-    try:
-        d = dict(np.load(source))
-    except (OSError, ValueError) as err:
-        sys.exit(f"Cannot read {source}: {err}. Run record_scenes.py for this body again. No page is written.")
-    lost = [k for k in KEYS if k not in d]
-    if lost:
-        sys.exit(f"The record {source} has no {', '.join(lost)}. Run record_scenes.py of this checkout again. "
-                 "No page is written.")
-    if d["crates"].shape[2] > len(CRATE):
-        sys.exit(f"The record has {d['crates'].shape[2]} crates and the page has {len(CRATE)} colours. No page is written.")
+    d = load_record(source, "failure_page.py")
     fail = ~d["success"]
     if not fail.any():
         sys.exit("The record has no failed scene. No page is written.")

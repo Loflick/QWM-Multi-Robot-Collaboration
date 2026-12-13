@@ -1,11 +1,13 @@
 """Run one evaluation of a workshop run again and keep each scene, step by step.
 
-Usage: record_scenes.py <run folder of one body> [--depth 2] [--allow-diff]
+Usage: record_scenes.py <run folder of one body> [--eval eval_depth2] [--allow-diff]
 The run folder is one body folder of first_run.sh, for example <WS_OUT>/car_s0. The script reads
-the settings from run.env and the arguments from results/eval_depth<depth>.json, so the record
-uses the scenes, the checkpoint, and the search of that evaluation. It writes
-results/scenes_depth<depth>.npz in the same folder. The file is an input of failure_page.py.
-It needs the GPU for a search depth of 0 or more.
+the settings from run.env and the arguments from the saved evaluation results/<eval>.json, so the
+record uses the scenes, the checkpoint, and the action rule of that evaluation. It writes
+results/scenes_<eval without "eval_">.npz in the same folder. The file is an input of
+failure_page.py and notes_page.py. It needs the GPU for a search depth of 0 or more.
+The record holds the state before each step and the action of that step. The last frame of a scene
+is the state at its end and has no action (zeros).
 The script stops and writes no record when a scene has another outcome than in the saved evaluation,
 unless --allow-diff is given.
 """
@@ -27,10 +29,12 @@ def stop(message):
     sys.exit(f"record_scenes.py: {message} No record is written.")
 
 
-def load_inputs(run, depth):
+def load_inputs(run, name):
     """Return the settings, the saved evaluation, and the checkpoint path. Stop when one is missing."""
+    if not name.startswith("eval_") or os.sep in name or name.endswith(".json"):
+        stop(f"--eval takes the name of a result file with no folder and no ending, for example eval_depth2. Got {name!r}.")
     env_file = os.path.join(run, "run.env")
-    eval_file = os.path.join(run, "results", f"eval_depth{depth}.json")
+    eval_file = os.path.join(run, "results", f"{name}.json")
     for path in (env_file, eval_file):
         if not os.path.exists(path):
             stop(f"The file {path} does not exist. Give a body folder of a run that ended.")
@@ -71,11 +75,11 @@ def check_code(settings):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("run")
-    p.add_argument("--depth", type=int, default=2, help="-1 means no search")
+    p.add_argument("--eval", default="eval_depth2", help="the saved evaluation in results/, with no ending")
     p.add_argument("--allow-diff", action="store_true",
                    help="write the record also when a scene has another outcome than in the saved evaluation")
     cli = p.parse_args()
-    settings, saved, ckpt = load_inputs(cli.run, cli.depth)
+    settings, saved, ckpt = load_inputs(cli.run, cli.eval)
     present = check_code(settings)
     # common.py reads QWM_SIM at import, so the settings of the run go into the environment first.
     for key in ("QWM_SIM", "QWM_BODY", "QWM_WS_OPTS"):
@@ -96,7 +100,9 @@ def main():
 
         rec = None  # the record starts at the first step: the runner resets the world before it
 
-        def _keep(self, frame, rows):
+        def _keep(self, frame, rows, actions=None):
+            if actions is not None:
+                self.rec["action"][frame, rows] = actions[rows, 0]
             self.rec["robot"][frame, rows] = self.robot[rows]
             self.rec["crates"][frame, rows] = self.crates[rows]
             self.rec["held"][frame, rows] = self.held[rows]
@@ -108,12 +114,13 @@ def main():
                     "robot": torch.zeros(frames, *self.robot.shape, device=self.device),
                     "crates": torch.zeros(frames, *self.crates.shape, device=self.device),
                     "held": torch.full((frames, *shape), -1, dtype=torch.long, device=self.device),
+                    "action": torch.zeros(frames, self.num_envs, 3, device=self.device),
                 }
                 self.bays0, self.pillars0 = self.bays.clone(), self.pillars.clone()
                 self.length = torch.zeros(shape, dtype=torch.long, device=self.device)
                 self.alive = torch.ones(shape, dtype=torch.bool, device=self.device)
                 self.t = 0
-            self._keep(self.t, self.alive)
+            self._keep(self.t, self.alive, actions)
             out = super().step(actions)
             self.t += 1
             return out
@@ -144,7 +151,7 @@ def main():
     cfg = dataclasses.replace(cfg, **parse_opts(cfg, settings.get("QWM_WS_OPTS", "")))
     body = settings["QWM_BODY"]
 
-    parts = {k: [] for k in ("robot", "crates", "held", "bays", "pillars", "length", "success", "seed", "row")}
+    parts = {k: [] for k in ("robot", "crates", "held", "action", "bays", "pillars", "length", "success", "seed", "row")}
     for i in range(args["batches"]):
         seed = args["seed"] + i
         torch.manual_seed(seed)  # as qwm.evaluate.evaluate does
@@ -156,14 +163,14 @@ def main():
         # After its end a scene repeats its last frame, so each scene has the same number of frames.
         frame = torch.minimum(torch.arange(cfg.horizon + 1, device=dev)[:, None], env.length[None, :])
         rows = torch.arange(env.num_envs, device=dev)[None, :]
-        robot, crates, held = (env.rec[k][frame, rows].transpose(0, 1).cpu() for k in ("robot", "crates", "held"))
+        robot, crates, held, action = (env.rec[k][frame, rows].transpose(0, 1).cpu() for k in ("robot", "crates", "held", "action"))
         last = env.length.cpu() - 1
         at_end = crates[torch.arange(len(last)), last + 1]
         in_bay = torch.linalg.vector_norm(at_end - env.bays0.cpu(), dim=-1) < cfg.bay_tol
         solved = in_bay.all(dim=1) & (held[torch.arange(len(last)), last + 1] < 0)
         if not torch.equal(solved, success):
             raise RuntimeError("The last frame of a scene does not match its outcome. This is a defect of the record.")
-        for key, value in (("robot", robot), ("crates", crates), ("held", held.to(torch.int8)),
+        for key, value in (("robot", robot), ("crates", crates), ("held", held.to(torch.int8)), ("action", action),
                            ("bays", env.bays0.cpu()), ("pillars", env.pillars0.cpu()), ("length", env.length.cpu()),
                            ("success", success), ("seed", torch.full((env.num_envs,), seed)),
                            ("row", torch.arange(env.num_envs))):
@@ -179,9 +186,10 @@ def main():
         stop(f"{changed} scenes have another outcome than in the saved evaluation, so the record does not show "
              "that evaluation. Check out the commit of run.env and run again, or give --allow-diff to keep the record.")
     spec = BODIES[body]
-    out = os.path.join(cli.run, "results", f"scenes_depth{cli.depth}.npz")
+    out = os.path.join(cli.run, "results", f"scenes_{cli.eval[len('eval_'):]}.npz")
     np.savez_compressed(
-        out, **data, saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=cli.depth,
+        out, **data, saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=args["depth"],
+        policy=args["policy"], scorer=args["scorer"], first_seed=args["seed"],
         opts=settings.get("QWM_WS_OPTS", ""), commit=settings.get("commit", ""), record_commit=present, train_seed=settings.get("SEED", ""),
         arena_half=cfg.arena_half, crate_radius=cfg.crate_radius, bay_tol=cfg.bay_tol,
         pillar_radius=cfg.pillar_radius, tow_link=cfg.tow_link, dt=cfg.dt,

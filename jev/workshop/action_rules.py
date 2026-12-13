@@ -1,15 +1,18 @@
-"""Measure the best checkpoint of each body with four action rules, on the scenes of the report.
+"""Measure the best checkpoint of each body with four action rules, and select one rule for each body.
 
 Usage: QWM_PYTHON=<python of the QWM environment> action_rules.py <run folder> <output file> [body ...]
 The run folder is the WS_OUT of first_run.sh. With no body, the script takes each body folder that
 holds a checkpoint. The rules:
   mean           the mean action of the policy (first_run.sh wrote results/eval_depth-1.json)
   sample         an action sampled from the policy
-  search_critic  the search at depth 2, the critic picks (first_run.sh wrote results/eval_depth2.json)
   search_random  the search at depth 2, a random pick between the same candidates
-The script runs the two evaluations that first_run.sh does not run, with the size and the seed of
-the saved evaluation, and writes one small file with the success of each rule. An evaluation whose
-result file exists does not run again. It needs the GPU. Run it when no training runs.
+  search_critic  the search at depth 2, the critic picks (first_run.sh wrote results/eval_depth2.json)
+The scenes are those of results/eval_depth2.json: the EVAL_SEED of first_run.sh. The script runs the
+evaluations that have no result file, with the size and the seed of that file, and writes one small
+file with the success of each rule. It needs the GPU. Run it when no training runs.
+The selected rule of a body is the rule with the highest success. With equal success the rule that
+is earlier in the list above is selected, because it costs less. Select a rule on the scenes of the
+rule selection only (jev/LABELS.md section 10.4), not on the scenes of a report.
 """
 import glob
 import json
@@ -20,12 +23,12 @@ import sys
 from first_run_summary import BODIES, load_json, read_run_env
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-# rule: (result file, extra arguments of scripts/evaluate.py; None when first_run.sh wrote the file)
+# rule: (result file, arguments of scripts/evaluate.py). The order is the order of a tie.
 RULES = {
-    "mean": ("eval_depth-1.json", None),
+    "mean": ("eval_depth-1.json", ["--depth", "-1"]),
     "sample": ("eval_sample.json", ["--depth", "-1", "--policy", "sample"]),
-    "search_critic": ("eval_depth2.json", None),
     "search_random": ("eval_depth2_random.json", ["--depth", "2", "--scorer", "random"]),
+    "search_critic": ("eval_depth2.json", ["--depth", "2"]),
 }
 KEEP = ["success", "success_se", "length_on_success"]
 
@@ -34,34 +37,53 @@ def stop(message):
     sys.exit(f"action_rules.py: {message} No summary is written.")
 
 
-def measure(folder, python):
-    """Return the row of one body. Run each evaluation that has no result file."""
+def run_rule(folder, settings, rule, name, args, seed, python, stop=stop):
+    """Evaluate the body of `folder` with one rule on the scenes from `seed`. Return the result path.
+
+    `args` holds the checkpoint and the size of a saved evaluation. An evaluation whose result file
+    exists does not run again."""
+    path = os.path.join(folder, "results", name)
+    if os.path.exists(path):
+        return path
+    log = os.path.join(folder, "results", "logs", name.replace(".json", ".log"))
+    command = [python, os.path.join(ROOT, "scripts", "evaluate.py"), "--ckpt", args["ckpt"], "--envs", str(args["envs"]),
+               "--batches", str(args["batches"]), "--seed", str(seed), "--out", os.path.join("results", name), *RULES[rule][1]]
+    env = {**os.environ, "PYTHONPATH": ROOT, **{k: settings.get(k, "") for k in ("QWM_SIM", "QWM_BODY", "QWM_WS_OPTS")}}
+    print(f"{os.path.basename(folder)}: evaluate with the rule {rule} on the scenes from seed {seed}", flush=True)
+    with open(log, "w") as out:
+        done = subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT)
+    if done.returncode != 0:
+        stop(f"The evaluation with the rule {rule} failed for {folder}. See {log}.")
+    return path
+
+
+def read_settings(folder, stop=stop):
+    """Return the settings of a body folder and its saved evaluation."""
     env_file = os.path.join(folder, "run.env")
     if not os.path.exists(env_file):
         stop(f"The file {env_file} does not exist. Give a run folder of first_run.sh.")
-    settings = read_run_env(env_file)
-    saved = load_json(os.path.join(folder, "results", "eval_depth2.json"), ["args", "envs", "batches"])
+    saved_file = os.path.join(folder, "results", "eval_depth2.json")
+    if not os.path.exists(saved_file):
+        stop(f"The file {saved_file} does not exist. Run first_run.sh for this body first.")
+    return read_run_env(env_file), load_json(saved_file, ["args", "envs", "batches"])
+
+
+def measure(folder, python):
+    """Return the row of one body. Run each evaluation that has no result file."""
+    settings, saved = read_settings(folder)
     args = saved["args"]
-    row = {"settings": settings, "scenes": int(saved["envs"] * saved["batches"]), "rules": {}}
-    for rule, (name, extra) in RULES.items():
-        path = os.path.join(folder, "results", name)
-        if not os.path.exists(path):
-            if extra is None:
-                stop(f"The file {path} does not exist. Run first_run.sh for this body first.")
-            log = os.path.join(folder, "results", "logs", name.replace(".json", ".log"))
-            command = [python, os.path.join(ROOT, "scripts", "evaluate.py"), "--ckpt", args["ckpt"], "--envs", str(args["envs"]),
-                       "--batches", str(args["batches"]), "--seed", str(args["seed"]), "--out", os.path.join("results", name), *extra]
-            env = {**os.environ, "PYTHONPATH": ROOT, **{k: settings.get(k, "") for k in ("QWM_SIM", "QWM_BODY", "QWM_WS_OPTS")}}
-            print(f"{os.path.basename(folder)}: evaluate with the rule {rule}", flush=True)
-            with open(log, "w") as out:
-                done = subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT)
-            if done.returncode != 0:
-                stop(f"The evaluation with the rule {rule} failed for {folder}. See {log}.")
-        result = load_json(path, KEEP + ["envs", "batches"])
+    row = {"settings": settings, "seed": args["seed"], "scenes": int(saved["envs"] * saved["batches"]), "rules": {}}
+    for rule, (name, _) in RULES.items():
+        path = run_rule(folder, settings, rule, name, args, args["seed"], python)
+        result = load_json(path, KEEP + ["envs", "batches", "args"])
+        if result["args"]["seed"] != args["seed"]:
+            stop(f"The file {path} holds the scenes from seed {result['args']['seed']} and the saved evaluation "
+                 f"those from seed {args['seed']}. Remove this file, then run the script again.")
         if int(result["envs"] * result["batches"]) != row["scenes"]:
             stop(f"The file {path} holds {int(result['envs'] * result['batches'])} scenes and the saved evaluation "
                  f"{row['scenes']}. Remove this file, then run the script again.")
         row["rules"][rule] = {k: (None if k == "length_on_success" and result["success"] == 0 else round(result[k], 5)) for k in KEEP}
+    row["selected"] = max(RULES, key=lambda rule: row["rules"][rule]["success"])  # the first rule of a tie
     return row
 
 
@@ -89,7 +111,8 @@ def main():
     with open(out_path, "w") as f:
         json.dump(summary, f, indent=1)
     for body, row in summary["bodies"].items():
-        print(f"{body:6s} " + "  ".join(f"{rule} {r['success']:.4f} +- {r['success_se']:.4f}" for rule, r in row["rules"].items()))
+        print(f"{body:6s} " + "  ".join(f"{rule} {r['success']:.4f} +- {r['success_se']:.4f}" for rule, r in row["rules"].items())
+              + f"  selected: {row['selected']}")
 
 
 if __name__ == "__main__":
