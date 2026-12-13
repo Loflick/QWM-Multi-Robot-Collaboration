@@ -67,6 +67,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 32 | Where a retry starts | At the beginning of the scene. | "From the beginning." (2026-12-13; the answer to question 8 of section 9, first part) |
 | 33 | What differs between the retries | The retries use the same random draws as the failed attempt. After each failed retry the labeller labels the new attempt, and the next retry carries the penalties of each label so far. | "Same draws, but the scene gets labelled again after each failed retry. The labeller watches the new failed attempt. It may give a different label, because the robot now fails later or in another way. The next retry carries both penalties. Everything stays traceable: each change in what the robot does comes from a label." (2026-12-13; Munish took the second of two options of Claude in these words. Claude had said why something must differ: with the same draws and the same penalty, each retry is a copy of the first. This answers questions 7 and 8 of section 9. The other option, new draws with no label, stays as a baseline of the comparison, which is a proposal of Claude.) |
 | 34 | The labelling model can be a paid service | Munish accepts the cost of a model behind an API as the labeller. Which model is not decided. | "I don't mind paying API costs for one." (2026-12-13; then: "Do research and find the specific models then." and "Give me some options about the models to use.") |
+| 35 | The class of the labelling model | The labeller is a model of the Jev class. A general vision model is not an option for the labeller. | "The whole point of this was using a jev model like model..." (2026-12-13; the answer of Munish to four options of Claude, of which two were general vision models. Options C and D of section 10.7 are out as labellers. Which model of the class is not decided.) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -604,7 +605,8 @@ Munish accepts a paid service for the labeller (decision 34) and asked for optio
 searched, each from primary sources: the hosted Jev API of its maker, the open models of the class
 that run on one RTX 5090, and general vision models. Read marks: FT a page read in full, EX an
 excerpt or a page read through a summary, SN a search snippet, MEM the memory of an agent. Check
-each source before a citation. No option is decided.
+each source before a citation. Decision 35 of the same day takes options C and D out: the labeller
+is a model of the Jev class. Between A and B nothing is decided.
 
 The job: 1 to 8 frames of a clip from the camera, a list of 4 to 8 labels for the task, one choice
 with a probability, and if possible the time of the first fault as a second question.
@@ -630,8 +632,8 @@ inferred by the reader):
 So a model trained on its own kind of data wins there by a wide margin, and it can lose on other
 data. Our test of a fifth body measures exactly that.
 
-The lean of Claude, not a decision: use A and B together, keep the exact labels of the written
-tests as the upper bound, and add one model of C as a baseline for a few dollars. A is "a Jev
+The lean of Claude, not a decision: use A and B together, and keep the exact labels of the written
+tests as the upper bound. A general model (C) is at most a comparison that a reviewer asks for. A is "a Jev
 model labels failures" with no training and can start at once. B is the open form that another
 group can repeat. A first test needs no label list: questions whose answer the simulator knows
 (does the robot hold a crate, in which room is it), at 280 px, with 1, 4, and 8 frames.
