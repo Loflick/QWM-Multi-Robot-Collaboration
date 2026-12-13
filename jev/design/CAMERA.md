@@ -336,3 +336,28 @@ The frame rate: at most 4 Hz, because one step is 0.25 s. The notes page uses 1 
 7. The hues after crate_2 have no palette check. Who runs the check, and with which tool? Open.
 8. Where to store the frames: answered by the main session. The states are stored, and a picture
    is rendered on request.
+
+## 15. State of the build (2026-12-13)
+
+`qwm/camera.py` and `tests/test_camera.py` exist. The ten criteria of section 10 pass: 10 tests on
+the CPU, and criterion 4 (CPU against GPU) on the RTX 5090 of the first machine. Measured on the
+CPU with 2 threads: 64 scenes at 128 pixels take 145 ms, which is 2.27 ms for each frame.
+
+`camera_view.png` shows two scenes of the car on the layout `door` after 40 scripted steps. The
+columns are 64, 128, and 224 pixels, scaled to one size. In the upper row the car tows crate 0,
+and the dark rim marks the held crate.
+
+![Two scenes at 64, 128, and 224 pixels](camera_view.png)
+
+Corrections and choices of the build:
+
+- Section 11 gives the robot body as 2.4 pixels wide at 64 pixels. The calculation gives 3.05.
+- A disc is "too small" when its diameter is below `min_feature_px` pixels. Only shown discs are
+  checked.
+- The code also raises `ValueError` for four cases that section 9 does not name: frames of
+  `render_clip` that are empty or have different leading shapes, a `length` of `clip_index` that
+  is not an integer type, an unknown handle, and a record with missing keys.
+- `state()` of the world gives `walls` with no scene axis. A caller must not pass it as a frame.
+- Known limit: at 64 pixels the ramp of one pixel at the arena edge looks like a grey frame.
+- Known limit: the draw list of Deliver takes the cosine and the sine of the heading on the
+  batch. On another CPU these can differ in the last bit, so criterion 8 can fail there.
