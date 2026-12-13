@@ -1,8 +1,8 @@
 # SECOND IDEA: robot simulation data from Wi-Fi sensing of people at home
 
 **Status on 2026-12-13: an idea of Munish, recorded as the second idea. Nothing is built. A search
-of prior work ran (section 3): the join was not found, and each part exists by itself. This file is the place to come back to when the labels work does not give a
-result.**
+of prior work ran (section 3): the join was not found, and each part exists by itself. This file
+is the place to come back to when the labels work does not give a result.**
 
 ## 1. What this file is for
 
