@@ -2,8 +2,10 @@
 
 Status on 2026-12-12: the build exists and its tests pass (sections 10 and 12.6). Two runs of plain
 training with seed 0 ended: the open arena (section 11) and the layout `door` with walls and pillars
-(section 13). The failed scenes of the car are drawn on a page (section 13.3). `LABELS.md` section 8
-holds the decision for this world, the five bodies, and the five tasks. This document is the specification of the first build: the
+(section 13). The failed scenes of the car are drawn on a page (section 13.3). A review of the code
+ended and its fixes are in (section 13.4). A longer training of the car and a measurement of each
+action rule ran (sections 13.5 and 13.6). `LABELS.md` section 8 holds the decision for this world, the
+five bodies, and the five tasks, and its section 9 holds the open questions before the next build. This document is the specification of the first build: the
 world, the five bodies, the task Deliver, and its scripted controllers. The other four tasks, the camera,
 the labels, and the loop are not in this build.
 
@@ -722,3 +724,64 @@ What this means for sections 13.2 and 13.3. The numbers are correct for their ac
 failed scenes of the car are failures of the search with the critic. They are not a measure of what
 the policy learned. A measurement of each action rule on the 2,048 scenes of the report is in
 section 13.6.
+
+### 13.6 The longer training of the car, and each action rule on the scenes of the report
+
+Munish on the failed scenes of the car (2026-12-12): "Honestly from what I can tell with these car
+scenes, more training would solve it. It's not because of a form factor or anything. It looks like
+it's just trying to drive through a wall." Then: "Run the car training now."
+
+The run: `first_run.sh car` at commit `7f4774e` (the code of section 13.2) with `STEPS=36000`, and
+each other setting equal. It took 64 minutes. The 24 evaluations of its first 12,000 steps equal
+those of the run of section 13.2, so this run repeats that training and adds 24,000 steps.
+`jev/workshop/results/door_long_car_s0.json` holds its numbers.
+
+`jev/workshop/action_rules.py` then measured the best checkpoint of each run with four action rules
+on the 2,048 scenes of the report (seeds 1000 to 1007). The car:
+
+| Action rule | 12,000 steps | 36,000 steps |
+|---|---|---|
+| Mean action of the policy | 0.775 ± 0.011 | 0.886 ± 0.007 |
+| Sampled action | 0.889 ± 0.005 | 0.955 ± 0.004 |
+| Search at depth 2, the critic picks (the rule of section 13.2) | 0.686 ± 0.012 | 0.936 ± 0.003 |
+| Search at depth 2, a random pick between the same candidates | 0.897 ± 0.009 | 0.961 ± 0.004 |
+
+With the rule of section 13.2, 132 scenes fail after 36,000 steps, against 644 after 12,000. 78
+scenes fail in both runs, 54 fail only after 36,000 steps, and 566 fail only after 12,000. The
+evaluation inside the training (mean action) still moves between 0.75 and 0.875 in the last 12,000
+steps, and the best checkpoint is from step 35,000.
+
+The four bodies at 12,000 steps (`jev/workshop/results/action_rules_door_s0.json`):
+
+| Body | Mean action | Sampled action | Search, the critic picks | Search, a random pick |
+|---|---|---|---|---|
+| `omni` | 0.891 ± 0.007 | 0.960 ± 0.005 | 0.943 ± 0.004 | 0.960 ± 0.005 |
+| `diff` | 0.873 ± 0.006 | 0.883 ± 0.008 | 0.933 ± 0.005 | 0.892 ± 0.005 |
+| `car` | 0.775 ± 0.011 | 0.889 ± 0.005 | 0.686 ± 0.012 | 0.897 ± 0.009 |
+| `reach` | 0.643 ± 0.006 | 0.727 ± 0.006 | 0.840 ± 0.011 | 0.741 ± 0.010 |
+
+What the measurements show.
+
+- The reading of Munish holds. A longer training removes most of the car failures of section 13.3:
+  644 go to 132 with the rule of the report.
+- The action rule moves the success of one checkpoint by up to 21 points (`car` at 12,000 steps:
+  0.686 to 0.897).
+- The mean action is the worst rule for three bodies and the second worst for `car`. Noise in the
+  action adds 1 to 11 points.
+- The critic helps `diff` (4 points above a random pick) and `reach` (10 points). It harms `omni`
+  (2 points) and `car` (21 points at 12,000 steps, 2.5 points at 36,000).
+- The measurement of the reviewer on 128 scenes (section 13.5) gave the same order for the car. Its
+  value for the sampled action (0.93) is above the value on 2,048 scenes (0.889).
+
+What they do not show.
+
+- The noise of one training: each run has one seed. The sampled action and the random pick use one
+  set of draws for each scene.
+- Whether `omni`, `diff`, and `reach` gain from a longer training as `car` does.
+- The cause of the harm that the critic does to the car.
+
+For the claim of `LABELS.md` decision 12. With its best rule, a body fails 4 (`omni`), 7 (`diff`), 10
+(`car`), and 16 (`reach`) percent of the scenes after 12,000 steps, and `car` fails 4 percent after
+36,000 steps. So the room above a plain training gets small when the plain training is long and uses
+its best rule. The action rule and the length of the plain training in the comparison are decisions
+of Munish (`LABELS.md` section 9, questions 11 and 12).

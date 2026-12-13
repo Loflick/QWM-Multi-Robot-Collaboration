@@ -284,6 +284,13 @@ some validations. The failed scenes of the car are a page in the repository:
 `workshop/failures/door_car_s0/README.md` (`WORKSHOP.md` section 13.3). Most of these failures have
 one form: the car tows a crate for the other room and ends at the wall, not through the door.
 
+Munish after he saw the scenes (2026-12-12): "Honestly from what I can tell with these car scenes,
+more training would solve it. It's not because of a form factor or anything. It looks like it's just
+trying to drive through a wall." Then: "Run the car training now." This order replaces the order
+above for the car. Result (`WORKSHOP.md` section 13.6): with 36,000 steps the car reaches 0.936 with
+the search, against 0.686 with 12,000 steps. So the reading of Munish holds. The same section shows
+that the way the robot picks its action moves the success of one checkpoint by up to 21 points.
+
 ## 9. Open questions before the build of the loop (review of 2026-12-12)
 
 Munish asked for a review of the base before the build: "I don't want any logical or coding errors. I

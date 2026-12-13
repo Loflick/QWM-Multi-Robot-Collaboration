@@ -1,0 +1,144 @@
+{
+ "bodies": {
+  "omni": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "omni",
+    "QWM_WS_OPTS": "layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "12000",
+    "NOISE": "0.2",
+    "SMOKE": "0",
+    "commit": "7f4774e"
+   },
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.89062,
+     "success_se": 0.00712,
+     "length_on_success": 112.96773
+    },
+    "sample": {
+     "success": 0.96045,
+     "success_se": 0.00535,
+     "length_on_success": 124.71947
+    },
+    "search_critic": {
+     "success": 0.94287,
+     "success_se": 0.0039,
+     "length_on_success": 114.46197
+    },
+    "search_random": {
+     "success": 0.96045,
+     "success_se": 0.00519,
+     "length_on_success": 123.29294
+    }
+   }
+  },
+  "diff": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "diff",
+    "QWM_WS_OPTS": "layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "12000",
+    "NOISE": "0.2",
+    "SMOKE": "0",
+    "commit": "7f4774e"
+   },
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.87256,
+     "success_se": 0.00617,
+     "length_on_success": 127.01472
+    },
+    "sample": {
+     "success": 0.8833,
+     "success_se": 0.00813,
+     "length_on_success": 149.36625
+    },
+    "search_critic": {
+     "success": 0.93311,
+     "success_se": 0.00487,
+     "length_on_success": 131.85458
+    },
+    "search_random": {
+     "success": 0.8916,
+     "success_se": 0.00531,
+     "length_on_success": 147.15393
+    }
+   }
+  },
+  "car": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "car",
+    "QWM_WS_OPTS": "layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "12000",
+    "NOISE": "0.2",
+    "SMOKE": "0",
+    "commit": "7f4774e"
+   },
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.77539,
+     "success_se": 0.01144,
+     "length_on_success": 145.20515
+    },
+    "sample": {
+     "success": 0.88916,
+     "success_se": 0.00484,
+     "length_on_success": 162.71495
+    },
+    "search_critic": {
+     "success": 0.68555,
+     "success_se": 0.01229,
+     "length_on_success": 144.6426
+    },
+    "search_random": {
+     "success": 0.89746,
+     "success_se": 0.00906,
+     "length_on_success": 162.32027
+    }
+   }
+  },
+  "reach": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "reach",
+    "QWM_WS_OPTS": "layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "12000",
+    "NOISE": "0.2",
+    "SMOKE": "0",
+    "commit": "7f4774e"
+   },
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.64307,
+     "success_se": 0.00617,
+     "length_on_success": 159.01539
+    },
+    "sample": {
+     "success": 0.72656,
+     "success_se": 0.00581,
+     "length_on_success": 167.49304
+    },
+    "search_critic": {
+     "success": 0.83984,
+     "success_se": 0.01087,
+     "length_on_success": 155.38136
+    },
+    "search_random": {
+     "success": 0.74121,
+     "success_se": 0.01014,
+     "length_on_success": 166.14839
+    }
+   }
+  }
+ }
+}

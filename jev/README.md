@@ -30,6 +30,9 @@ for the dozer, so the task in this form leaves too few failures to label (`WORKS
 Munish then asked for walls and obstacles. The second run, in the layout `door` (one wall with a door,
 two pillars), gives 0.69 to 0.94 for four bodies and 0.00 for the dozer (`WORKSHOP.md` section 13).
 The failed scenes of the car are on a page with pictures: `workshop/failures/door_car_s0/README.md`.
+A review of the code ended and its fixes are in (`WORKSHOP.md` section 13.4). A training of the car
+that is three times longer reaches 0.94 (section 13.6). The open questions before the build of the
+loop are in `LABELS.md` section 9.
 
 ## Files
 
@@ -40,6 +43,7 @@ The failed scenes of the car are on a page with pictures: `workshop/failures/doo
 | `LABELS.md` | A new idea of Munish of 2026-12-12: a Jev model labels the failures of a robot from a fixed list for the task, and the labels drive a rule file and a practice loop. Record of the talk, with the decisions |
 | `WORKSHOP.md` | The workshop world for the idea of `LABELS.md`: the contract with the learner, five bodies, the task Deliver, scripted controllers, tests, the result of the first run (section 11), the walls and pillars (section 12), and the result of the door run (section 13) |
 | `workshop/first_run.sh`, `workshop/first_run_summary.py`, `workshop/results/` | The run script of the five bodies, the script that collects the numbers of a run, and the numbers of the two runs |
+| `workshop/action_rules.py` | The script that measures a checkpoint with four action rules (mean action, sampled action, search with the critic, search with a random pick) |
 | `workshop/record_scenes.py`, `workshop/failure_page.py`, `workshop/failures/` | The script that records each step of a saved evaluation, the script that draws the failed scenes, and the pages with the pictures (one folder for each body and run) |
 | `LITERATURE.md` | The synthesis: what the literature decides for the design, the baselines to compare against, the nearest prior work for each part of the claim, the points that are not verified, and the reading list |
 | `literature/part_A_class_and_calibration.md` | 44 entries: the System One class, open training recipes, robot uses, calibration of a continuous output |

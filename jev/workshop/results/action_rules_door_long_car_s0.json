@@ -1,0 +1,39 @@
+{
+ "bodies": {
+  "car": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "car",
+    "QWM_WS_OPTS": "layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "36000",
+    "NOISE": "0.2",
+    "SMOKE": "0",
+    "commit": "7f4774e"
+   },
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.88623,
+     "success_se": 0.00682,
+     "length_on_success": 142.84601
+    },
+    "sample": {
+     "success": 0.95459,
+     "success_se": 0.00397,
+     "length_on_success": 159.7543
+    },
+    "search_critic": {
+     "success": 0.93555,
+     "success_se": 0.00256,
+     "length_on_success": 138.36327
+    },
+    "search_random": {
+     "success": 0.96094,
+     "success_se": 0.00391,
+     "length_on_success": 157.36257
+    }
+   }
+  }
+ }
+}
