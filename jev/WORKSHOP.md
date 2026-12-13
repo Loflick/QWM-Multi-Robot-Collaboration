@@ -1042,6 +1042,7 @@ two rules and the selected rule follow from `action_rules.py` when the five bodi
 | Body | Stop | Time | Best checkpoint | Mean action | Search with the critic |
 |---|---|---|---|---|---|
 | `fork` | step 50,500, flat | 95 min | step 40,000 (0.984) | 0.880 +- 0.007 | 0.970 +- 0.005 |
+| `car` | step 39,000, flat | 65 min | step 19,500 (0.996) | 0.910 +- 0.006 | 0.946 +- 0.005 |
 
 The curve of `fork` (mean of the sampled evaluation for each 12,000 steps): 0.557, 0.909, 0.948,
 0.960. The rule stops the training when the last 12,000 steps are 0.0094 above the 12,000 steps
@@ -1049,3 +1050,13 @@ before (limit 0.01). The stop has a success, so decision 22 holds for this body.
 
 A fact for the claim: the plain training brings `fork` to 0.970. The room above the baseline is
 0.030 for this body, that is about 60 failed scenes in 2,048.
+
+The curve of `car`: 0.585, 0.958, 0.976. The last 12,000 steps are 0.0081 above the 12,000 steps
+before. The stop has a success. The room above the baseline is 0.054, about 110 failed scenes.
+
+A limit of the checkpoint choice, seen on `car`: the best checkpoint is from step 19,500, which is
+half of the training. One evaluation has 256 scenes, so its standard error is near 0.01. On a flat
+curve near 0.975 the highest of many evaluations is partly noise. The value 0.996 of that
+evaluation is thus too high as an estimate, and a later checkpoint can be as good or better. The
+rule of the choice does not change without a decision of Munish. A measurement of the last
+checkpoint (`belief.pt`) on the scenes of the rule selection shows the size of this effect.
