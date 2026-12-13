@@ -1027,3 +1027,25 @@ Left as they are, with a question for Munish each.
 - The page of clips describes each body, for example "The arm passes above a wall" for `reach`.
   Is that a hint for the notes, or a fact that a person needs to read a clip? Munish on
   2026-12-13: "Go with 1." (keep the lines). This is `LABELS.md` decision 23.
+
+### 15.5 Result of the baseline run (in work)
+
+The run folder is `runs/workshop_plain/` (not in git). The run uses the commit `224ed82`. This
+commit is older than the rule of decision 22, so the check "a flat stop has a success" is done by
+hand for each body. This section gets one row when a body ends.
+
+The columns: the step and the cause of the stop; the best checkpoint by the sampled evaluation on
+the 256 scenes of the checkpoint selection; the success of that checkpoint on the 2,048 scenes of
+the rule selection (seeds 3000 to 3007) with the two rules that `first_run.sh` measures. The other
+two rules and the selected rule follow from `action_rules.py` when the five bodies are done.
+
+| Body | Stop | Time | Best checkpoint | Mean action | Search with the critic |
+|---|---|---|---|---|---|
+| `fork` | step 50,500, flat | 95 min | step 40,000 (0.984) | 0.880 +- 0.007 | 0.970 +- 0.005 |
+
+The curve of `fork` (mean of the sampled evaluation for each 12,000 steps): 0.557, 0.909, 0.948,
+0.960. The rule stops the training when the last 12,000 steps are 0.0094 above the 12,000 steps
+before (limit 0.01). The stop has a success, so decision 22 holds for this body.
+
+A fact for the claim: the plain training brings `fork` to 0.970. The room above the baseline is
+0.030 for this body, that is about 60 failed scenes in 2,048.
