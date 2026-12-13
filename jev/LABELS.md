@@ -57,6 +57,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 22 | The stop rule of a training | A training needs success before it can stop. | "We do need a success before training can stop." (2026-12-13) |
 | 23 | The page of clips for the notes | The page keeps one short line on how each body works. | "Go with 1." (2026-12-13; option 1 of Claude was to keep the lines, because they say how a robot works and not what went wrong, and both persons read the same lines) |
 | 24 | The small room above the baseline | The task stays as it is. A larger scale follows only after a positive result. | "Let's keep the small room, we can always scale up if we get positive results" (2026-12-13; the answer to point 1 of section 10.5) |
+| 25 | Which model predicts the move for the read-out of decision 19 | The small motion model (`move_action` of `readout.py`). The present pose is the pose that the robot observes. | "It has to be B." (2026-12-13; B in the table of Claude of that day was the small motion model, and A was the world model of the planner. A run with A as a comparison is not decided. Munish wants an answer to the objection that the motion model is a second model beside the planner.) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -509,7 +510,7 @@ Where the label method of section 10.3 stands:
 
 Point 1 is answered by decision 24 (2026-12-13): the task stays as it is. The count of report
 scenes and the form of the claim (a gain in success, or the share of the failures that the labels
-remove) are not decided. Point 2 is open.
+remove) are not decided. Point 2 is answered by decision 25 (2026-12-13): the small motion model.
 
 The two points as Claude wrote them on 2026-12-13:
 
