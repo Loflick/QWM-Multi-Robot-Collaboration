@@ -507,3 +507,9 @@ Known limit: strict contact can send a constant action back at each step. So a r
 a held part into a wall face or a corner with one fixed action does not move. The scripts of reach
 and fork did this in 1 and 2 of 256 scenes on seed 21, for more than 300 steps. A policy must
 change its action to leave such a pose. The core does not repair it.
+
+Where the change is: commit `af6ae28`. That commit has the title "Jev probe: first results with
+the real service", because the files of this fix were staged when the Jev result was committed.
+The title does not name the fix; this paragraph does. Check after the commit, on the CPU: the
+golden test, the kit tests, and the Build tests pass (140 tests). The Deliver world is unchanged
+bit for bit, so the Deliver, Route, Cook, and Fetch runs do not depend on this commit.
