@@ -1,6 +1,7 @@
 # Cook: the cooking task of the workshop world
 
-Status on 2026-12-13: design. Not built. No learner has trained on it.
+Status on 2026-12-13: built (`qwm/workshop_tasks/cook.py`, `tests/test_task_cook.py`, section 15). No
+learner has trained on it.
 
 Source: `LABELS.md` section 8.4: "Ingredient A to the pot, then ingredient B, wait until it is done
 and not longer, bring the dish to the counter." The chain follows the cooking chain of Overcooked
@@ -34,7 +35,7 @@ The pot gap gives the car room to tow a crate 0.85 m past the pot and to turn. I
 FD2 cannot express a gap for each point, the core sampler needs that feature.
 
 Measured (a stand-alone copy of the sampler, 4,096 scenes, this order of points): 8.8 % of the
-scenes need a second sampling round. The core allows 50 rounds (`WORKSHOP.md` section 12.4). Mean
+scenes need a second sampling round. The build measured 9.5 % with the core sampler (section 15). The core allows 50 rounds (`WORKSHOP.md` section 12.4). Mean
 distances: robot to A 4.00 m, A to pot 4.32 m, B to pot 4.39 m, pot to counter 4.34 m. The pot
 and the counter are in different rooms in 60 % of the scenes.
 
@@ -129,13 +130,13 @@ Measured: one Deliver leg with 1 crate in the layout `door` with 2 pillars, scri
 Estimate for Cook: fetch A, carry A, fetch B, carry B, latch the dish (about 3 steps), wait
 `T_COOK`, carry the dish. The legs are scaled to the measured Cook distances of section 2.
 
-| Body | Mean steps (estimate) |
-|---|---|
-| `omni` | 119 |
-| `diff` | 124 |
-| `car` | 120 |
-| `reach` | 144 |
-| `fork` | 151 |
+| Body | Mean steps (estimate) | Measured by the build (section 15) |
+|---|---|---|
+| `omni` | 119 | 115.5 |
+| `diff` | 124 | 120.1 |
+| `car` | 120 | 123.0 |
+| `reach` | 144 | 135.4 |
+| `fork` | 151 | 154.6 |
 
 The 90th percentile is near 210 steps (estimate). The horizon of 300 gives about 1.4 times that.
 
@@ -312,3 +313,45 @@ Generic flags that the core gives: link break, knock (a free crate moved by cont
    `LABELS.md` section 8.4 does not name. Open.
 4. Must the pot and the counter be in different rooms? By FD7 this is a constant of the task
    file. Its value is open.
+
+## 15. State of the build
+
+Built on 2026-12-13 on the kit of `KIT.md`, with no change of a core file. The constants are the
+values of section 3. The open questions of section 14 keep their defaults.
+
+Measured: the shared script, the run options of section 2, 256 scenes, seed 1, the first end of
+each scene. Steps: the mean count of the solved scenes. Faults: the shares of wrong order, raw,
+and burnt.
+
+| Body | Success, no noise | Faults, no noise | Steps | Success, noise 0.2 | Faults, noise 0.2 | Steps |
+|---|---|---|---|---|---|---|
+| `omni` | 0.992 | 0 | 115.5 | 0.992 | 0 | 123.8 |
+| `diff` | 0.965 | 0 | 120.1 | 0.965 | 0 | 131.0 |
+| `car` | 1.000 | 0 | 123.0 | 0.988 | raw 0.012 | 136.1 |
+| `reach` | 0.957 | 0 | 135.4 | 0.906 | raw 0.070 | 149.3 |
+| `fork` | 1.000 | 0 | 154.6 | 1.000 | 0 | 170.7 |
+
+- The car (section 8): no raw dish with no noise, so TAKE needs no reverse rule. With noise 0.2,
+  3 of 256 dishes are raw. Each raw dish of the car and of `reach` leaves the pot while the robot
+  holds it in TAKE, 12 to 20 steps into the wait. The speed cap does not cap the noise or the
+  turn, so the noise turns the arm and moves the dish (1.2 m arm for `reach`).
+- The scenes with no success and no fault end at the horizon. Most of them stop in stage 0, 1, or
+  4, on a leg, as in Deliver.
+- Layout: 4,096 resets keep each gap of section 2. 9.5 % of the scenes need a second sampling
+  round (section 2 gives 8.8 % from a copy of the sampler).
+- The dish that appears under the robot centre stays within 0.55 m of the pot for each body.
+
+Choices of the build that this file did not fix:
+
+- An ingredient that goes off rests at the pot centre. The task moves it there, not the core.
+- `entered_by_push` also fires for B that enters an empty pot without a release (the wrong order
+  of section 9, "B knocked in").
+- The event flags are one task tensor `events` [E, 13] and `event_crate` [E]. `extra_state` gives
+  each flag by name, and `event_crate` and `event_place` for `latch_on`, `latch_off`, and
+  `drop_miss`.
+- The colours of section 12 are a table `PAINT` in the task file. They have no palette check.
+- The map `door` uses the constants `WALL_HALF` and `DOOR_HALF` of the task file. Cook reads no
+  field outside CORE_FIELDS, so `door_half` or `wall_half` in the run options raises ValueError.
+
+Open: the core gives no generic flags (link break, knock, blocked) of section 11. A later step of
+the core or of the label tool must add them.
