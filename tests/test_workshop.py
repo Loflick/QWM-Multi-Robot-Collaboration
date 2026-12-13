@@ -11,7 +11,8 @@ from qwm.buffer import Buffer
 from qwm.rlpd import Agent, RLPDConfig
 from qwm.rollout import Runner
 from qwm.search import SearchConfig
-from qwm.workshop import BODIES, LOCAL_DIM, TARGET_DIM, WorkshopConfig, WorkshopEnv
+from qwm.workshop import BODIES, TARGET_DIM, WorkshopConfig, WorkshopEnv
+from qwm.workshop_tasks.deliver import LOCAL_DIM
 from qwm.workshop_script import WorkshopScript
 
 # The tests run on the CPU, so that they do not disturb a training on the GPU.
@@ -159,10 +160,10 @@ def test_a_robot_knocks_a_free_crate_out_of_its_bay():
     place(env, (0.0, 0.0, 0.0), (1.0, 0.0), bay=(1.0, 0.0))
     env.crates[:, 1] = torch.tensor([-3.0, -3.0])
     env.bays[:, 1] = torch.tensor([3.0, 3.0])
-    assert bool(env.in_bay()[:, 0].all())
+    assert bool(env.task.in_bay(env)[:, 0].all())
     for _ in range(4):
         env.step(act(env, 1.0, 0.0))
-    assert not bool(env.in_bay()[:, 0].any())
+    assert not bool(env.task.in_bay(env)[:, 0].any())
 
 
 def test_success_needs_a_release():

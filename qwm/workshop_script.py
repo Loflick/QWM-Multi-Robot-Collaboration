@@ -1,7 +1,8 @@
 """Scripted controllers for the workshop world (jev/WORKSHOP.md section 7).
 
 One routine for each handle: grip and tow. Each routine is a function of the present state of
-the world.
+the world. The script reads the subgoal of the task (jev/design/KIT.md section 11): CARRY uses the
+routine of the handle, and GO, WAIT, TAKE, and CUSTOM change the rows of their kind.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import torch
 from torch import Tensor
 
 from qwm.workshop import WorkshopEnv, heading_vec, rotate
+from qwm.workshop_tasks.base import CUSTOM, GO, TAKE, WAIT, ScriptTools, Subgoal
 
 RELEASE_AT = 0.15  # grip: let go when the crate is this near to its bay (the bay accepts 0.35 m)
 TOW_RELEASE = 0.25  # tow: let go when the crate is this near to its bay
@@ -22,6 +24,7 @@ ESCAPE_STEPS = 6  # it then lets go of its crate and moves away for these steps
 TOW_TURNS = (0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0)  # degrees, in the order of the tries
 FORK_TURN = 0.6  # fork: the share of the top speed at the steering limit
 FORK_ROOM = 0.1  # fork: a point this near to the turn circle counts as inside it
+GO_STOP = 0.25  # car and fork: GO stops this near to its point
 FORK_BACK = 1.15  # fork: with a crate in its bay nearer than this ahead, a turn pushes that crate out
 
 
@@ -59,6 +62,7 @@ class WorkshopScript:
         else:
             self._clear_hold = max(self._clear_free, cfg.crate_radius + 0.15)
         self._graphs: dict[float, tuple[Tensor, Tensor]] = {}
+        self._sub: Subgoal  # the subgoal of the present call of act()
         # Memory of the jam rule: the place where the count started, the count, the steps of the
         # escape that remain, and the count of the jams of the scene.
         self._ref = torch.zeros(env.num_envs, 2, device=env.device)
@@ -67,25 +71,113 @@ class WorkshopScript:
         self._jams = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
 
     def act(self) -> Tensor:
-        routine = {"grip": self._grip, "tow": self._tow}[self.env.body.handle]
-        action = routine()
-        if self.env._static:
+        """Return the action [E, 1, 3] for the subgoal of the task (KIT.md section 11).
+
+        So that Deliver does not change, the script computes a kind other than CARRY only when some
+        row has that kind, and applies the speed cap only when some speed is below 1."""
+        env = self.env
+        sub = self._sub = env.task.subgoal(env)
+        routine = {"grip": self._grip, "tow": self._tow}[env.body.handle]
+        action = routine()  # the CARRY path, for every row
+        kind = sub.kind
+        holding = env.held >= 0
+        if bool((kind == GO).any()):
+            action = torch.where((kind == GO)[:, None], self._go(sub.point), action)
+        if bool((kind == WAIT).any()):
+            wait = self._still_action(torch.where(holding, 1.0, -1.0))
+            action = torch.where((kind == WAIT)[:, None], wait, action)
+        if bool((kind == TAKE).any()):
+            take = (kind == TAKE) & holding
+            action = torch.where(take[:, None], self._still_action(torch.ones_like(kind, dtype=action.dtype)), action)
+        if bool((kind == CUSTOM).any()):
+            action = torch.where((kind == CUSTOM)[:, None], self._custom(), action)
+        if env._static:
             action = self._unjam(action)
+        if bool((sub.speed < 1).any()):
+            action = self._cap(action, sub.speed)
         if self.noise > 0:
             action = action + self.noise * torch.randn(action.shape, device=action.device, generator=self._gen)
         return action.clamp(-1.0, 1.0)[:, None, :]
 
     # ---- shared ---------------------------------------------------------------------------
 
-    def _scene(self) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
-        """Return the robot position and heading, the target crate and its bay, the mask of the
-        other crates [E, N], and the holding flag."""
+    def _still_action(self, hold: Tensor) -> Tensor:
+        """Return zero motion with the hold value hold [E]."""
+        zero = torch.zeros_like(hold)
+        return torch.stack((zero, zero, hold), dim=-1)
+
+    def _custom(self) -> Tensor:
+        """Return the action [E, 3] of the method script of the task, for the rows of kind CUSTOM."""
         env = self.env
-        target = env._target()
-        crate = env.crates[env._rows, target]
-        bay = env.bays[env._rows, target]
-        others = torch.arange(env.cfg.num_crates, device=env.device)[None, :] != target[:, None]
-        return env.robot[:, :2], env.robot[:, 2], crate, bay, others, env.held >= 0
+        script = getattr(env.task, "script", None)
+        if script is None:
+            raise RuntimeError(
+                f"Task {env.task.name!r} gave the subgoal kind CUSTOM, but it has no method script. "
+                "No action was made. Define script(env, tools) in the task, or do not give CUSTOM."
+            )
+        action = script(env, ScriptTools(self))
+        if action.shape != (env.num_envs, 3):
+            raise RuntimeError(
+                f"Task {env.task.name!r}: script() returned shape {tuple(action.shape)}, not ({env.num_envs}, 3). "
+                "No action was made. Fix script() of the task."
+            )
+        return action
+
+    def _cap(self, action: Tensor, speed: Tensor) -> Tensor:
+        """Cap the drive of each row at its speed [E] (0 to 1). The turn and the steering do not change."""
+        speed = speed.clamp(0.0, 1.0)
+        if self.env.body.drive == "omni":
+            length = torch.linalg.vector_norm(action[:, :2], dim=-1, keepdim=True)
+            move = action[:, :2] * (speed[:, None] / length.clamp(min=1e-6)).clamp(max=1.0)
+        else:
+            move = torch.cat((torch.minimum(torch.maximum(action[:, :1], -speed[:, None]), speed[:, None]), action[:, 1:2]), dim=-1)
+        capped = torch.cat((move, action[:, 2:]), dim=-1)
+        return torch.where((speed < 1)[:, None], capped, action)
+
+    def _go(self, point: Tensor) -> Tensor:
+        """Return the action [E, 3] that drives the robot to point [E, 2] with the latch off."""
+        env = self.env
+        body, cfg = env.body, env.cfg
+        xy, theta = env.robot[:, :2], env.robot[:, 2]
+        free = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+        routed = self._route_held(xy, point, free)
+        way = self._detour(xy, routed, env.crate_on, body.radius + cfg.crate_radius + 0.2)
+        release = -torch.ones_like(theta)
+        if body.drive == "omni":
+            line = way - xy
+            dist = torch.linalg.vector_norm(line, dim=-1, keepdim=True)
+            vel = line / dist.clamp(min=1e-6) * (dist / 0.3).clamp(max=1.0)
+            return torch.cat((vel, release[:, None]), dim=-1)
+        if body.drive == "diff":
+            forward, turn = self._goto(xy, theta, way)
+            return torch.stack((forward, turn, release), dim=-1)
+        # car and fork: as the far branch of the tow routine. The speed falls near the point.
+        line = way - xy
+        err = wrap(torch.atan2(line[:, 1], line[:, 0]) - theta)
+        forward = (torch.linalg.vector_norm(point - xy, dim=-1) / 0.5).clamp(max=1.0)
+        steer = (2.0 * err).clamp(-1.0, 1.0)
+        # A forward arc does not reach a point inside the turn circle, so the car circles it. The car
+        # then reverses with the steering at the other limit, so that its heading turns to the point.
+        side = torch.where(err >= 0, 1.0, -1.0)
+        ahead = heading_vec(theta)
+        left = torch.stack((-ahead[:, 1], ahead[:, 0]), dim=-1)
+        turn_radius = cfg.wheel_base / math.tan(body.turn)
+        centre = xy + (side * turn_radius)[:, None] * left
+        inside = torch.linalg.vector_norm(way - centre, dim=-1) < turn_radius + FORK_ROOM
+        forward = torch.where(inside, -FORK_TURN * torch.ones_like(forward), forward)
+        steer = torch.where(inside, -side, steer)
+        # Near the point the car stops, so that it does not circle the point.
+        arrived = torch.linalg.vector_norm(point - xy, dim=-1) < GO_STOP
+        forward = torch.where(arrived, torch.zeros_like(forward), forward)
+        return torch.stack((forward, steer, release), dim=-1)
+
+    def _scene(self) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
+        """Return the robot position and heading, the subgoal crate and its drop point, the mask of
+        the other present crates [E, N], and the holding flag."""
+        env, sub = self.env, self._sub
+        crate = env.crates[env._rows, sub.crate]
+        others = (torch.arange(env.num_crates, device=env.device)[None, :] != sub.crate[:, None]) & env.crate_on
+        return env.robot[:, :2], env.robot[:, 2], crate, sub.point, others, env.held >= 0
 
     def _detour(self, xy: Tensor, way: Tensor, active: Tensor, clearance: Tensor | float) -> Tensor:
         """Return `way`, or a point that goes round the first active crate or the first pillar on the
@@ -93,9 +185,9 @@ class WorkshopScript:
         env, cfg = self.env, self.env.cfg
         pillars = env.pillars.shape[1]
         discs = torch.cat((env.crates, env.pillars), dim=1)
-        active = torch.cat((active, torch.ones(env.num_envs, pillars, dtype=torch.bool, device=env.device)), dim=1)
+        active = torch.cat((active & env.crate_on, torch.ones(env.num_envs, pillars, dtype=torch.bool, device=env.device)), dim=1)
         extra = torch.zeros(discs.shape[1], device=env.device)
-        extra[cfg.num_crates :] = cfg.pillar_radius - cfg.crate_radius
+        extra[env.num_crates :] = cfg.pillar_radius - cfg.crate_radius
         seg = way - xy
         rel = discs - xy[:, None, :]
         t = ((rel * seg[:, None, :]).sum(-1) / (seg * seg).sum(-1).clamp(min=1e-6)[:, None]).clamp(0.0, 1.0)
@@ -141,9 +233,13 @@ class WorkshopScript:
         self._jams = self._jams + jam.to(torch.long)
         side = torch.where(self._jams % 2 == 1, 1.0, -1.0)
         if env.body.drive == "omni":
-            # Move round the crate: the way from the crate to the robot, turned by 100 degrees.
-            crate = env.crates[env._rows, env._target()]
-            out = unit(xy - crate, heading_vec(torch.zeros_like(side)))
+            # Move round the anchor: the subgoal crate (CARRY, TAKE) or the point (GO). The way from
+            # the anchor to the robot, turned by 100 degrees.
+            sub = self._sub
+            anchor = env.crates[env._rows, sub.crate]
+            if bool((sub.kind == GO).any()):
+                anchor = torch.where((sub.kind == GO)[:, None], sub.point, anchor)
+            out = unit(xy - anchor, heading_vec(torch.zeros_like(side)))
             escape = torch.cat((0.6 * rotate(out, side * math.radians(100.0)), -torch.ones_like(side)[:, None]), dim=-1)
         elif env.body.handle == "tow":
             escape = torch.stack((torch.ones_like(side), 0.5 * side, -torch.ones_like(side)), dim=-1)
@@ -154,7 +250,15 @@ class WorkshopScript:
             escape = torch.stack((-0.8 * torch.ones_like(side), 0.8 * side, -torch.ones_like(side)), dim=-1)
         escaping = self._escape > 0
         self._escape = (self._escape - 1).clamp(min=0)
-        return torch.where(escaping[:, None], escape, action)
+        out = torch.where(escaping[:, None], escape, action)
+        calm = (self._sub.kind == WAIT) | (self._sub.kind == TAKE) | (self._sub.kind == CUSTOM)
+        if bool(calm.any()):
+            # The jam rule is off in WAIT, TAKE, and CUSTOM. Its memory restarts in those rows.
+            self._ref = torch.where(calm[:, None], xy, self._ref)
+            self._still = torch.where(calm, torch.zeros_like(self._still), self._still)
+            self._escape = torch.where(calm, torch.zeros_like(self._escape), self._escape)
+            out = torch.where(calm[:, None], action, out)
+        return out
 
     # ---- walls ----------------------------------------------------------------------------
 
@@ -325,10 +429,10 @@ class WorkshopScript:
         # A crate in its bay just ahead of a body with no crate, for example the crate that the body
         # released. A forward arc from here pushes it out of the bay. The body reverses, and its
         # front swings to the side of the point, so that the crate leaves the way.
-        count = cfg.num_crates
+        count = env.num_crates
         rel = rotate(env.crates - xy[:, None, :], -theta[:, None].expand(-1, count))
         width = body.radius + cfg.crate_radius + 0.1
-        near = env.in_bay() & (rel[..., 0] > 0) & (rel[..., 0] < FORK_BACK) & (rel[..., 1].abs() < width)
+        near = self._sub.settled & (rel[..., 0] > 0) & (rel[..., 0] < FORK_BACK) & (rel[..., 1].abs() < width)
         back = near.any(dim=1) & ~holding & (forward > 0)
         swing = -torch.where(torch.where(direct, bearing, err) >= 0, 1.0, -1.0)
         forward = torch.where(back, -FORK_TURN * torch.ones_like(forward), forward)
@@ -355,7 +459,7 @@ class WorkshopScript:
         free_steer = torch.where(backing, (-2.0 * rear_err).clamp(-1.0, 1.0), torch.sign(rear_err))
         if env._static:
             # Round a wall or a pillar the car drives forward to the next point of the way.
-            no_crate = torch.zeros_like(env.in_bay())
+            no_crate = torch.zeros(env.num_envs, env.num_crates, dtype=torch.bool, device=env.device)
             way = self._detour(xy, self._route(xy, crate, self._clear_free), no_crate, body.radius + cfg.crate_radius + 0.2)
             far = (way != crate).any(dim=-1)
             line = way - xy
@@ -396,5 +500,5 @@ class WorkshopScript:
         to_crate = torch.linalg.vector_norm(crate - bay, dim=-1)
         before_bay = turned & (to_car >= 0.4) & (to_crate - to_car >= 0.5)
         goal = torch.where(before_bay[:, None], bay, cands[env._rows, pick])
-        no_crate = torch.zeros_like(env.in_bay())
+        no_crate = torch.zeros(env.num_envs, env.num_crates, dtype=torch.bool, device=env.device)
         return self._detour(xy, self._route(xy, goal, self._clear_hold), no_crate, self._clear_hold + env.cfg.crate_radius)

@@ -1,24 +1,27 @@
-"""The workshop world: one robot of one of five bodies brings crates to bays.
+"""The workshop world: one robot of one of five bodies does one task in a batch of scenes.
 
-The design is jev/WORKSHOP.md. The class keeps the contract of qwm/env.py for a team of one robot,
-so the learner trains on it with no change.
+The design is jev/WORKSHOP.md, and the task seam and the kit are jev/design/KIT.md. The core holds
+the bodies, the drive, the handles, the contacts, the gates, the movers, and the step order. A task
+of qwm/workshop_tasks gives the goal. The class keeps the contract of qwm/env.py for a team of one
+robot, so the learner trains on it with no change.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import math
-from collections.abc import Callable
 from dataclasses import dataclass
 
 import torch
 from torch import Tensor
 
-MAX_CRATES = 3
+from qwm.workshop_tasks import load_task
+from qwm.workshop_tasks.base import Box, Task
+
 MAX_PILLARS = 4
-LOCAL_DIM = 28  # with pillars, the observation has 2 more columns for each pillar
 TARGET_DIM = 6
+CORE_DIM = 10  # columns of local that the core writes, other than the pillars, gates, and movers
 LAYOUT_TRIES = 20
-FALLBACK_RADIUS = 2.2  # the fixed layout puts the crates and the bays on a circle of this radius
 LAYOUT_ROUNDS = 50  # with walls or pillars: how often a scene with no valid layout is sampled again
 MIN_WALL = 0.5  # a part moves up to 0.33 m in a physics step, so a thinner wall lets it pass
 
@@ -61,7 +64,7 @@ class WorkshopConfig:
     carry_slow: float = 0.6
     wheel_base: float = 0.5
     tow_link: float = 0.6
-    layout: str = "open"  # the wall map, a key of LAYOUTS
+    layout: str = "open"  # the wall map, a key of task.layouts
     door_half: float = 1.2  # layout "door": half of the width of the door
     wall_half: float = 0.3  # layout "door": half of the thickness of the wall
     wall_gap: float = 0.8  # the robot, a crate, and a bay keep this distance from each wall and each door
@@ -71,23 +74,23 @@ class WorkshopConfig:
     pillar_radius: float = 0.3
     tow_step: float = 0.25  # with walls: a towed crate moves at most this far to its place in a physics step
     tow_slack: float = 0.15  # with walls: the tow link breaks when it is this much too long
+    task: str = "deliver"  # a module of qwm/workshop_tasks
 
 
-Box = tuple[float, float, float, float]  # x0, y0, x1, y1 in metres
-
-
-def _door_walls(cfg: WorkshopConfig) -> tuple[tuple[Box, ...], tuple[Box, ...]]:
-    """One wall along x = 0 from edge to edge, with a door in its middle."""
-    a, w, d = cfg.arena_half, cfg.wall_half, cfg.door_half
-    return ((-w, d, w, a), (-w, -a, w, -d)), ((-w, -d, w, d),)
-
-
-# One function for each wall map. It returns the walls and the doors. A door is the open box
-# between two walls: nothing stops there, and no point of a scene starts there. A new map is a new entry.
-LAYOUTS: dict[str, Callable[[WorkshopConfig], tuple[tuple[Box, ...], tuple[Box, ...]]]] = {
-    "open": lambda cfg: ((), ()),
-    "door": _door_walls,
-}
+# The fields that every task may set. A task names the other fields that it reads in task.fields.
+CORE_FIELDS = frozenset(
+    {
+        "arena_half", "edge_margin", "min_gap", "crate_radius", "dt", "substeps", "horizon", "carry_slow",
+        "wheel_base", "tow_link", "layout", "wall_gap", "pillar_gap", "num_pillars", "pillar_radius",
+        "tow_step", "tow_slack", "task",
+    }
+)
+# The core tensors of a snapshot. The env adds the names of the task tensors.
+CORE_SAVED = (
+    "robot", "crates", "crate_on", "pillars", "held", "hold_offset", "step_count",
+    "gate_closed", "mover_track", "mover_s", "mover_v", "mover_touch",
+)
+GATE_ROOM = 0.02  # m: a gate closes only when the robot, each present crate, and a tow link keep this distance from its box
 
 
 def heading_vec(theta: Tensor) -> Tensor:
@@ -102,7 +105,7 @@ def rotate(vec: Tensor, theta: Tensor) -> Tensor:
 
 
 class WorkshopEnv:
-    """A batch of Deliver scenes for one body."""
+    """A batch of scenes of one task for one body."""
 
     def __init__(
         self,
@@ -111,50 +114,90 @@ class WorkshopEnv:
         device: str | torch.device = "cuda",
         cfg: WorkshopConfig = WorkshopConfig(),
         seed: int = 0,
+        task: Task | None = None,
     ) -> None:
         if num_envs < 1:
             raise ValueError(f"num_envs must be at least 1, got {num_envs}.")
         if body not in BODIES:
             raise ValueError(f"body must be one of {sorted(BODIES)}, got {body!r}.")
-        if not 1 <= cfg.num_crates <= MAX_CRATES:
-            raise ValueError(f"num_crates must be 1 to {MAX_CRATES}, got {cfg.num_crates}.")
-        if cfg.layout not in LAYOUTS:
-            raise ValueError(f"layout must be one of {sorted(LAYOUTS)}, got {cfg.layout!r}.")
+        if task is None:
+            task = load_task(cfg.task)
+        elif cfg.task != task.name:
+            raise ValueError(f"cfg.task is {cfg.task!r}, but the task object is {task.name!r}. Set cfg.task to {task.name!r}.")
+        self.task = task
+        allowed = CORE_FIELDS | task.fields
+        defaults = WorkshopConfig()
+        foreign = [f.name for f in dataclasses.fields(cfg) if f.name not in allowed and getattr(cfg, f.name) != getattr(defaults, f.name)]
+        if foreign:
+            raise ValueError(
+                f"Task {task.name!r} does not read the fields {foreign}. Keep them at their defaults. "
+                f"Valid fields for this task: {sorted(allowed)}."
+            )
+        if cfg.layout not in task.layouts:
+            raise ValueError(f"layout must be one of {sorted(task.layouts)} for task {task.name!r}, got {cfg.layout!r}.")
         if not 0 <= cfg.num_pillars <= MAX_PILLARS:
             raise ValueError(f"num_pillars must be 0 to {MAX_PILLARS}, got {cfg.num_pillars}.")
-        boxes, doors = LAYOUTS[cfg.layout](cfg)
-        thin = [box for box in boxes if min(box[2] - box[0], box[3] - box[1]) < MIN_WALL]
+        sizes = task.sizes(cfg)
+        if sizes.crates < 1 or sizes.points < 0 or sizes.obs < 0 or sizes.movers < 0:
+            raise ValueError(f"Task {task.name!r} gave the sizes {sizes}. crates must be 1 or more, the others 0 or more.")
+        boxes, doors, gates = task.layouts[cfg.layout](cfg)
+        thin = [box for box in boxes + gates if min(box[2] - box[0], box[3] - box[1]) < MIN_WALL]
         if thin:
-            raise ValueError(f"Each wall must be {MIN_WALL} m thick or more, else a part passes through it. Thin walls: {thin}.")
+            raise ValueError(f"Each wall and gate must be {MIN_WALL} m thick or more, else a part passes through it. Thin boxes: {thin}.")
         self.num_envs, self.cfg, self.device = num_envs, cfg, torch.device(device)
         self.body_name, self.body = body, BODIES[body]
+        self.sizes = sizes
         self.num_robots = 1
         self.types = torch.zeros(1, dtype=torch.long, device=self.device)
-        self.local_dim = self.full_dim = LOCAL_DIM + 2 * cfg.num_pillars
+        self.num_crates, self.num_gates, self.num_movers = sizes.crates, len(gates), sizes.movers
+        self.local_dim = self.full_dim = CORE_DIM + sizes.obs + 2 * cfg.num_pillars + self.num_gates + 4 * self.num_movers
         # Scenes for which the sampler found no place: they got the fixed layout (open arena) or
-        # were sampled again (with walls or pillars).
+        # were sampled again (with walls, gates, or pillars).
         self.fallback_layouts = 0
         self.walls = torch.tensor(boxes, dtype=torch.float32, device=self.device).reshape(-1, 4)
-        self._keep_out = torch.tensor(boxes + doors, dtype=torch.float32, device=self.device).reshape(-1, 4)
-        self._static = bool(boxes) or cfg.num_pillars > 0  # walls or pillars exist
+        self.gates = torch.tensor(gates, dtype=torch.float32, device=self.device).reshape(-1, 4)
+        self._keep_out = torch.tensor(boxes + doors + gates, dtype=torch.float32, device=self.device).reshape(-1, 4)
+        self._static = bool(boxes) or bool(gates) or cfg.num_pillars > 0  # walls, gates, or pillars exist
         self._sides = torch.tensor([[-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0]], device=self.device)
 
-        n = cfg.num_crates
+        n = self.num_crates
         self.robot = torch.zeros(num_envs, 3, device=self.device)
         self.crates = torch.zeros(num_envs, n, 2, device=self.device)
-        self.bays = torch.zeros(num_envs, n, 2, device=self.device)
         self.pillars = torch.zeros(num_envs, cfg.num_pillars, 2, device=self.device)
         self.held = torch.full((num_envs,), -1, dtype=torch.long, device=self.device)
         self.hold_offset = torch.zeros(num_envs, 2, device=self.device)
         self.step_count = torch.zeros(num_envs, dtype=torch.long, device=self.device)
+        # The kit (KIT.md section 5.1): absent crates, gates, and movers. With all crates present, no
+        # gate, and no mover, each of them leaves the arithmetic of Deliver as it was.
+        self.crate_on = torch.ones(num_envs, n, dtype=torch.bool, device=self.device)
+        self.gate_closed = torch.zeros(num_envs, self.num_gates, dtype=torch.bool, device=self.device)
+        v = self.num_movers
+        self.mover_radius = sizes.mover_radius
+        self.mover_track = torch.zeros(num_envs, v, 4, device=self.device)
+        self.mover_s = torch.zeros(num_envs, v, device=self.device)
+        self.mover_v = torch.zeros(num_envs, v, device=self.device)
+        self.mover_touch = torch.zeros(num_envs, v, dtype=torch.bool, device=self.device)
         self._rows = torch.arange(num_envs, device=self.device)
+        task_tensors = task.tensors(self)
+        clash = [name for name in task_tensors if hasattr(self, name) or name in ("generator", "task")]
+        if clash:
+            raise ValueError(f"Task {task.name!r} names tensors that the env already uses: {clash}. Rename them in the task.")
+        for name, value in task_tensors.items():
+            setattr(self, name, value)
         self._gen = torch.Generator(device=self.device)
         self._gen.manual_seed(int(seed))
         # tow: the largest angle of the link from the line straight behind, with the crate at the body.
         touch = self.body.radius + cfg.crate_radius
         cos_limit = (touch**2 - self.body.reach**2 - cfg.tow_link**2) / (2 * max(self.body.reach, 1e-6) * cfg.tow_link)
         self._link_limit = math.acos(max(-1.0, min(1.0, cos_limit))) - 0.02
+        self._SAVED = CORE_SAVED + tuple(task_tensors)
         self._reset_masked(torch.ones(num_envs, dtype=torch.bool, device=self.device))
+        width = self._observe()["local"].shape[-1]
+        if width != self.local_dim:
+            raise ValueError(
+                f"Task {task.name!r}: local has {width} columns, the sizes give {self.local_dim}. "
+                f"Make observe() return sizes().obs = {sizes.obs} columns."
+            )
 
     # ---- geometry -------------------------------------------------------------------------
 
@@ -162,16 +205,6 @@ class WorkshopEnv:
         """Return the grip point (grip) or the hitch (tow) in the world, [E, 2]."""
         sign = -1.0 if self.body.handle == "tow" else 1.0
         return self.robot[:, :2] + sign * self.body.reach * heading_vec(self.robot[:, 2])
-
-    def in_bay(self) -> Tensor:
-        """Return [E, N]: true for a crate whose centre is inside its bay."""
-        return torch.linalg.vector_norm(self.crates - self.bays, dim=-1) < self.cfg.bay_tol
-
-    def _target(self) -> Tensor:
-        """Return [E]: the held crate, else the nearest crate that is not in its bay."""
-        dist = torch.linalg.vector_norm(self.crates - self.robot[:, None, :2], dim=-1)
-        nearest = torch.where(self.in_bay(), torch.full_like(dist, math.inf), dist).argmin(dim=1)
-        return torch.where(self.held >= 0, self.held, nearest)
 
     # ---- reset ----------------------------------------------------------------------------
 
@@ -188,22 +221,41 @@ class WorkshopEnv:
         return torch.linalg.vector_norm(points[..., None, :] - nearest, dim=-1).amin(dim=-1)
 
     def _place(self, count: int) -> tuple[Tensor, Tensor]:
-        """Place the robot, the crates, the bays, and the pillars of `count` scenes, one point after
-        the other. Returns points [count, P, 2] and a mask of the scenes with a point that found no place."""
+        """Place the robot, the task points, and the pillars of `count` scenes, one point after the
+        other. Returns points [count, 1 + P + M, 2] and a mask of the scenes with a point that found no place."""
         cfg = self.cfg
-        points = 1 + 2 * cfg.num_crates + cfg.num_pillars
+        task_points = 1 + self.sizes.points
+        points = task_points + cfg.num_pillars
         limit = cfg.arena_half - cfg.edge_margin
+        regions = self.task.regions(self)
+        gaps = self.task.gaps(self)
+        if gaps is not None:
+            # The gap of a pair is the larger of the gaps of its two points. A pillar uses min_gap.
+            pair_gap = torch.cat((gaps[:, 1].to(self.device), torch.full((cfg.num_pillars,), cfg.min_gap, device=self.device)))
         out = torch.zeros(count, points, 2, device=self.device)
         failed = torch.zeros(count, dtype=torch.bool, device=self.device)
         for p in range(points):
             placed = torch.zeros(count, dtype=torch.bool, device=self.device)
             for _ in range(LAYOUT_TRIES):
-                cand = (torch.rand(count, 2, device=self.device, generator=self._gen) * 2 - 1) * limit
+                draw = torch.rand(count, 2, device=self.device, generator=self._gen)
+                if regions is not None and p < task_points:
+                    box = regions[p].to(self.device)
+                    cand = box[:2] + draw * (box[2:] - box[:2])
+                else:
+                    cand = (draw * 2 - 1) * limit
                 good = ~placed
-                if self.walls.shape[0]:
-                    gap_wall = cfg.pillar_gap if p >= points - cfg.num_pillars else cfg.wall_gap
+                if self._keep_out.shape[0]:
+                    if p >= task_points:
+                        gap_wall = cfg.pillar_gap
+                    elif gaps is not None:
+                        gap_wall = float(gaps[p, 0])
+                    else:
+                        gap_wall = cfg.wall_gap
                     good = good & (self._wall_distance(cand, doors=True) >= gap_wall)
-                if p:
+                if p and gaps is not None:
+                    dist = torch.linalg.vector_norm(cand[:, None, :] - out[:, :p, :], dim=-1)
+                    good = good & (dist >= torch.maximum(pair_gap[:p], pair_gap[p])).all(dim=1)
+                elif p:
                     gap = torch.linalg.vector_norm(cand[:, None, :] - out[:, :p, :], dim=-1).amin(dim=1)
                     good = good & (gap >= cfg.min_gap)
                 out[:, p] = torch.where(good[:, None], cand, out[:, p])
@@ -217,7 +269,8 @@ class WorkshopEnv:
         """Return the points of `count` scenes [count, P, 2] and a mask of the scenes for which the
         first try found no place."""
         out, failed = self._place(count)
-        if self._static and bool(failed.any()):
+        fixed = None if self._static or not bool(failed.any()) else self.task.fallback(self)
+        if (self._static or fixed is None) and bool(failed.any()):
             # The fixed layout does not fit each wall map. Sample the scene again.
             again = failed.clone()
             for _ in range(LAYOUT_ROUNDS):
@@ -229,33 +282,33 @@ class WorkshopEnv:
                 f"The sampler found no layout for {int(again.sum())} scenes in {LAYOUT_ROUNDS} rounds. "
                 "The wall map has no room for the points. Use fewer pillars, a smaller gap, or a larger arena."
             )
-        if bool(failed.any()):
-            points = out.shape[1]
-            # The fixed layout: the robot in the middle, crates and bays in turn on a circle.
-            angle = torch.arange(points - 1, device=self.device) * (2 * math.pi / (points - 1))
-            ring = FALLBACK_RADIUS * heading_vec(angle)
-            order = torch.cat((torch.arange(0, points - 1, 2), torch.arange(1, points - 1, 2))).to(self.device)
-            fixed = torch.cat((torch.zeros(1, 2, device=self.device), ring[order]), dim=0)
-            out = torch.where(failed[:, None, None], fixed[None], out)
+        if fixed is not None:
+            # The fixed layout of the task. The core uses it only with no walls, gates, or pillars.
+            out = torch.where(failed[:, None, None], fixed.to(self.device)[None], out)
         return out, failed
 
     def _reset_masked(self, mask: Tensor) -> None:
         count = int(mask.sum())
         if count == 0:
             return
-        n = self.cfg.num_crates
+        p = self.sizes.points
         points, failed = self._sample_layout(count)
         self.fallback_layouts += int(failed.sum())
         heading = (torch.rand(count, device=self.device, generator=self._gen) * 2 - 1) * math.pi
         if self.body.drive == "omni":
             heading = torch.zeros_like(heading)  # this body has no heading
         self.robot[mask] = torch.cat((points[:, 0], heading[:, None]), dim=-1)
-        self.crates[mask] = points[:, 1 : 1 + n]
-        self.bays[mask] = points[:, 1 + n : 1 + 2 * n]
-        self.pillars[mask] = points[:, 1 + 2 * n :]
+        self.pillars[mask] = points[:, 1 + p :]
         self.held[mask] = -1
         self.hold_offset[mask] = 0.0
         self.step_count[mask] = 0
+        self.crate_on[mask] = True
+        self.gate_closed[mask] = False
+        self.mover_track[mask] = 0.0
+        self.mover_s[mask] = 0.0
+        self.mover_v[mask] = 0.0
+        self.mover_touch[mask] = False
+        self.task.reset(self, mask, points[:, 1 : 1 + p])
         if self._static:
             # The sampler tests the centre of the robot, not each disc of the robot group.
             # Move the robot out now, so that the first step shows no move that no action caused.
@@ -285,27 +338,43 @@ class WorkshopEnv:
             raise ValueError(f"actions hold {bad} values that are not finite. Pass finite values in -1 to 1.")
         cfg = self.cfg
         act = actions.to(self.device, torch.float32).clamp(-1.0, 1.0)[:, 0]
+        self.mover_touch = torch.zeros_like(self.mover_touch)
         self._latch(act[:, 2] > 0)
         for _ in range(cfg.substeps):
+            if self.num_movers:
+                self._move_movers(cfg.dt / cfg.substeps)
             self._physics(act, cfg.dt / cfg.substeps)
-        for name in ("robot", "crates"):
+            if self.num_movers:
+                self._touch_movers()
+        for name in ("robot", "crates", "mover_s"):
             if not bool(torch.isfinite(getattr(self, name)).all()):
                 raise RuntimeError(f"The state tensor {name} holds a value that is not finite. This is a defect of the world.")
 
         self.step_count = self.step_count + 1
-        gap = torch.linalg.vector_norm(self.crates - self.bays, dim=-1).mean(dim=1)
-        terminated = self.in_bay().all(dim=1) & (self.held < 0)
+        failed = self.task.rules(self)
+        if failed.shape != (self.num_envs,) or failed.dtype != torch.bool:
+            raise RuntimeError(
+                f"Task {self.task.name!r}: rules() returned {failed.dtype} of shape {tuple(failed.shape)}, "
+                f"not bool of shape ({self.num_envs},). The step stopped. Fix rules() of the task."
+            )
+        # A failure wins over a success in the same step (FD1).
+        success = self.task.success(self) & ~failed
+        terminated = success | failed
         truncated = (self.step_count >= cfg.horizon) & ~terminated
-        reward = terminated.to(torch.float32)
+        reward = success.to(torch.float32)
+        error, share = self.task.progress(self)
         ended = self._observe()
         info = {
-            "success": terminated,
+            "success": success,
+            "failed": failed,
             "final_local": ended["local"],
             "final_full": ended["full"],
-            "final_pos_error": gap,
-            "final_angle_error": torch.zeros_like(gap),
-            "final_in_bay": self.in_bay().to(torch.float32).mean(dim=1),
+            "final_pos_error": error,
+            "final_angle_error": torch.zeros_like(error),
+            "final_in_bay": share,
         }
+        for name, value in self.task.final(self).items():
+            info[f"final_{name}"] = value
         self._reset_masked(terminated | truncated)
         return self._observe(), reward, terminated, truncated, info
 
@@ -314,7 +383,7 @@ class WorkshopEnv:
         body = self.body
         self.held = torch.where(want, self.held, torch.full_like(self.held, -1))
         dist = torch.linalg.vector_norm(self.crates - self.handle_point()[:, None, :], dim=-1)
-        in_range = dist <= body.catch
+        in_range = (dist <= body.catch) & self.crate_on  # an absent crate is not taken
         nearest = torch.where(in_range, dist, torch.full_like(dist, math.inf)).argmin(dim=1)
         take = want & (self.held < 0) & in_range.any(dim=1)
         self.held = torch.where(take, nearest, self.held)
@@ -393,7 +462,8 @@ class WorkshopEnv:
             if self.body.handle == "tow":
                 self._tow_past_walls(towed)
 
-        free = torch.arange(cfg.num_crates, device=self.device)[None, :] != self.held[:, None]
+        # A free crate takes part in contact: not held and present.
+        free = (torch.arange(self.num_crates, device=self.device)[None, :] != self.held[:, None]) & self.crate_on
         for _ in range(2):
             for centre, radius, active in self._pushers():
                 self._push_out(centre, radius, active[:, None] & free)
@@ -432,18 +502,85 @@ class WorkshopEnv:
         return self._out_of_walls(pos, radius)
 
     def _out_of_walls(self, pos: Tensor, radius: float) -> Tensor:
-        """Return the disc centres pos [E, D, 2] moved out of each wall."""
+        """Return the disc centres pos [E, D, 2] moved out of each wall and then out of each closed gate."""
         for wall in self.walls:
-            lo, hi = wall[:2], wall[2:]
-            line = pos - torch.maximum(torch.minimum(pos, hi), lo)
-            dist = torch.linalg.vector_norm(line, dim=-1, keepdim=True)
-            outside = pos + line / dist.clamp(min=1e-6) * (radius - dist).clamp(min=0.0)
-            # A centre inside the wall leaves by the nearest side.
-            exits = torch.stack((pos[..., 0] - lo[0], hi[0] - pos[..., 0], pos[..., 1] - lo[1], hi[1] - pos[..., 1]), dim=-1)
-            depth, side = exits.min(dim=-1, keepdim=True)
-            inside = pos + self._sides[side[..., 0]] * (depth + radius)
-            pos = torch.where(dist > 1e-6, outside, inside)
+            pos = self._out_of_box(pos, radius, wall)
+        for g in range(self.num_gates):
+            moved = self._out_of_box(pos, radius, self.gates[g])
+            pos = torch.where(self.gate_closed[:, g, None, None], moved, pos)
         return pos
+
+    def _out_of_box(self, pos: Tensor, radius: float, box: Tensor) -> Tensor:
+        """Return the disc centres pos [E, D, 2] moved out of one box [4]."""
+        lo, hi = box[:2], box[2:]
+        line = pos - torch.maximum(torch.minimum(pos, hi), lo)
+        dist = torch.linalg.vector_norm(line, dim=-1, keepdim=True)
+        outside = pos + line / dist.clamp(min=1e-6) * (radius - dist).clamp(min=0.0)
+        # A centre inside the box leaves by the nearest side.
+        exits = torch.stack((pos[..., 0] - lo[0], hi[0] - pos[..., 0], pos[..., 1] - lo[1], hi[1] - pos[..., 1]), dim=-1)
+        depth, side = exits.min(dim=-1, keepdim=True)
+        inside = pos + self._sides[side[..., 0]] * (depth + radius)
+        return torch.where(dist > 1e-6, outside, inside)
+
+    # ---- kit: gates, absent crates, movers ------------------------------------------------
+
+    def _box_distance(self, points: Tensor, box: Tensor) -> Tensor:
+        """Return the distance of each point [..., 2] to the box [4]. It is 0 inside it."""
+        nearest = torch.maximum(torch.minimum(points, box[2:]), box[:2])
+        return torch.linalg.vector_norm(points - nearest, dim=-1)
+
+    def set_gates(self, want: Tensor) -> None:
+        """Open each gate where want [E, G] is false, at the call. Close it where want is true and its
+        box is free of the robot, each present crate, and a tow link. Else the close waits."""
+        expected = (self.num_envs, self.num_gates)
+        if want.shape != expected or want.dtype != torch.bool:
+            raise ValueError(f"set_gates needs bool of shape {expected}, got {want.dtype} of shape {tuple(want.shape)}. No gate changed.")
+        want = want.to(self.device)
+        free = torch.ones(expected, dtype=torch.bool, device=self.device)
+        hitch = self.handle_point()
+        towed = self.crates[self._rows, self.held.clamp(min=0)]
+        towing = (self.held >= 0) & (self.body.handle == "tow")
+        for g in range(self.num_gates):
+            box = self.gates[g]
+            robot_in = self._box_distance(self.robot[:, :2], box) < self.body.radius + GATE_ROOM
+            crate_in = ((self._box_distance(self.crates, box) < self.cfg.crate_radius + GATE_ROOM) & self.crate_on).any(dim=1)
+            share = torch.tensor([0.25, 0.5, 0.75], device=self.device)[None, :, None]
+            link = hitch[:, None, :] + share * (towed - hitch)[:, None, :]
+            link_in = towing & (self._box_distance(link, box) < GATE_ROOM).any(dim=1)
+            free[:, g] = ~(robot_in | crate_in | link_in)
+        self.gate_closed = want & (self.gate_closed | free)
+
+    def set_crates_on(self, on: Tensor) -> None:
+        """Write crate_on [E, N]. The robot lets go of a held crate that becomes absent."""
+        expected = (self.num_envs, self.num_crates)
+        if on.shape != expected or on.dtype != torch.bool:
+            raise ValueError(f"set_crates_on needs bool of shape {expected}, got {on.dtype} of shape {tuple(on.shape)}. No crate changed.")
+        self.crate_on = on.to(self.device).clone()
+        lost = (self.held >= 0) & ~self.crate_on[self._rows, self.held.clamp(min=0)]
+        self.held = torch.where(lost, torch.full_like(self.held, -1), self.held)
+
+    def movers(self) -> Tensor:
+        """Return the mover centres [E, V, 2]: a + s * unit(b - a) on each track."""
+        a, b = self.mover_track[..., :2], self.mover_track[..., 2:]
+        length = torch.linalg.vector_norm(b - a, dim=-1, keepdim=True)
+        return a + self.mover_s[..., None] * (b - a) / length.clamp(min=1e-6)
+
+    def _move_movers(self, h: float) -> None:
+        """Move each mover along its track for a time h. It turns back at each end."""
+        length = torch.linalg.vector_norm(self.mover_track[..., 2:] - self.mover_track[..., :2], dim=-1)
+        s, v = self.mover_s + self.mover_v * h, self.mover_v
+        over = s > length
+        s, v = torch.where(over, 2 * length - s, s), torch.where(over, -v, v)
+        under = s < 0
+        self.mover_s, self.mover_v = torch.where(under, -s, s), torch.where(under, -v, v)
+
+    def _touch_movers(self) -> None:
+        """Mark each mover that overlaps the robot disc or a present crate after a physics step."""
+        centre = self.movers()
+        robot = torch.linalg.vector_norm(centre - self.robot[:, None, :2], dim=-1) < self.body.radius + self.mover_radius
+        dist = torch.linalg.vector_norm(centre[:, :, None, :] - self.crates[:, None, :, :], dim=-1)
+        crate = ((dist < self.cfg.crate_radius + self.mover_radius) & self.crate_on[:, None, :]).any(dim=2)
+        self.mover_touch = self.mover_touch | robot | crate
 
     def _bounded(self, crates: Tensor) -> Tensor:
         """Return the crates [E, N, 2] moved out of the pillars, the walls, and the arena edge."""
@@ -519,7 +656,7 @@ class WorkshopEnv:
 
     def _spread(self, free: Tensor) -> None:
         """Push two free crates that overlap apart, each by half of the overlap."""
-        n = self.cfg.num_crates
+        n = self.num_crates
         for i in range(n):
             for j in range(i + 1, n):
                 line = self.crates[:, j] - self.crates[:, i]
@@ -532,81 +669,79 @@ class WorkshopEnv:
 
     # ---- observation ----------------------------------------------------------------------
 
-    def _target_vectors(self) -> tuple[Tensor, Tensor, Tensor]:
-        """Return for the target crate: crate minus robot, bay minus crate, and the goal vector
-        (to the bay when the robot holds the crate, else to the crate). All [E, 2], in metres."""
-        index = self._target()
-        crate = self.crates[self._rows, index]
-        bay = self.bays[self._rows, index]
-        xy = self.robot[:, :2]
-        goal = torch.where((self.held >= 0)[:, None], bay - xy, crate - xy)
-        return crate - xy, bay - crate, goal
-
     def _observe(self) -> dict[str, Tensor]:
-        cfg, scale, n = self.cfg, self.cfg.arena_half, self.cfg.num_crates
+        cfg, scale = self.cfg, self.cfg.arena_half
         xy, theta = self.robot[:, :2], self.robot[:, 2]
         holding = (self.held >= 0).to(torch.float32)[:, None]
-        _, _, goal = self._target_vectors()
+        _, _, goal = self.task.target(self)
         goal_dir = goal / torch.linalg.vector_norm(goal, dim=-1, keepdim=True).clamp(min=1e-6)
-        per_crate = torch.zeros(self.num_envs, MAX_CRATES, 5, device=self.device)
-        per_crate[:, :n, 0:2] = (self.crates - xy[:, None, :]) / scale
-        per_crate[:, :n, 2:4] = (self.bays - self.crates) / scale
-        per_crate[:, :n, 4] = self.in_bay().to(torch.float32)
-        one_hot = torch.zeros(self.num_envs, MAX_CRATES, device=self.device)
-        one_hot[self._rows, self.held.clamp(min=0)] = holding[:, 0]
         time = (self.step_count.to(torch.float32) / cfg.horizon)[:, None]
         pillars = ((self.pillars - xy[:, None, :]) / scale).flatten(1)
-        local = torch.cat(
-            (xy / scale, heading_vec(theta), holding, goal / scale, goal_dir, per_crate.flatten(1), one_hot, time, pillars),
-            dim=-1,
-        )[:, None, :]
+        parts = [xy / scale, heading_vec(theta), holding, goal / scale, goal_dir, self.task.observe(self), time, pillars]
+        if self.num_gates:
+            parts.append(self.gate_closed.to(torch.float32))
+        if self.num_movers:
+            track = self.mover_track[..., 2:] - self.mover_track[..., :2]
+            vel = self.mover_v[..., None] * track / torch.linalg.vector_norm(track, dim=-1, keepdim=True).clamp(min=1e-6)
+            parts.append(torch.cat(((self.movers() - xy[:, None, :]) / scale, vel / scale), dim=-1).flatten(1))
+        local = torch.cat(parts, dim=-1)[:, None, :]
         comm = torch.ones(self.num_envs, 1, 1, dtype=torch.bool, device=self.device)
         return {"local": local, "full": local, "comm": comm}
 
     def state(self) -> dict[str, Tensor]:
         """Return the physical state and the decoder target of jev/WORKSHOP.md section 6."""
         scale = self.cfg.arena_half
-        to_crate, to_bay, _ = self._target_vectors()
-        in_bay = self.in_bay()
+        vec_a, vec_b, _ = self.task.target(self)
+        _, share = self.task.progress(self)
         decoder_target = torch.cat(
-            (
-                to_crate / scale,
-                to_bay / scale,
-                (self.held >= 0).to(torch.float32)[:, None],
-                in_bay.to(torch.float32).mean(dim=1, keepdim=True),
-            ),
+            (vec_a / scale, vec_b / scale, (self.held >= 0).to(torch.float32)[:, None], share[:, None]),
             dim=-1,
         )[:, None, :]
         # Copies: a step writes into the tensors of the world in place.
-        return {
+        state = {
             "robot": self.robot.clone(),
             "crates": self.crates.clone(),
-            "bays": self.bays.clone(),
+            "crate_on": self.crate_on.clone(),
             "pillars": self.pillars.clone(),
             "walls": self.walls.clone(),
+            "gates": self.gates.clone(),
+            "gate_closed": self.gate_closed.clone(),
+            "movers": self.movers(),
+            "mover_touch": self.mover_touch.clone(),
             "held": self.held.clone(),
-            "in_bay": in_bay,
-            "target": self._target(),
             "decoder_target": decoder_target,
         }
+        state.update(self.task.extra_state(self))
+        return state
 
     # ---- save and restore -----------------------------------------------------------------
 
-    _SAVED = ("robot", "crates", "bays", "pillars", "held", "hold_offset", "step_count")
-
-    def snapshot(self) -> dict[str, Tensor]:
-        """Return a copy of the state of every env, with the state of the random generator."""
-        saved = {name: getattr(self, name).clone() for name in self._SAVED}
+    def snapshot(self) -> dict[str, Tensor | str]:
+        """Return a copy of the state of every env, with the state of the random generator and the task name."""
+        saved: dict[str, Tensor | str] = {name: getattr(self, name).clone() for name in self._SAVED}
         saved["generator"] = self._gen.get_state()
+        saved["task"] = self.task.name
         return saved
 
-    def restore(self, saved: dict[str, Tensor], env_ids: Tensor | None = None) -> None:
+    def restore(self, saved: dict[str, Tensor | str], env_ids: Tensor | None = None) -> None:
         """Write a snapshot back, for every env or for the rows of env_ids.
 
         A restore of every env also restores the random generator, so a scene that starts after the
         restore is the scene that started after the snapshot. A restore of some rows leaves the
         generator as it is, because the rows share it.
         """
+        if saved.get("task") != self.task.name:
+            raise ValueError(
+                f"The snapshot is of task {saved.get('task')!r}, this world runs {self.task.name!r}. "
+                "Restore a snapshot of the same task."
+            )
+        expected = set(self._SAVED) | {"generator", "task"}
+        missing, extra = sorted(expected - set(saved)), sorted(set(saved) - expected)
+        if missing or extra:
+            raise ValueError(
+                f"The snapshot has missing keys {missing} and extra keys {extra}. Expected keys: {sorted(expected)}. "
+                "Restore a snapshot of this world."
+            )
         for name in self._SAVED:
             if saved[name].shape != getattr(self, name).shape:
                 raise ValueError(
