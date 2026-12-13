@@ -18,7 +18,7 @@ from qwm.workshop_script import WorkshopScript
 DEV = "cpu"
 ONE = dataclasses.replace(WorkshopConfig(), num_crates=1)
 ALL = sorted(BODIES)
-HEADING = ["diff", "dozer", "reach"]
+HEADING = ["diff", "reach"]
 
 
 def act(env: WorkshopEnv, a0: float = 0.0, a1: float = 0.0, a2: float = -1.0) -> torch.Tensor:
@@ -152,20 +152,6 @@ def test_a_towed_crate_stays_at_the_link_length():
         link = torch.linalg.vector_norm(env.crates[:, 0] - env.handle_point(), dim=-1)
         assert env.held.tolist() == [0, 0]
         assert torch.allclose(link, torch.tensor(ONE.tow_link), atol=1e-4)
-
-
-def test_a_blade_pushes_and_does_not_pull():
-    env = WorkshopEnv(2, "dozer", DEV, ONE, seed=0)
-    place(env, (0.0, 0.0, 0.0), (1.0, 0.0))
-    for _ in range(6):
-        env.step(act(env, 1.0, 0.0))
-    pushed = env.crates[:, 0].clone()
-    # The crate settles between two discs of the blade, a little off the middle.
-    assert bool((pushed[:, 0] > 1.5).all()) and bool((pushed[:, 1].abs() < 0.2).all())
-    for _ in range(6):
-        env.step(act(env, -1.0, 0.0))
-    assert torch.equal(env.crates[:, 0], pushed)
-    assert bool((env.robot[:, 0] < pushed[:, 0] - 1.5).all())
 
 
 def test_a_robot_knocks_a_free_crate_out_of_its_bay():
@@ -354,7 +340,7 @@ def test_a_towed_crate_does_not_enter_the_body():
 
 @pytest.mark.parametrize(
     "body,layout",
-    [("diff", "open"), ("dozer", "open"), ("diff", "door"), ("dozer", "door"), ("car", "door"), ("fork", "door")],
+    [("diff", "open"), ("diff", "door"), ("car", "door"), ("fork", "door")],
 )
 def test_a_restore_repeats_a_reset(body, layout):
     # With walls, a reset samples a scene again and moves a robot out of a wall, so it draws more
@@ -391,7 +377,7 @@ def test_state_returns_copies():
 
 DOOR = WorkshopConfig(layout="door", arena_half=5.0, horizon=300, num_pillars=2)
 DOOR_BARE = dataclasses.replace(DOOR, num_pillars=0, num_crates=1)
-DOOR_FLOORS = {"omni": 0.9, "diff": 0.9, "car": 0.9, "reach": 0.85, "dozer": 0.05, "fork": 0.9}
+DOOR_FLOORS = {"omni": 0.9, "diff": 0.9, "car": 0.9, "reach": 0.85, "fork": 0.9}
 
 
 def door_wall_distance(points: torch.Tensor, doors: bool = False) -> torch.Tensor:
@@ -475,7 +461,7 @@ def test_the_observation_and_the_decoder_target_hold_their_values(body):
                 rows_free += int(env.held[row] < 0)
         env.step(script.act())
     assert rows_free > 0
-    assert rows_held > 0 or body == "dozer"  # a blade holds no crate
+    assert rows_held > 0
 
 
 def test_bad_wall_settings_raise():
@@ -606,14 +592,16 @@ def test_door_layouts_keep_the_gaps():
     assert env.fallback_layouts < 0.5 * 4096  # these scenes were sampled again
 
 
-def test_a_blade_starts_outside_the_walls_and_the_pillars():
-    env = WorkshopEnv(4096, "dozer", DEV, DOOR, seed=1)
+@pytest.mark.parametrize("body", ALL)
+def test_a_robot_starts_outside_the_walls_and_the_pillars(body):
+    # The comment on the move-out loop in WorkshopEnv._reset_masked states this result.
+    env = WorkshopEnv(4096, body, DEV, DOOR, seed=1)
     _, depth = env._overlap()
-    assert float((depth > 0.01).float().mean()) < 0.002  # a blade between a wall and a pillar can stay
+    assert float(depth.max()) == 0.0
     start = env.robot.clone()
     env.step(torch.zeros(4096, 1, 3))
     moved = torch.linalg.vector_norm(env.robot[:, :2] - start[:, :2], dim=-1)
-    assert float((moved > 0.01).float().mean()) < 0.002
+    assert float(moved.max()) < 1e-6  # the first step shows no move that no action caused
 
 
 @pytest.mark.parametrize("body", ALL)

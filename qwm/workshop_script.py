@@ -1,8 +1,7 @@
 """Scripted controllers for the workshop world (jev/WORKSHOP.md section 7).
 
-One routine for each handle: grip, tow, push. Each routine is a function of the present state of
-the world. Only the push routine keeps a memory: one counter for each scene, which it clears at
-the first step of a scene.
+One routine for each handle: grip and tow. Each routine is a function of the present state of
+the world.
 """
 
 from __future__ import annotations
@@ -15,7 +14,6 @@ from torch import Tensor
 from qwm.workshop import WorkshopEnv, heading_vec, rotate
 
 RELEASE_AT = 0.15  # grip: let go when the crate is this near to its bay (the bay accepts 0.35 m)
-NEAR_BAY = 0.2  # push: stop when the crate is this near to its bay
 TOW_RELEASE = 0.25  # tow: let go when the crate is this near to its bay
 DETOUR = 1.3  # a detour point lies at this factor of the clearance from the crate in the way
 VIEW_MARGIN = 0.1  # a straight way is free when it keeps the clearance less this margin from each wall
@@ -47,11 +45,9 @@ class WorkshopScript:
         self.env, self.noise = env, noise
         self._gen = torch.Generator(device=env.device)
         self._gen.manual_seed(int(seed))
-        self._back = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)  # push routine only
         # Clearance of a way from a wall, for the centre of the robot: without a crate, and with one.
         body, cfg = env.body, env.cfg
-        wide = cfg.blade_half + cfg.blade_radius if body.handle == "push" else body.radius
-        self._clear_free = wide + 0.15
+        self._clear_free = body.radius + 0.15
         if body.drive == "omni":
             # The crate sits at a side of the body. The way is planned for the point between them
             # from which the body and the crate reach equally far: with the share m of the way
@@ -71,7 +67,7 @@ class WorkshopScript:
         self._jams = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
 
     def act(self) -> Tensor:
-        routine = {"grip": self._grip, "tow": self._tow, "push": self._push}[self.env.body.handle]
+        routine = {"grip": self._grip, "tow": self._tow}[self.env.body.handle]
         action = routine()
         if self.env._static:
             action = self._unjam(action)
@@ -402,67 +398,3 @@ class WorkshopScript:
         goal = torch.where(before_bay[:, None], bay, cands[env._rows, pick])
         no_crate = torch.zeros_like(env.in_bay())
         return self._detour(xy, self._route(xy, goal, self._clear_hold), no_crate, self._clear_hold + env.cfg.crate_radius)
-
-    # ---- push -----------------------------------------------------------------------------
-
-    def _push(self) -> Tensor:
-        env = self.env
-        body, cfg = env.body, env.cfg
-        xy, theta = env.robot[:, :2], env.robot[:, 2]
-        ahead = heading_vec(theta)
-        touch = cfg.blade_ahead + cfg.blade_radius + cfg.crate_radius  # centre distance at contact
-        # The end of the blade turns on a circle of this radius. A crate inside it gets a knock
-        # when the robot turns on the spot.
-        sweep = math.hypot(cfg.blade_ahead + cfg.blade_horn, cfg.blade_half) + cfg.blade_radius + cfg.crate_radius
-
-        # A crate in the blade stays the target until it is within NEAR_BAY of its bay. The world
-        # accepts a crate at 0.35 m, and a crate that stops there leaves the bay at a small knock.
-        to_crate = env.crates - xy[:, None, :]
-        bearing = wrap(torch.atan2(to_crate[..., 1], to_crate[..., 0]) - theta[:, None]).abs()
-        in_blade = (torch.linalg.vector_norm(to_crate, dim=-1) < touch + 0.15) & (bearing < 0.5)
-        gap = torch.linalg.vector_norm(env.crates - env.bays, dim=-1)
-        unfinished = in_blade & (gap >= NEAR_BAY)
-        target = torch.where(unfinished.any(dim=1), unfinished.to(torch.float32).argmax(dim=1), env._target())
-        crate = env.crates[env._rows, target]
-        bay = env.bays[env._rows, target]
-        others = torch.arange(cfg.num_crates, device=env.device)[None, :] != target[:, None]
-
-        # With walls the crate goes to the next point of its way round them, then to the bay.
-        aim = self._route(crate, bay, self._clear_free)
-        along_bay = unit(aim - crate, ahead)
-        rel = xy - crate
-        along = (rel * along_bay).sum(-1)
-        lateral = rel[:, 0] * along_bay[:, 1] - rel[:, 1] * along_bay[:, 0]
-        bay_angle = torch.atan2(along_bay[:, 1], along_bay[:, 0])
-        face_err = wrap(bay_angle - theta)
-        aligned = (along < -0.5) & (lateral.abs() < 0.35) & (face_err.abs() < 0.5)
-
-        # Push: the crate moves the way the robot faces, so face the way from the crate to its bay.
-        # A sharp turn sweeps the crate off the blade, so the turn is limited. Near the bay that
-        # direction changes fast, so the robot drives straight there.
-        to_bay = torch.linalg.vector_norm(aim - crate, dim=-1)
-        push_turn = torch.where(to_bay > 0.5, (1.5 * face_err).clamp(-0.5, 0.5), torch.zeros_like(face_err))
-
-        # Else go to the point behind the crate, round the other crates and round the crate itself.
-        point = crate - (sweep + 0.05) * along_bay
-        routed = self._route(xy, point, self._clear_free)
-        way = self._detour(xy, routed, others, sweep + 0.05)
-        way = torch.where((way == routed).all(dim=-1, keepdim=True), self._detour(xy, routed, ~others, sweep), way)
-        forward, turn = self._goto(xy, theta, way)
-        at_point = torch.linalg.vector_norm(point - xy, dim=-1) < 0.15
-        forward = torch.where(at_point, torch.zeros_like(forward), forward)
-        turn = torch.where(at_point, (2.5 * face_err).clamp(-1.0, 1.0), turn)
-
-        forward = torch.where(aligned, torch.ones_like(forward), forward)
-        turn = torch.where(aligned, push_turn, turn)
-
-        # After a delivery the crate sits in the blade. Reverse for three steps, so that the next
-        # turn does not sweep the blade through it. This counter is the only memory of the script.
-        delivered = (in_blade & (gap < NEAR_BAY)).any(dim=1)
-        self._back = torch.where(env.step_count == 0, torch.zeros_like(self._back), self._back)
-        self._back = torch.where(delivered & (self._back == 0), torch.full_like(self._back, 3), self._back)
-        backing = self._back > 0
-        forward = torch.where(backing, -torch.ones_like(forward), forward)
-        turn = torch.where(backing, torch.zeros_like(turn), turn)
-        self._back = (self._back - 1).clamp(min=0)
-        return torch.stack((forward, turn, torch.zeros_like(forward)), dim=-1)

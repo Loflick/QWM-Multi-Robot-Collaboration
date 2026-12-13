@@ -52,7 +52,7 @@ BODIES=("$@")
 [ "${#BODIES[@]}" -gt 0 ] || BODIES=(omni diff car reach fork)
 for body in "${BODIES[@]}"; do
   case "$body" in
-    omni|diff|car|reach|fork|dozer) ;;
+    omni|diff|car|reach|fork) ;;
     *) echo "Unknown body '$body'. Use omni, diff, car, reach, or fork." >&2; exit 2 ;;
   esac
 done

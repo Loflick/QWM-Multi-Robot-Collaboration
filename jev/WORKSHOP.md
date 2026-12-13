@@ -80,8 +80,7 @@ for a restart before the first fault.
 - A control step is 0.25 s and holds 2 physics steps. The horizon is 200 control steps (50 s).
 - Order of one physics step: move the robot by its drive model; move the held crate with it; push the
   robot out of the arena edge, and when a gripped crate is past the edge, move the robot and the crate
-  back together; push each free crate out of the robot (the body disc, the blade discs, and a held
-  crate); push each free crate out of the edge; push free crates apart; push the robot out of each crate
+  back together; push each free crate out of the robot (the body disc and a held crate); push each free crate out of the edge; push free crates apart; push the robot out of each crate
   that could not move. Each contact is a disc against a disc or a disc against the arena edge.
 - The arm of `reach` is not a body in this build. Only the crate at its end touches things.
 
@@ -94,12 +93,17 @@ One table holds each body. A new body is a new row.
 | `omni` | In each direction: velocity = top speed times (a0, a1), and an action vector longer than 1 is cut to length 1, so the top speed is the same in each direction. The heading does not change | 1.5 m/s | none | 0.20 m | grip | Grips a crate whose edge is within 0.15 m of the body, in each direction |
 | `diff` | Forward speed a0, turn rate a1 | 1.5 m/s | 2.0 rad/s | 0.20 m | grip | The grip point is 0.5 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
 | `car` | Forward speed a0, steering a1, wheel base 0.5 m, steering limit 0.6 rad | 1.8 m/s | radius of 0.73 m or more | 0.25 m | tow | The hitch is 0.25 m behind the centre; it takes a crate whose centre is within 0.45 m of the hitch; the crate follows at 0.6 m from the hitch |
-| `dozer` | Forward speed a0, turn rate a1 | 1.2 m/s | 1.6 rad/s | 0.35 m | push | A blade of 5 discs of radius 0.12 m across 1.0 m on a curve: the middle is 0.45 m ahead and the ends are 0.3 m further ahead. No grip. a2 has no effect |
 | `reach` | Forward speed a0, turn rate a1 | 1.0 m/s | 1.5 rad/s | 0.25 m | grip | The grip point is 1.2 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
 | `fork` | As `car`: forward speed a0, steering a1, wheel base 0.5 m, steering limit 0.6 rad | 1.5 m/s | radius of 0.73 m or more | 0.25 m | grip | As `diff`: the grip point is 0.5 m ahead of the centre; it grips a crate whose centre is within 0.2 m of that point |
 
-The grid of the five bodies since 2026-12-13 is `omni`, `diff`, `car`, `reach`, and `fork` (`LABELS.md`
-decision 20, and section 14 of this document). The row of the `dozer` is the body of the first two runs.
+The five bodies since 2026-12-13 are `omni`, `diff`, `car`, `reach`, and `fork` (`LABELS.md` decision
+20, and section 14 of this document).
+
+The first build had the body `dozer` in the place of `fork`: forward speed a0 and turn rate a1, 1.2 m/s,
+1.6 rad/s, a radius of 0.35 m, and a blade of 5 discs of radius 0.12 m across 1.0 m on a curve, with
+no grip. Its handle rule was push: no latch, the blade and the body push a crate by contact. The
+first two runs used it (sections 11 and 13). Its code left the world on 2026-12-13 (section 14.5).
+The sections 10 to 13 are records of that time and still name it.
 
 Rules for a handle.
 
@@ -109,7 +113,6 @@ Rules for a handle.
 - tow: the same latch rule at the hitch. The crate then moves to the point at 0.6 m from the hitch on the
   line from the hitch to the crate. The angle of that line from the line straight behind the robot stops
   at 1.96 rad, where the crate touches the body. With a crate, the top speed is 0.6 times the value of the table.
-- push: no latch. The blade and the body push a crate by contact.
 - Each body pushes a crate that it does not hold by contact with its body disc. So a robot can knock a
   crate out of its bay.
 
@@ -122,7 +125,8 @@ Rules for a handle.
 - Layout: the start of the robot, the crates, and the bays are uniform in the arena, each at 1.8 m or more
   from the arena edge and at 1.1 m or more from each other point of the scene. The sampler places one
   point after the other, with up to 20 tries for a point. The margin from the edge
-  leaves room for the dozer to get behind a crate and for the car to pull past a bay.
+  left room for the dozer of the first build to get behind a crate, and it leaves room for the car
+  to pull past a bay. The value stays, so that the scenes do not change.
 - The heading of the robot at the start is uniform.
 
 ## 6. Observation
@@ -150,7 +154,8 @@ bays.
 ## 7. Scripted controllers
 
 One class, `WorkshopScript(env, noise, seed)`, with `act()` that returns `[E, 1, 3]`. It reads `env.state()`. It
-has one routine for each handle. Each routine works on the nearest crate that is not in its bay.
+has one routine for each handle. Each routine works on the nearest crate that is not in its bay, and
+it keeps no memory. Only the jam rule of section 12.5 keeps counters.
 
 - grip: go to the crate until it is in grip range (a body with a heading turns to face it first), hold,
   move until the crate is within 0.15 m of the bay, release. A body with the drive of a car (`fork`)
@@ -159,11 +164,6 @@ has one routine for each handle. Each routine works on the nearest crate that is
   when the crate is in range of the hitch; drive toward the point 0.85 m past the bay on the line from
   the crate through the bay (the hitch distance plus the link, so that the crate comes to rest on the
   bay); release when the crate is within 0.25 m of the bay.
-- push: go to the point 1.37 m behind the crate on the line from the bay through the crate, turn to face
-  the bay, drive forward with a limited turn until the crate is within 0.2 m of the bay, then reverse for
-  three steps. When the crate is more than 0.35 m off the line, go to the point behind the crate again.
-  The distance of 1.37 m keeps the crate outside the circle that the ends of the blade sweep in a turn
-  on the spot. The reverse needs a counter, which is the only memory of the controllers.
 
 `noise` adds Gaussian noise to the action, as `qwm/scripted.py` does. The controllers have two uses: their
 success shows that the scenes have a solution for each body (`LABELS.md` decision 8), and their episodes
@@ -174,11 +174,11 @@ are the prior data of the learner.
 `tests/test_workshop.py`, on the CPU, each under 60 s.
 
 1. Contract: the shapes and keys of section 2.1 for each body; a bad action raises `ValueError`.
-2. Drive: `omni` moves in each direction; `diff`, `dozer`, and `reach` do not move sideways; the path of
+2. Drive: `omni` moves in each direction; `diff` and `reach` do not move sideways; the path of
    `car` and of `fork` at full steering has a radius within 5 percent of 0.73 m (wheel base divided by
    the tangent of the steering limit), and neither turns on the spot.
-3. Handle: a grip holds and releases; a towed crate stays at 0.6 m from the hitch; a blade pushes a crate
-   forward; a `dozer` that reverses leaves the crate; a robot knocks a free crate out of a bay; a held
+3. Handle: a grip holds and releases; a towed crate stays at 0.6 m from the hitch; a robot knocks a
+   free crate out of a bay; a held
    crate slows `omni`, `diff`, `reach`, `car`, and `fork` to 0.6 of the top speed.
 4. Bounds: at each of 2,000 random steps in 64 scenes, the centre of the robot keeps its radius from the
    arena edge, a crate that the robot does not hold keeps 0.3 m, a held crate passes that limit by at
@@ -433,8 +433,8 @@ starts there. A crate that a robot loses can still end in a door.
   side. This rule is a second memory of the controllers (a place, two counters, and the count of
   the jams of the scene). It is active with walls or pillars only, so the controllers of the open
   arena are as before.
-- push: the script plans the way of the crate, with the half width of the blade as the clearance. It
-  pushes the crate to the next node of that way, and gets behind it again for the next leg.
+- push (the dozer of the first build, removed on 2026-12-13): the script planned the way of the
+  crate, with the half width of the blade as the clearance.
 - tow: with a crate, the car drives to the point past the bay as before. When a wall holds that
   point, the script turns the direction in steps of 30 degrees until the point is free, and the car
   first drives over the bay.
@@ -456,7 +456,7 @@ starts there. A crate that a robot loses can still end in a door.
 4. Layout: in 4,096 resets each point keeps the gaps to the walls, to the doors, and to the other
    points, and no reset raises.
 5. Restore: a snapshot, 50 steps, a restore, and the same 50 actions give equal tensors, pillars
-   included. The same holds across a reset in the layout `door` (`diff`, `dozer`, `car`).
+   included. The same holds across a reset in the layout `door` (`diff`, `car`, `fork`).
 6. Open arena: with the layout `open` and no pillar, 300 random steps give the tensors of the code
    before this change, bit for bit, for each body (checked once against commit `68483fe`).
 7. Script: for each body, the scripted success on 256 scenes of the layout `door` is at or above a
@@ -863,3 +863,21 @@ The tests of section 8 and 12.6 that run for each body run for `fork`. The floor
 layout `door` is 0.9. Tests that name the body: the drive does not turn on the spot and has the turn
 radius; the grip holds and releases; a held crate slows the body; a restore repeats a reset in the
 layout `door`.
+
+### 14.5 The code of the dozer left the world
+
+The same day the body `dozer`, its blade, the handle `push`, and its scripted routine left
+`qwm/workshop.py` and `qwm/workshop_script.py`, with the tests that only they had. The last commit
+with the dozer is `ec7d198`. One agent made the change in its own copy, and the main session read
+each line of it and repeated the checks.
+
+- The states of `omni`, `diff`, `car`, `reach`, and `fork` are equal bit for bit before and after the
+  change: 20 hashes of 320 steps in 64 scenes, with scripted actions with noise and with random
+  actions, in the open arena and in the layout `door`, on the CPU. So a result of a run before the
+  change holds for the code after it.
+- The constants `edge_margin` and `pillar_gap` keep their values. They were set for the dozer, and a
+  new value would change each scene.
+- The reset keeps the loop that moves a robot out of a wall. For the five bodies its shift is 0:
+  the agent measured 61,440 resets for each body in the layout `door`, and the test that was made
+  for the blade now runs for each body with 4,096 scenes. It asserts that no body starts in a wall
+  or a pillar, and that a first step with no action moves no robot.

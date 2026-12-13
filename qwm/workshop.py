@@ -31,7 +31,7 @@ class Body:
     v_max: float  # top speed in m/s
     turn: float  # diff: turn rate in rad/s. car: steering limit in rad. omni: not used.
     radius: float  # body disc in m
-    handle: str  # "grip", "tow", or "push"
+    handle: str  # "grip" or "tow"
     reach: float  # grip: the grip point ahead of the centre. tow: the hitch behind the centre.
     catch: float  # a crate centre within this distance of the grip point or the hitch is in range
 
@@ -40,7 +40,6 @@ BODIES: dict[str, Body] = {
     "omni": Body("omni", 1.5, 0.0, 0.20, "grip", 0.0, 0.65),
     "diff": Body("diff", 1.5, 2.0, 0.20, "grip", 0.5, 0.2),
     "car": Body("car", 1.8, 0.6, 0.25, "tow", 0.25, 0.45),
-    "dozer": Body("diff", 1.2, 1.6, 0.35, "push", 0.0, 0.0),
     "reach": Body("diff", 1.0, 1.5, 0.25, "grip", 1.2, 0.2),
     "fork": Body("car", 1.5, 0.6, 0.25, "grip", 0.5, 0.2),
 }
@@ -51,7 +50,7 @@ class WorkshopConfig:
     """Every constant of the world. The defaults are the values of jev/WORKSHOP.md."""
 
     arena_half: float = 4.5
-    edge_margin: float = 1.8  # room for the dozer to get behind a crate and to turn there
+    edge_margin: float = 1.8  # kept from the first build, so that the scenes do not change
     min_gap: float = 1.1
     crate_radius: float = 0.3
     bay_tol: float = 0.35
@@ -62,16 +61,12 @@ class WorkshopConfig:
     carry_slow: float = 0.6
     wheel_base: float = 0.5
     tow_link: float = 0.6
-    blade_ahead: float = 0.45
-    blade_half: float = 0.5
-    blade_radius: float = 0.12
-    blade_horn: float = 0.3  # how far the ends of the blade lie ahead of its middle
-    blade_discs: int = 5
     layout: str = "open"  # the wall map, a key of LAYOUTS
     door_half: float = 1.2  # layout "door": half of the width of the door
     wall_half: float = 0.3  # layout "door": half of the thickness of the wall
     wall_gap: float = 0.8  # the robot, a crate, and a bay keep this distance from each wall and each door
-    pillar_gap: float = 1.6  # a pillar keeps this distance from them, so that the blade passes each door
+    # A pillar keeps this distance from them. The value is kept from the first build, so that the scenes do not change.
+    pillar_gap: float = 1.6
     num_pillars: int = 0
     pillar_radius: float = 0.3
     tow_step: float = 0.25  # with walls: a towed crate moves at most this far to its place in a physics step
@@ -155,7 +150,6 @@ class WorkshopEnv:
         self._rows = torch.arange(num_envs, device=self.device)
         self._gen = torch.Generator(device=self.device)
         self._gen.manual_seed(int(seed))
-        self._blade = self._blade_offsets()
         # tow: the largest angle of the link from the line straight behind, with the crate at the body.
         touch = self.body.radius + cfg.crate_radius
         cos_limit = (touch**2 - self.body.reach**2 - cfg.tow_link**2) / (2 * max(self.body.reach, 1e-6) * cfg.tow_link)
@@ -163,17 +157,6 @@ class WorkshopEnv:
         self._reset_masked(torch.ones(num_envs, dtype=torch.bool, device=self.device))
 
     # ---- geometry -------------------------------------------------------------------------
-
-    def _blade_offsets(self) -> Tensor:
-        """Return the blade discs in the robot frame, [B, 2]. A body with no blade gets [0, 2]."""
-        cfg = self.cfg
-        if self.body.handle != "push":
-            return torch.zeros(0, 2, device=self.device)
-        # The discs lie on a parabola that opens ahead. Contacts have no friction, so a flat blade
-        # lets a crate slide off its end. The curve holds the crate in the middle.
-        y = torch.linspace(-cfg.blade_half, cfg.blade_half, cfg.blade_discs, device=self.device)
-        x = cfg.blade_ahead + cfg.blade_horn * (y / cfg.blade_half) ** 2
-        return torch.stack((x, y), dim=-1)
 
     def handle_point(self) -> Tensor:
         """Return the grip point (grip) or the hitch (tow) in the world, [E, 2]."""
@@ -274,8 +257,9 @@ class WorkshopEnv:
         self.hold_offset[mask] = 0.0
         self.step_count[mask] = 0
         if self._static:
-            # The sampler tests the centre of the robot. A blade can start inside a wall or a pillar.
+            # The sampler tests the centre of the robot, not each disc of the robot group.
             # Move the robot out now, so that the first step shows no move that no action caused.
+            # For the five bodies the shift is 0 (measured: layout "door", 2 pillars, 61,440 resets each).
             for _ in range(2):
                 shift, _ = self._overlap()
                 self.robot[mask, :2] = self.robot[mask, :2] + shift[mask]
@@ -328,8 +312,6 @@ class WorkshopEnv:
     def _latch(self, want: Tensor) -> None:
         """Release the crate when the robot lets go. Take the nearest crate in range when it holds."""
         body = self.body
-        if body.handle == "push":
-            return
         self.held = torch.where(want, self.held, torch.full_like(self.held, -1))
         dist = torch.linalg.vector_norm(self.crates - self.handle_point()[:, None, :], dim=-1)
         in_range = dist <= body.catch
@@ -359,8 +341,6 @@ class WorkshopEnv:
 
     def _carry(self) -> None:
         """Put the held crate where the handle rule says."""
-        if self.body.handle == "push":
-            return
         holding = self.held >= 0
         index = self.held.clamp(min=0)
         if self.body.handle == "grip":
@@ -381,9 +361,6 @@ class WorkshopEnv:
         """Return the discs of the robot that push a free crate: (centres [E, 2], radius, active [E])."""
         on = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
         discs = [(self.robot[:, :2], self.body.radius, on)]
-        for b in range(self._blade.shape[0]):
-            centre = self.robot[:, :2] + rotate(self._blade[b].expand(self.num_envs, 2), self.robot[:, 2])
-            discs.append((centre, self.cfg.blade_radius, on))
         holding = self.held >= 0
         discs.append((self.crates[self._rows, self.held.clamp(min=0)], self.cfg.crate_radius, holding))
         return discs
@@ -400,18 +377,17 @@ class WorkshopEnv:
         self.robot = torch.cat((xy, self.robot[:, 2:]), dim=-1)
         self._carry()
         holding = self.held >= 0
-        if self.body.handle != "push":
-            index = self.held.clamp(min=0)
-            crate = self.crates[self._rows, index]
-            inside = crate.clamp(-limit_crate, limit_crate)
-            if self.body.handle == "grip":
-                # A gripped crate past the edge moves the robot and the crate back together.
-                over = torch.where(holding[:, None], crate - inside, torch.zeros_like(crate))
-                self.robot = torch.cat((self.robot[:, :2] - over, self.robot[:, 2:]), dim=-1)
-                self._carry()
-            else:
-                # A towed crate stops at the edge. The link takes its length again in the next step.
-                self.crates[self._rows, index] = torch.where(holding[:, None], inside, crate)
+        index = self.held.clamp(min=0)
+        crate = self.crates[self._rows, index]
+        inside = crate.clamp(-limit_crate, limit_crate)
+        if self.body.handle == "grip":
+            # A gripped crate past the edge moves the robot and the crate back together.
+            over = torch.where(holding[:, None], crate - inside, torch.zeros_like(crate))
+            self.robot = torch.cat((self.robot[:, :2] - over, self.robot[:, 2:]), dim=-1)
+            self._carry()
+        else:
+            # A towed crate stops at the edge. The link takes its length again in the next step.
+            self.crates[self._rows, index] = torch.where(holding[:, None], inside, crate)
         if self._static:
             self._settle(before)
             if self.body.handle == "tow":
@@ -478,8 +454,8 @@ class WorkshopEnv:
 
     def _overlap(self) -> tuple[Tensor, Tensor]:
         """Return the move [E, 2] that takes the part of the robot group with the largest overlap out
-        of the walls and the pillars, and the size of that overlap [E]. The group is the body, the
-        blade, and a gripped crate. A towed crate is not a part of it."""
+        of the walls and the pillars, and the size of that overlap [E]. The group is the body and a
+        gripped crate. A towed crate is not a part of it."""
         discs = self._pushers()
         if self.body.handle != "grip":
             discs = discs[:-1]
