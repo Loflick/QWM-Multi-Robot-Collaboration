@@ -41,6 +41,7 @@ loop are in `LABELS.md` section 9.
 | `DESIGN.md` | Problem, hypotheses J0 to J4, environment, the form of the model, experiments E0 to E6 with expected and hoped findings, controls, failure modes, open decisions |
 | `LOGAN.md` | The tasks for the second machine, with the scene format that both machines use |
 | `LABELS.md` | A new idea of Munish of 2026-12-12: a Jev model labels the failures of a robot from a fixed list for the task, and the labels drive a rule file and a practice loop. Record of the talk, with the decisions |
+| `design/` | The design files of 2026-12-13 for the three pieces of `LABELS.md` decision 30: the task seam and the kit, the four new tasks (Route, Fetch, Cook, Build), the fixed camera, and the planner hook for a penalty. Not built yet. `design/README.md` holds the index and the frame decisions |
 | `WORKSHOP.md` | The workshop world for the idea of `LABELS.md`: the contract with the learner, five bodies, the task Deliver, scripted controllers, tests, the result of the first run (section 11), the walls and pillars (section 12), and the result of the door run (section 13) |
 | `workshop/first_run.sh`, `workshop/first_run_summary.py`, `workshop/results/` | The run script of the five bodies, the script that collects the numbers of a run, and the numbers of the two runs |
 | `workshop/action_rules.py` | The script that measures a checkpoint with four action rules (mean action, sampled action, search with a random pick, search with the critic) and selects the rule of each body |

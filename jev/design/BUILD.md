@@ -1,0 +1,326 @@
+# Build: specification of the fourth task of the workshop world
+
+Status on 2026-12-13: design. Not built. No learner has trained on it.
+
+Sources: `LABELS.md` section 8.4 ("Three parts into a frame in the order that keeps the next slot
+free"), `WORKSHOP.md` sections 3, 4, 12, 14, and the frame decisions FD1 to FD10 of 2026-12-13.
+Files (FD10): `qwm/workshop_tasks/build.py`, `tests/test_task_build.py`, this file.
+
+Tags. "Measured" marks a value from a run on the CPU. "Estimate" marks a value with no run.
+Each measured value comes from temporary scripts that are not kept. Those scripts used routines
+that exist only in them: the line follow of the car, the reverse law of the car, the insert of
+each body, and the stage rules. Section 8 holds these routines in full. The build must write
+them again and measure them again.
+
+## 1. Summary
+
+The frame is a narrow channel with one mouth and a dead end. It holds three packed slots in a
+line. Each part belongs to one slot, so the parts must go in from the deepest slot outward. A part
+in the channel closes each deeper slot, because two parts cannot pass each other and a robot
+cannot pass a part. The car cannot place a part by a drive past a slot in any frame form, so it
+reverses the part in on its link.
+
+## 2. Layout (wall map `frame`, in the task file, FD7)
+
+Run options: `task=build,layout=frame,arena_half=5.0,horizon=400,num_pillars=2,edge_margin=1.3`.
+
+Constants of the task (a frozen dataclass, FD7):
+
+| Name | Value | Meaning |
+|---|---|---|
+| `inner_half` | 0.45 m | half of the inner width of the channel (width 0.9 m) |
+| `wall_thick` | 0.6 m | thickness of each side wall |
+| `mouth_x` | 2.0 m | x of the mouth. The channel runs from x = 2.0 to the arena edge x = 5.0 |
+| `slots` | (4.65, 0), (4.05, 0), (3.45, 0) | S3 for part 0, S2 for part 1, S1 for part 2 |
+| `apron` | box (-1.0, -1.6, 2.0, 1.6) | keep-out box in front of the mouth |
+| `stage_grip` | (0.4, 0) | stage point of the centre of omni, diff, reach (measured) |
+| `fork_far` | (-1.0, 0) | start of the straight line of the fork |
+| `car_turn` | (2.6, side * 2.0) | approach point of the car, above or below the frame |
+| `drop` | (-2.0, side * 2.8) | the point where an undo leaves a part |
+
+- Walls: top (2.0, 0.45, 5.0, 1.05) and bottom (2.0, -1.05, 5.0, -0.45). The arena edge is the
+  back wall.
+- Keep-out boxes (no start point): the channel (2.0, -0.45, 5.0, 0.45) and the apron.
+- A part is in a slot when its centre is within 0.35 m of the slot (the bay tolerance). The
+  slots are 0.6 m apart (one part diameter). A part that a robot pushes home rests 0.05 m from
+  its slot. The neck from the mouth to the edge of the S1 part is 1.15 m long.
+- Starts: the robot, three parts, two pillars. The sampler does not sample bays. The edge margin
+  is 1.3 (Deliver keeps 1.8). Each point keeps 0.8 m from the walls and the keep-out boxes and
+  1.1 m from each other point. A pillar keeps 1.6 m (the core rules of `WORKSHOP.md` 12.4).
+- Fallback layout (estimate, the build checks it): robot (-2.5, 0); parts (-2.5, 2.5),
+  (-2.5, -2.5), (1.0, 3.0); pillars (-3.5, 1.2), (-3.5, -1.2).
+
+```
+ 5 +--------------------------------------------+
+   |  start zone        ##################       |
+1.6|      +---apron----+##################       |
+   |      |  stage line >mouth  neck  S1  S2  S3 |
+ 0 |      |  (axis y=0) |  .      (o)  (o)  (o)  |<- x=5 back
+   |      +------------+##################       |
+-5 +--------------------------------------------+
+     -5   -1.0         2.0      3.45 4.05 4.65  5
+```
+
+Why a frame that is open on two sides fails. A car that drives past a slot ends 0.85 m beyond it,
+inside the channel, between two parts or in front of a deeper part. So a through-channel allows one
+placement and no more. A side gap for a body only needs a width of 0.5 to 0.6 m and a turn of
+90 degrees in the channel. The car cannot do that turn.
+
+Why the width is 0.9 m. Two parts need 1.2 m to pass each other, and a part and the smallest body
+need 1.0 m. So nothing passes a part in the channel. An omni beside its part is 1.0 m wide, so the
+part must lead.
+
+## 3. Tensors and kit parts
+
+| Tensor | Shape | Meaning |
+|---|---|---|
+| `bays` | [E, 3, 2] | the constant slots. The reset writes them |
+| `phase` | [E] long | the step of the script chain (section 8). Task tensor, saved (FD8) |
+| `side` | [E] float | +1 or -1: the side of `car_turn` and `drop`. Task tensor, saved (FD8) |
+
+- Kit parts: static wall boxes and bays only. No gate, pad, mover, timer, or absent crate.
+- The stage is derived, not stored: the count of slots filled in order from S3 (0 to 3).
+- `phase` and `side` change only in `script()` (section 8). A learner episode leaves them at 0.
+  They do not change the physics, the observation, or the success.
+
+## 4. Rules of a control step
+
+- The physics are those of Deliver. Nothing fixes a part. The walls and the deeper parts hold it.
+- `rules(env)` returns no failure: each wrong state can be undone (FD1 gives no dead state).
+- A wrong order (measured, 64 scenes, `diff` and `car`, width 0.9, mouth 2.0). Part 2 rests in S1,
+  and the robot brings part 0 in:
+  - Part 2 ends in S3 in 64 of 64 scenes, which is a wrong slot.
+  - Part 0 is never in S3 (0 of 64).
+  - No part passes another part (0).
+- Undo: take the outer part out through the mouth. A grip body grips it and backs out. The car
+  reverses until its hitch catches the part, then drives out. `reach` can also grip a part in the
+  channel over a side wall and slide it along the channel. This does not break the order rule,
+  because a part enters only through the mouth.
+- Each part has one slot. If each part fitted each slot, the next part would push a placed part
+  home, and each order would succeed.
+
+## 5. Ends and budget
+
+- `success(env)`: each part in its own slot and the robot holds none. Reward 1, terminated.
+- Failed end: none (FD1, see section 4). The horizon of 400 steps truncates.
+- `progress(env)`: the mean distance of a part to its slot, and the stage divided by 3.
+- Measured leg (256 scenes; start x in [-3.5, 0.5], |y| in [1.5, 3.8], random heading, part held,
+  no pillar, no other part in the way). Mean control steps to release at the slot:
+
+| Body | Leg to S3 | Leg to S1 |
+|---|---|---|
+| car (mouth 1.6, slots 4.3 and 2.7) | 66 to 68 | 56 to 58 |
+| reach | 59 | 47 |
+| fork | 49 | 42 to 43 |
+| diff | 44 | 36 |
+| omni | 31 | 26 |
+
+- Estimate for a full scene, 3 x (leg + fetch + exit): car 260, reach 260, fork 210, diff 170,
+  omni 125 steps. The full script must measure these values.
+
+## 6. Why each body can do it
+
+- `car`: reverse with the part on the link, guided by the channel (law in section 8).
+  - Measured, staged start (on the axis within 0.15 m, 0.15 rad, link 0.15 rad): 256 of 256
+    reach S1 and S3.
+  - Measured, rough start (x 0.1 to 0.5, y within 0.2, heading pi within 0.25, link within 0.3;
+    gains k 1 to 4, ky 1 to 3): 0.934 to 0.965, with link breaks 0.023 to 0.031.
+  - Measured: a release and a push with the rear of the car gives 0.000 to 0.188. Do not use it.
+- `fork`: it follows the axis toward +x for 3 m before the mouth. Measured: with a grip offset of
+  up to 0.15 m to the side, 256 of 256 for S1 and for S3.
+- `reach`: its base is at the slot minus 1.2, inside the channel (3.45 for S3). The arm passes
+  above the walls, but the part does not. Measured: 256 of 256.
+- `diff`: it turns on the spot at the stage point. Measured: 256 of 256.
+- `omni`: with its part it is 1.0 m wide, which is more than 0.9. So the part must lead, with the
+  offset within about 35 degrees of +x (estimate). It grips from the -x side. Measured, offset
+  0.55 m ahead and up to 0.15 m to the side: 256 of 256.
+
+## 7. Observation and target (FD3)
+
+Task columns, T = 18:
+
+| Columns | Content |
+|---|---|
+| 0:15 | for each part i: part minus robot (2), slot of part i minus part (2), 1 when it is in its slot |
+| 15:18 | one-hot of the held part |
+
+The core adds columns 0:9, the time, and the pillars. Positions are divided by the arena half size.
+
+Definitions:
+- The next part: the part of the deepest slot that does not hold its own part.
+- A blocker: a part with x > `mouth_x` and |y| < 0.45 that is not in its own slot, or that is in
+  its own slot while a deeper slot is empty.
+
+`target(env)`:
+- If the robot holds a part: the target part is the held part. Its goal is its slot if it is the
+  next part, else `drop`.
+- If the robot holds nothing and a blocker exists: the target part is the outermost blocker, and
+  its goal is `drop`.
+- Else: the target part is the next part, and its goal is its slot.
+- vec_a = target part minus robot. vec_b = goal minus target part. goal = the goal when the robot
+  holds the target part, else the target part.
+- The share is the stage divided by 3.
+
+`extra_state(env)`: stage [E], next part [E], blocker [E] (-1 for none), in own slot [E, 3],
+holder of each slot [E, 3] (-1 for none).
+
+## 8. Script chain (FD8 with the kind CUSTOM)
+
+Subgoal kinds: TAKE, GO, and CARRY from the shared script. CUSTOM calls
+`script(env, tools) -> [E, 3]` of the task, with `tools` = route round the walls, steering of a
+heading body, and detour.
+
+In each call, `script()` first moves `phase` by the rules below and sets `side` = sign of the
+robot y (+1 at 0) when phase 0 begins. A reset sets `phase` and `side` to 0.
+
+Notation:
+- theta is the heading. wrap(a) = atan2(sin a, cos a).
+- hp is the hold point: robot + rotate(hold offset, theta).
+- h is the hitch: robot - 0.25 * heading vector.
+- link = angle of (part - h). phi = wrap(link - theta - pi).
+- Release when the part x is at least its slot x - 0.1.
+
+### 8.1 omni
+
+| Phase | Kind | Rule |
+|---|---|---|
+| 0 | GO | point = next part - (0.55, 0) |
+| 1 | TAKE | the next part. It ends when the part is held |
+| 2 | CUSTOM | route of the robot to `stage_grip` round walls and pillars |
+| 3 | CUSTOM | velocity = unit(1.0, -2.0 * part y) * min(1, length / 0.3). Latch on until release |
+| 4 | CUSTOM | release. Move -x to x < 1.4, then phase 0 |
+
+### 8.2 diff and reach
+
+| Phase | Kind | Rule |
+|---|---|---|
+| 0 | TAKE | the next part |
+| 1 | CUSTOM | route to `stage_grip`. Forward 1 when the heading error is below 0.4, else 0 |
+| 2 | CUSTOM | turn: a1 = clip(2.5 * wrap(-theta)), a0 = 0, until abs(theta) < 0.08 |
+| 3 | CUSTOM | insert: err = clip(-1.5 * hp y, -0.3, 0.3) - theta; a0 = 0.7; a1 = clip(2.5 * err) |
+| 4 | CUSTOM | release. Reverse straight to x < mouth_x - reach - 0.5 (not measured), then phase 0 |
+
+The test went to the stage point straight. The build uses the route.
+
+### 8.3 fork
+
+| Phase | Kind | Rule |
+|---|---|---|
+| 0 | TAKE | the next part |
+| 1 | CUSTOM | see the list below |
+| 2 | CUSTOM | release. Reverse straight to x < mouth_x - 1.2 (not measured), then phase 0 |
+
+Phase 1 rules:
+- With x > mouth_x - 2.6 and abs(y) >= 0.5: go to `fork_far`.
+- Else: carrot = (max(x, mouth_x - 3.2) + 1.6, 0).
+- Steer hp to the target: a1 = clip(2 * heading error of hp), a0 = 0.8.
+- Release at the slot.
+
+### 8.4 car
+
+| Phase | Kind | Rule |
+|---|---|---|
+| 0 | TAKE | the next part (the shared tow routine reverses onto it) |
+| 1 | CUSTOM | drive forward to `car_turn` (route), a1 = clip(2 * heading error). Phase 2 within 0.7 m |
+| 2 | CUSTOM | follow the axis: carrot = (min(x, mouth_x - 0.4) - 1.0, 0), a0 = 1, a1 = clip(2 * err) |
+| 3 | CUSTOM | reverse law (below) until release |
+| 4 | CUSTOM | release. Drive forward along -x to x < mouth_x - 1.0 (not measured), then phase 0 |
+
+- Staged (phase 2 to 3): abs(y) < 0.15, abs(wrap(theta - pi)) < 0.15, abs(phi) < 0.15, and
+  x < mouth_x - 1.2. A limit of mouth_x - 2.0 also gave 256 of 256 (measured), and so did a
+  look-ahead of 1.6 in place of 1.0.
+- Reverse law: psi_d = clip(-1.0 * part y, -0.4, 0.4);
+  a1 = clip(-4 * (phi + wrap(link - psi_d)), -1, 1); a0 = -0.6; latch on.
+- At release: a0 = 0 and latch off.
+
+### 8.5 Undo, each body
+
+Phase 5 begins when a blocker exists.
+
+| Step | Kind | Rule |
+|---|---|---|
+| 5 | GO | stage point (car: `car_turn`, then phase 2 of the car with no part) |
+| 6 | CUSTOM | in along the axis to the blocker and latch (car: reverse until the hitch catches) |
+| 7 | CUSTOM | out along the axis with the latch on until the part x < 1.0 |
+| 8 | CARRY | the blocker to `drop`, then phase 0 |
+
+The undo is not measured.
+
+The jam rule of the shared script stays on in GO, CARRY, and CUSTOM.
+
+## 9. Expected failures of a learner (can a penalty on the next 0.5 s act?)
+
+1. The robot takes a wrong part in first. Yes: a penalty on motion toward the mouth with a part
+   that is not the next part.
+2. The robot releases a part short in the neck. Partly: a penalty on backing out while the part
+   is not in its slot.
+3. A jam at a mouth post. Yes: a penalty on the offset from the axis or the heading error in the
+   last 1.5 m before the mouth.
+4. The car jackknifes or breaks the link while it reverses. Yes: a penalty on reverse speed when
+   abs(phi) > 0.4.
+5. The omni grips from the side and cannot enter. Yes: a penalty on the side of approach before
+   the latch.
+6. The robot knocks a placed part out. Yes.
+7. The robot brings parts while a blocker is in the channel. Yes.
+8. A part is dropped in the apron. Weak.
+9. Timeout. No.
+
+## 10. Risks and options
+
+- Risk of a result near 0: the car must learn a skill that Deliver does not have, which is to
+  reverse a towed part. Options that make it easier:
+  - inner width 1.1 (still below 1.2, so two parts cannot pass);
+  - mouth at x = 2.6 (a shorter reverse);
+  - horizon 500.
+- Risk of a result near 1: omni and diff can end near 0.99. Options that make it harder:
+  - assign the parts to the slots at random for each scene (default: fixed);
+  - use the target rule "nearest part" (default: next part);
+  - pillar gap 1.2;
+  - a gate (FD4) that chooses between two frames for each scene.
+
+## 11. Events for written label tests (flags for each step)
+
+- a part entered the channel; it entered out of order
+- released short (in the channel, more than 0.35 m from its slot)
+- a wrong part in a slot [3]; blocked
+- contact with a frame wall, or near a mouth post (the overlap before the settle step)
+- link break while a2 > 0; link angle; reversing
+- knocked [N]; pushed deeper [N]
+- grip angle at the latch; stall; drop in the apron; stage
+
+## 12. Draw list (FD9)
+
+- Walls as boxes. The slots as rings, in the colour of their part.
+- The parts as discs, each in its own colour.
+- The stage as three small boxes beside the frame, filled up to the stage.
+- `phase` and `side` are script memory and are not drawn.
+
+## 13. Tests (`tests/test_task_build.py`)
+
+1. The walls are as listed. An inner width of 1.2 or more, or below 0.7, raises `ValueError`.
+2. Wrong order: with part 2 in S1, part 0 does not reach S3 and part 2 ends in a wrong slot, for
+   each body.
+3. In 2,000 random steps, no two parts change their x order in the channel, and a part enters
+   only through the mouth.
+4. `reach` grips a part over a wall, and the part stays inside the channel.
+5. Car reverse from a staged start: 0.95 or more of 256.
+6. Success when each part is in its slot. No success with a wrong part in a slot.
+7. Restore: bit for bit, with `phase` and `side`, also across a reset.
+8. In 4,096 resets: no start point in a keep-out box, the gaps hold, and fallback is below 1%.
+9. Script: 0.9 or more for each body (256 scenes, seed 1, no noise), and the 95th percentile of
+   the steps is at most the horizon divided by 1.5.
+10. Undo scenes: 0.8 or more for each body.
+11. Each task column and each part of `target()`, with a blocker and with a wrong part held.
+12. Five learner updates run on the CPU.
+
+## 14. Open questions for the user
+
+1. Do columns 5:9 give the correct order (the next part), or the nearest part? FD3 sets that the
+   goal of `target()` fills them. The rule of the goal stays open.
+2. Is the slot of each part fixed, or random for each scene?
+3. Is a horizon of 400 acceptable? Deliver uses 300.
+4. Do you accept that the car reverses its part into the frame, a skill that Deliver does not
+   need? If the car ends near 0, see the options in section 10.
+5. Can a wrong order be undone (the default), or does it end the scene as failed? FD1 allows a
+   failed end only for a state with no way to success, so with the default there is none.
+6. Is an edge margin of 1.3 for Build only acceptable?
