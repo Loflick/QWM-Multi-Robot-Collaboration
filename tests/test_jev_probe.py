@@ -397,3 +397,39 @@ def test_a_clip_with_no_clear_question_is_not_sent(work, server, capsys):
     assert len(server.requests) == 1 and len(saved_clips(work)) == 1  # only the solved scene has a question
     assert "no question has a clear answer" in capsys.readouterr().out
 
+
+
+PURPLE = (142, 68, 173)  # the colour "mover" of qwm/camera.py, used for the trail
+
+
+def test_trail_picture_and_truths():
+    from qwm.camera import SceneSpec
+
+    rec = make_record()
+    spec = SceneSpec.from_record(rec)
+
+    def purple(png: bytes) -> int:
+        return int((picture(png) == PURPLE).all(axis=-1).sum())
+
+    assert purple(jev_probe.draw_pngs(rec, spec, 0, [20], 280)[0]) == 0
+    early, late = (purple(png) for png in jev_probe.draw_pngs(rec, spec, 0, [5, 20], 280, trail=True))
+    assert 0 < early < late  # the path of a frame ends at the robot of that frame: 1 m, then 4 m
+    still = jev_probe.draw_pngs(rec, spec, 1, [0], 280, trail=True)[0]  # frame 0: no path yet, only the start ring under the robot
+    assert picture(still).shape == (280, 280, 3)
+    shown = picture(jev_probe.draw_pngs(rec, spec, 0, [20], 280, trail=True)[0])
+    col, row = round((-2.0 + 4.75) / 9.5 * 280), round((4.75 - 0.0) / 9.5 * 280)  # the path passes (-2, 0)
+    assert tuple(shown[row, col]) == PURPLE
+    assert jev_probe.place_truths(rec, 0, [20], "full", trail=True) == jev_probe.place_truths(rec, 0, [0, 20], "full")
+    assert jev_probe.place_truths(rec, 0, [10, 20], "full", trail=True)["far_move"] == "yes"  # from frame 0, not from frame 10
+    qs = jev_probe.place_questions(3, 9.0, trail=True)
+    assert set(qs) == set(jev_probe.place_questions(3, 9.0)) and "purple ring" in qs["crossed"]["criteria"]["true"]
+    assert all(jev_probe.TRAIL_NOTE in q["instructions"] for q in qs.values())
+
+
+def test_trail_request(work, server):
+    assert probe(work, server, "--send", "--frames", "1", "--set", "places", "--trail") == 0
+    clips = saved_clips(work)
+    assert [c["setting_name"] for c in clips] == ["f1_end_e5_p280_places_trail"] * 2 and clips[0]["setting"]["trail"] is True
+    for clip, sent in zip(clips, server.requests):
+        assert {"crossed", "far_move"} <= set(clip["truth"]) == set(sent["body"]["questions"])  # path questions with one frame
+        assert "start of its path" in sent["body"]["questions"]["crossed"]["instructions"]

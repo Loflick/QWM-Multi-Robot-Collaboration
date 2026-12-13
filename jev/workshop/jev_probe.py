@@ -48,6 +48,10 @@ LOUD_LEGEND = ("The picture is a top-down view of a workshop. The robot is the d
                "A held crate has a thick dark rim. A bay whose crate is inside has a dark square frame round it. "
                "A grey bar is a wall.")
 PLACE_NOTE = "A grey disc is a pillar. The thin grey line from the robot is its arm; the arm passes above a wall."
+TRAIL_NOTE = ("The purple line is the path of the robot since the start of the scene. "
+              "A purple ring marks the start of the path. The robot is at the end of the path.")
+TRAIL_STEP = 2  # frames between two points of the path
+TRAIL_HALF_M = 0.04  # half of the line width
 CRATE_NAMES = ("blue", "orange", "green")  # crate_0 to crate_2 of qwm/camera.py
 LOUD_RIM_M = 0.8  # ring width of a held crate with loud marks: 0.4 m shows outside the crate
 HOME_PAD_M = 0.3  # the square frame of a full bay is this far outside the bay ring
@@ -139,8 +143,29 @@ def loud_draw(state: dict, spec: SceneSpec) -> tuple[Shapes, ...]:
     return tuple(out)
 
 
+def trail_shapes(record: dict, scene: int, index: list[int]) -> tuple[Shapes, Shapes]:
+    """Return the path of the robot from frame 0 to each frame of the clip, and a ring at its start.
+
+    Each frame gets the same count of segments; a frame shows only the segments up to its own time.
+    """
+    track = torch.as_tensor(np.asarray(record["robot"][scene, :, :2], dtype=np.float32))
+    stops = list(range(0, max(index) + 1, TRAIL_STEP))
+    purple = torch.tensor([COLOURS["mover"]], dtype=torch.uint8)
+    geom = torch.zeros((len(index), max(len(stops), 1), 5))
+    show = torch.zeros(geom.shape[:2], dtype=torch.bool)
+    for k, i in enumerate(index):
+        ends = [min(a + TRAIL_STEP, i) for a in stops if a < i]  # the last segment ends at the robot of this frame
+        if ends:
+            geom[k, : len(ends), :2], geom[k, : len(ends), 2:4] = track[stops[: len(ends)]], track[ends]
+            show[k, : len(ends)] = True
+    geom[..., 4] = TRAIL_HALF_M
+    start = torch.cat((track[0].expand(len(index), 1, 2), torch.tensor([[[0.25, 2 * TRAIL_HALF_M]]]).expand(len(index), 1, 2)), dim=-1)
+    return (Shapes("trail", "segment", geom, purple.expand(geom.shape[1], 3).contiguous(), show),
+            Shapes("trail_start", "ring", start.contiguous(), purple))
+
+
 def draw_pngs(record: dict, spec: SceneSpec, scene: int, index: list[int], pixels: int,
-              view: str = "full", crop_m: float = CROP_M, loud: bool = False) -> list[bytes]:
+              view: str = "full", crop_m: float = CROP_M, loud: bool = False, trail: bool = False) -> list[bytes]:
     """Return one PNG for each frame. The view "crop" shows a square of crop_m metres round the robot of the frame."""
     half = spec.arena_half + 0.25  # the view of tests/test_camera.py
     if view == "crop":
@@ -150,7 +175,15 @@ def draw_pngs(record: dict, spec: SceneSpec, scene: int, index: list[int], pixel
         cam = Camera(pixels, half)
     rows = torch.tensor([scene], dtype=torch.long)
     frames = gather_frames(record, ("robot", "crates", "held"), ("bays", "pillars"), rows, torch.tensor([index]), "cpu")
-    clip = list(render_clip(loud_draw if loud else DELIVER.draw, frames, spec, cam)[0].numpy())
+    base = loud_draw if loud else DELIVER.draw
+    extra = trail_shapes(record, scene, index) if trail else ()
+
+    def draw(state: dict, spec: SceneSpec) -> tuple[Shapes, ...]:
+        shapes = base(state, spec)
+        under = next(k for k, shape in enumerate(shapes) if shape.name == "arm")  # the path lies under the arm, the crates, and the robot
+        return (*shapes[:under], *extra, *shapes[under:])
+
+    clip = list(render_clip(draw, frames, spec, cam)[0].numpy())
     if view == "crop":
         n = cam.pixels
         for k, i in enumerate(index):
@@ -212,9 +245,12 @@ def truths(record: dict, scene: int, index: list[int]) -> dict[str, str]:
     return out
 
 
-def place_questions(num_crates: int, floor_m: float, loud: bool = False) -> dict[str, dict]:
-    """Return the questions about places and paths. `place_truths` says which of them a clip gets."""
-    legend = f"{LOUD_LEGEND if loud else LEGEND} {PLACE_NOTE}"
+def place_questions(num_crates: int, floor_m: float, loud: bool = False, trail: bool = False) -> dict[str, dict]:
+    """Return the questions about places and paths. `place_truths` says which of them a clip gets.
+
+    With a trail, the two path questions ask about the drawn path, not about a first frame.
+    """
+    legend = f"{LOUD_LEGEND if loud else LEGEND} {PLACE_NOTE}" + (f" {TRAIL_NOTE}" if trail else "")
     names = CRATE_NAMES[:num_crates]
 
     def noul(text: str, yes: str, no: str) -> dict:
@@ -231,6 +267,13 @@ def place_questions(num_crates: int, floor_m: float, loud: bool = False) -> dict
     out["nearest"] = choice("In the last frame, which crate is nearest to the robot?", {n: f"The {n} disc is nearest to the dark disc." for n in names})
     out["half"] = choice("In the last frame, is the robot in the upper half or the lower half of the picture?",
                          {"upper": "The dark disc is above the middle of the picture.", "lower": "The dark disc is below the middle of the picture."})
+    if trail:
+        out["crossed"] = noul("In the last frame, is the robot in a different room than at the start of its path?",
+                              "The purple ring and the dark disc are on different sides of the grey wall bar.",
+                              "The purple ring and the dark disc are on the same side of the grey wall bar.")
+        out["far_move"] = noul(f"In the last frame, is the robot more than {FAR_M:g} m from the start of its path? The floor is {floor_m:g} m wide.",
+                               "The dark disc is far from the purple ring.", "The dark disc is near the purple ring.")
+        return out
     out["crossed"] = noul("Is the robot in a different room in the last frame than in the first frame?",
                           "The dark disc is on the other side of the grey wall bar.", "The dark disc is on the same side of the grey wall bar.")
     out["far_move"] = noul(f"Did the robot move more than {FAR_M:g} m between the first and the last frame? The floor is {floor_m:g} m wide.",
@@ -238,13 +281,15 @@ def place_questions(num_crates: int, floor_m: float, loud: bool = False) -> dict
     return out
 
 
-def place_truths(record: dict, scene: int, index: list[int], view: str) -> dict[str, str]:
+def place_truths(record: dict, scene: int, index: list[int], view: str, trail: bool = False) -> dict[str, str]:
     """Return the true answer of each place question that has a clear answer in this clip.
 
     A question with a value near its limit has no entry, so the clip does not get that question.
     The crop view keeps only the question that a window round the robot can answer.
+    With a trail, the path questions compare the last frame with frame 0, the start of the drawn path.
     """
-    first, last = index[0], index[-1]
+    first, last = (0 if trail else index[0]), index[-1]
+    paths = trail or len(index) > 1
     robot = np.asarray(record["robot"][scene], dtype=np.float64)
     crates = np.asarray(record["crates"][scene, last], dtype=np.float64)
     walls = np.asarray(record["walls"], dtype=np.float64).reshape(-1, 4)
@@ -264,7 +309,7 @@ def place_truths(record: dict, scene: int, index: list[int], view: str) -> dict[
         for name, (cx, _) in zip(CRATE_NAMES, crates):
             if abs(cx - wall_x) >= SIDE_M:
                 out[f"crate_room_{name}"] = "left" if cx < wall_x else "right"
-        if len(index) > 1 and min(abs(robot[first, 0] - wall_x), abs(x - wall_x)) >= ROBOT_SIDE_M:
+        if paths and min(abs(robot[first, 0] - wall_x), abs(x - wall_x)) >= ROBOT_SIDE_M:
             out["crossed"] = "yes" if (robot[first, 0] < wall_x) != (x < wall_x) else "no"
     dist = np.linalg.norm(crates - robot[last, :2], axis=-1)
     order = np.argsort(dist)
@@ -272,7 +317,7 @@ def place_truths(record: dict, scene: int, index: list[int], view: str) -> dict[
         out["nearest"] = CRATE_NAMES[int(order[0])]
     if abs(y) >= HALF_M:
         out["half"] = "upper" if y > 0 else "lower"
-    if len(index) > 1:
+    if paths:
         moved = float(np.linalg.norm(robot[last, :2] - robot[first, :2]))
         if abs(moved - FAR_M) >= FAR_BAND_M:
             out["far_move"] = "yes" if moved > FAR_M else "no"
@@ -516,6 +561,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--cut", choices=("end", "half"), default="end")
     p.add_argument("--marks", choices=("plain", "loud"), default="plain")
     p.add_argument("--set", dest="qset", choices=("marks", "places"), default="marks")
+    p.add_argument("--trail", action="store_true")
     p.add_argument("--model", default=MODEL)
     p.add_argument("--url", default=URL)
     p.add_argument("--send", action="store_true")
@@ -532,12 +578,12 @@ def prepare(record: dict, spec: SceneSpec, scene: int, a: argparse.Namespace) ->
     """Return (body, pngs, facts) for one clip."""
     index = frame_index(record, scene, a.frames, a.mode, a.every, a.cut)
     loud = a.marks == "loud"
-    pngs = draw_pngs(record, spec, scene, index, a.pixels, a.view, a.crop_m, loud)
+    pngs = draw_pngs(record, spec, scene, index, a.pixels, a.view, a.crop_m, loud, a.trail)
     dt = float(record["dt"])
     seconds = [round((index[-1] - i) * dt, 3) for i in index]
     num_crates, floor_m = int(record["crates"].shape[2]), 2 * spec.arena_half
     if a.qset == "places":
-        every, truth = place_questions(num_crates, floor_m, loud), place_truths(record, scene, index, a.view)
+        every, truth = place_questions(num_crates, floor_m, loud, a.trail), place_truths(record, scene, index, a.view, a.trail)
     else:
         every, truth = questions(num_crates, a.frames, len(spec.walls) > 0, floor_m, loud), truths(record, scene, index)
         if a.view == "crop":  # a window round the robot shows no bay and no room
@@ -573,9 +619,9 @@ def run(a: argparse.Namespace, key: str) -> int:
                              "Nothing was drawn or sent. Pass a larger --crop-m or fewer --pixels.", 2)
     scenes = choose_clips(np.asarray(record["success"], dtype=bool), a.clips, a.seed)
     name = (f"f{a.frames}_{a.mode}_e{a.every}_p{a.pixels}" + (f"_crop{a.crop_m:g}" if a.view == "crop" else "")
-            + ("_half" if a.cut == "half" else "") + ("_loud" if a.marks == "loud" else "") + ("_places" if a.qset == "places" else ""))
+            + ("_half" if a.cut == "half" else "") + ("_loud" if a.marks == "loud" else "") + ("_places" if a.qset == "places" else "") + ("_trail" if a.trail else ""))
     setting = {"frames": a.frames, "mode": a.mode, "every": a.every, "pixels": a.pixels, "model": a.model,
-               "view": a.view, "crop_m": a.crop_m if a.view == "crop" else None, "marks": a.marks, "set": a.qset, "cut": a.cut}
+               "view": a.view, "crop_m": a.crop_m if a.view == "crop" else None, "marks": a.marks, "set": a.qset, "cut": a.cut, "trail": a.trail}
     todo = [s for s in scenes if not (out / name / f"clip{s:05d}.json").exists()]
     if a.dry_run:
         for scene in scenes[:DRY_RUN_CLIPS]:

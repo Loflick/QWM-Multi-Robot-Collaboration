@@ -72,6 +72,7 @@ follow-up tests two repairs. Each flag keeps its first value as the default.
 | `--marks` | `plain`, `loud` | `loud` draws a held crate with a rim of 0.4 m, not 0.15 m, and a dark square frame round a bay whose crate is inside |
 | `--cut` | `end`, `half` | `half` ends the clip at half of the scene. At the end of a scene the robot holds a crate in 12 of 100 clips; at half it holds one more often |
 | `--set` | `marks`, `places` | `marks` is the table above. `places` is the table below |
+| `--trail` | off, on | Draws the path of the robot since frame 0 as a purple line, with a purple ring at its start. The two path questions then ask about the drawn path, and one frame is enough for them |
 
 The square frame of `--marks loud` uses the rule of the true answer (`Deliver.in_bay`). So the
 count of crates in bays becomes a count of frames: this tests if the model reads a status sign,
@@ -90,7 +91,10 @@ gives the band that is left out.
 | crossed | noul | Is the robot in a different room in the last frame than in the first frame? | the side of the wall line changes | the robot is nearer than 0.3 m to the wall line in one of the two frames |
 | far_move | noul | Did the robot move more than 2 m between the first and the last frame? | distance of robot x, y | distance from 1.5 m to 2.5 m |
 
-`crossed` and `far_move` need more than one frame. With `--view crop` the set keeps only `at_wall`.
+`crossed` and `far_move` need more than one frame, or `--trail`. With `--trail` their true answer
+compares the last frame with frame 0, which is also the first frame of `--mode spread`. So a run
+with 1 frame and the trail has the same true answers as a run with spread frames on the same
+clips. With `--view crop` the set keeps only `at_wall`.
 
 ## 4. Scores
 
@@ -145,6 +149,8 @@ Prefix for each command:
 4. The scores again, with no call: add `--report-only`.
 5. The follow-up, each with `--clips 100 --pixels 560 --send`: `--frames 1` with `--marks loud`,
    `--cut half`, `--view crop`, or `--set places`; and `--frames 4 --mode spread --set places`.
+6. The trail, not sent yet: `--clips 100 --pixels 560 --frames 1 --set places --trail --send`.
+   Compare it with `--frames 4 --mode spread --set places` on the same clips.
 
 The tool runs on the CPU. It sends one request for each clip with all its questions.
 
@@ -298,6 +304,16 @@ questions are few (12 and 11 clips), and no failure label was asked. A failure l
 what happens over time, which is the weak part. The test of a label as a Choice over the label
 list needs the list (`LABELS.md` step 3). A path fact can also come from place facts of single
 frames and a written rule; this was not tested as such.
+
+### Built and not scored: the trail
+
+The model reads one frame well and compares frames badly. The trail puts the time into one frame:
+the path of the robot is a line in the picture, so "in another room than at the start" becomes a
+question about two places. The flag `--trail` draws it (section 3.1); the picture below is scene
+50 again. No request with a trail was sent. Munish decided that this test waits for the label list
+and runs in one round with the label question (`LABELS.md` decision 38).
+
+![trail](jev_probe_sample/follow_trail.png)
 
 Two faults of the tool that the follow-up found, both repaired and tested: a clip in which no
 question has a clear answer gave a request with no question, which the API refuses with 422; and
