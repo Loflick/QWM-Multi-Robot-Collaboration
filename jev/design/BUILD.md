@@ -246,7 +246,8 @@ Phase 5 begins when a blocker exists.
 
 The undo is not measured.
 
-The jam rule of the shared script stays on in GO, CARRY, and CUSTOM.
+The jam rule of the shared script stays on in GO and CARRY. It is off in CUSTOM (`KIT.md`
+section 16): a routine of this file that needs it calls it through `tools`.
 
 ## 9. Expected failures of a learner (can a penalty on the next 0.5 s act?)
 

@@ -13,8 +13,8 @@ FETCH.md, COOK.md, and BUILD.md. This file does not hold them.
 - Deliver must not change. With the same options and seed, the new code gives the tensors of the
   present code bit for bit, for each body. So the baseline and its checkpoints stay valid.
 - The baseline ran at commit 224ed82 (runs/workshop_plain, five bodies). Measured with git:
-  `git diff 224ed82 HEAD -- qwm/` changes only qwm/evaluate.py. So qwm/workshop.py and
-  qwm/workshop_script.py at HEAD are the code of the baseline.
+  `git diff 224ed82 aec4ff3 -- qwm/` changes only qwm/evaluate.py. So qwm/workshop.py and
+  qwm/workshop_script.py at aec4ff3 are the code of the baseline.
 - The contract with the learner (jev/WORKSHOP.md section 2.1) does not change: action [E,1,3], obs
   dict, reward 1 at success only, state() with decoder_target [E,1,6]. Columns 0:9 of local keep
   their meaning (qwm/rollout.py line 63 reads 5:9).
@@ -22,54 +22,75 @@ FETCH.md, COOK.md, and BUILD.md. This file does not hold them.
 
 ## 2. Findings: where the code assumes Deliver
 
-Line numbers are those of commit aec4ff3.
+Line numbers are those of commit aec4ff3. Each item: place; what it assumes; what the seam does.
 
-| Place | What it assumes | What the seam does there |
-|---|---|---|
-| qwm/workshop.py:16-19 MAX_CRATES, LOCAL_DIM=28, TARGET_DIM | The Deliver columns | LOCAL_DIM and MAX_CRATES move to deliver.py. TARGET_DIM=6 stays core |
-| qwm/workshop.py:79-90 `_door_walls`, LAYOUTS | One shared list of maps | The maps move to the task file (FD7) |
-| qwm/workshop.py:119-125 | Checks of num_crates and layout | Task checks (sizes, layouts) |
-| qwm/workshop.py:142-149 | `bays` is core. N comes from cfg | `bays` is a Deliver tensor. N comes from sizes() |
-| qwm/workshop.py:166 in_bay, :170 _target, :535 _target_vectors | The Deliver goal | Deliver methods |
-| qwm/workshop.py:194 | Points = 1 + 2N + M | Points = 1 + P + M |
-| qwm/workshop.py:232-239 | The fixed ring alternates crates and bays | task.fallback() |
-| qwm/workshop.py:253-255 | The reset writes crates and bays | task.reset() writes them |
-| qwm/workshop.py:296-308 | Success = all in bay and none held; gap; final_in_bay | task.success, task.progress, failed end (FD1) |
-| qwm/workshop.py:396, :522 | cfg.num_crates; each crate takes part in contact | env.num_crates; `& crate_on` |
-| qwm/workshop.py:545-564 | Columns 9:27 are Deliver, 27 is time, pillars last | Core frame with T task columns (FD3) |
-| qwm/workshop.py:566-591 | state() has bays, in_bay, target | Core keys + task.extra_state() |
-| qwm/workshop.py:595 `_SAVED` (class constant) | A fixed list of names | Instance attribute: core names + task names |
-| qwm/workshop_script.py:80-88 `_scene` | Target crate and its bay | Subgoal of the task (FD8) |
-| qwm/workshop_script.py:87, :98, :328 | cfg.num_crates | env.num_crates |
-| qwm/workshop_script.py:145 (`_unjam`), :331 (`_fork`) | env._target(), env.in_bay() | Subgoal crate or point; Subgoal.settled |
-| qwm/workshop_script.py:358, :399 | zeros_like(env.in_bay()) for the shape | zeros [E, N] bool |
-| qwm/evaluate.py:43, scripts/train.py:109, scripts/collect_offline.py:50, scripts/record_episodes.py:68, scripts/run_controls.py:56 | terminated = success | Read info["success"]. Done by the main session (FD1) |
-| qwm/search.py:72-76, scorer "decoded" | The decoded crate is compared with columns 5:9 | No change. The baseline rules do not use this scorer |
-| jev/workshop/record_scenes.py:98-175 | Records crates, held, bays0. Computes `solved` from the bays | Generic record (section 9) |
-| jev/workshop/failure_page.py:73-74, 197-235 | Draws bays. Counts crates in bays | Stays a Deliver tool. Refuses other tasks |
-| jev/workshop/notes_page.py:72, 90 | Text "task Deliver" | Stays a Deliver tool. Refuses other tasks |
-| tests/test_workshop.py:14, 162, 165 | LOCAL_DIM from qwm.workshop; env.in_bay() | Import from deliver; env.task.in_bay(env) |
+- qwm/workshop.py:16-19, MAX_CRATES, LOCAL_DIM=28, TARGET_DIM. Deliver columns. LOCAL_DIM and
+  MAX_CRATES move to deliver.py. TARGET_DIM=6 stays core.
+- qwm/workshop.py:79-90, `_door_walls`, LAYOUTS. One shared list of maps. The maps move to the
+  task file (FD7).
+- qwm/workshop.py:119-125. Checks of num_crates and layout. Task checks (sizes, layouts).
+- qwm/workshop.py:142-149. `bays` is core, and N comes from cfg. `bays` is a Deliver tensor, and
+  N comes from sizes().
+- qwm/workshop.py:166 in_bay, :170 _target, :535 _target_vectors. The Deliver goal. Deliver
+  methods.
+- qwm/workshop.py:194, :204-208. Points = 1 + 2N + M, one gap for all points. Points = 1 + P + M,
+  a gap for each point.
+- qwm/workshop.py:232-239. The fixed ring alternates crates and bays. task.fallback().
+- qwm/workshop.py:253-255. The reset writes crates and bays. task.reset() writes them.
+- qwm/workshop.py:296-308. Success = each crate in its bay and none held; gap; final_in_bay.
+  task.success, task.progress, the failed end (FD1).
+- qwm/workshop.py:396, :522. cfg.num_crates; each crate takes part in contact. env.num_crates;
+  `& crate_on`.
+- qwm/workshop.py:545-564. Columns 9:27 are Deliver, 27 is time, pillars come last. The core
+  frame with T task columns (FD3).
+- qwm/workshop.py:566-591. state() has bays, in_bay, target. Core keys + task.extra_state().
+- qwm/workshop.py:595, `_SAVED` (a class constant). A fixed list of names. An instance attribute:
+  core names + task names.
+- qwm/workshop_script.py:80-88, `_scene`. The target crate and its bay. The Subgoal of the task
+  (FD8).
+- qwm/workshop_script.py:87, :98, :328. cfg.num_crates. env.num_crates.
+- qwm/workshop_script.py:145 (`_unjam`), :331 (`_fork`). env._target(), env.in_bay(). The
+  subgoal crate or point; Subgoal.settled.
+- qwm/workshop_script.py:358, :399. zeros_like(env.in_bay()) for the shape. zeros [E, N] bool.
+- qwm/evaluate.py:43, scripts/train.py:109, scripts/collect_offline.py:50,
+  scripts/record_episodes.py:68, scripts/run_controls.py:56. terminated = success. They read
+  info["success"]. Done by the main session (FD1).
+- qwm/search.py:72-76, scorer "decoded". The decoded crate is compared with columns 5:9. No
+  change. The baseline rules do not use this scorer.
+- jev/workshop/record_scenes.py:98-175. Records crates, held, bays0, and computes `solved` from
+  the bays. A generic record (section 9).
+- jev/workshop/failure_page.py:73-74, 197-235. Draws bays and counts crates in bays. Stays a
+  Deliver tool and refuses other tasks.
+- jev/workshop/notes_page.py:72, 90. The text "task Deliver". Stays a Deliver tool and refuses
+  other tasks.
+- tests/test_workshop.py:14, 162, 165. LOCAL_DIM from qwm.workshop; env.in_bay(). Import from
+  deliver; env.task.in_bay(env).
 
 These tools need no change: rule_scenes.py, action_rules.py, first_run_summary.py, first_run.sh
 (they pass QWM_WS_OPTS through), and readout.py (it reads local columns 0:4 and decoder value 4).
 
 ## 3. Files
 
-| File | Content |
-|---|---|
-| qwm/workshop.py | The core: bodies, drive, handles, contacts, gates, movers, crate_on, step order, contract, snapshot and restore |
-| qwm/workshop_tasks/__init__.py | `load_task(name) -> Task` with importlib.import_module(f"qwm.workshop_tasks.{name}"). The module has the attribute TASK. `task_names()` lists the modules with pkgutil, except base. No registry dict, so there is no shared line to edit |
-| qwm/workshop_tasks/base.py | Task, Sizes, Subgoal, the kind constants, the helper on_pad |
-| qwm/workshop_tasks/deliver.py | Deliver, moved from the core with no change of its arithmetic. Holds LOCAL_DIM=28, MAX_CRATES=3, the layouts "open" and "door" |
-| qwm/workshop_script.py | The shared script. It reads a Subgoal |
-| tests/workshop_golden.py | The golden script (section 7) |
-| tests/test_workshop_golden.py | The golden test |
-| tests/test_workshop_kit.py | The probe task and the tests of the kit (section 8) |
+- qwm/workshop.py: the core: bodies, drive, handles, contacts, gates, movers, crate_on, the step
+  order, the contract, snapshot and restore.
+- qwm/workshop_tasks/__init__.py: `load_task(name) -> Task` by
+  importlib.import_module(f"qwm.workshop_tasks.{name}"). The module has the attribute TASK.
+  `task_names()` lists the modules with pkgutil, except base. There is no registry dict, so there
+  is no shared line to edit.
+- qwm/workshop_tasks/base.py: Task, Sizes, Subgoal, the kind constants, ScriptTools, the helper
+  on_pad.
+- qwm/workshop_tasks/deliver.py: Deliver, moved from the core with no change of its arithmetic.
+  It holds LOCAL_DIM=28, MAX_CRATES=3, and the layouts "open" and "door".
+- qwm/workshop_script.py: the shared script. It reads a Subgoal.
+- tests/workshop_golden.py: the golden script (section 7).
+- tests/test_workshop_golden.py: the golden test.
+- tests/test_workshop_kit.py: the probe task and the tests of the kit (section 8).
 
 ## 4. The task interface
 
-A task is a stateless object (FD2). Its tensors live on the env as attributes. So snapshot, restore,
-and getattr(env, name) work for them as for core tensors. A task method reads and writes env.
+A task is a stateless object (FD2). Its tensors live on the env as attributes. So snapshot,
+restore, and getattr(env, name) work for them as for core tensors. A task method reads and
+writes env.
 
 ```python
 Box = tuple[float, float, float, float]  # x0, y0, x1, y1 in metres
@@ -83,7 +104,7 @@ class Sizes:
     movers: int = 0           # V
     mover_radius: float = 0.0 # m, for mover_touch
 
-CARRY, GO, WAIT, TAKE = 0, 1, 2, 3
+CARRY, GO, WAIT, TAKE, CUSTOM = 0, 1, 2, 3, 4
 
 @dataclass
 class Subgoal:
@@ -97,9 +118,11 @@ class Task:
     name: str
     fields: frozenset[str]   # WorkshopConfig fields that the task reads, other than CORE_FIELDS
     layouts: dict[str, Callable[[WorkshopConfig], Layout]]
+    finals: tuple[str, ...]  # task tensors whose value at the end of a scene goes into info
     def sizes(self, cfg: WorkshopConfig) -> Sizes          # raises ValueError for a bad value
     def tensors(self, env) -> dict[str, Tensor]            # zeros [E, ...] of the task tensors
     def regions(self, env) -> Tensor | None                # [1 + P, 4] boxes; None = whole arena
+    def gaps(self, env) -> tuple[Tensor, Tensor] | None    # wall gap, point gap, each [1 + P] m
     def fallback(self, env) -> Tensor | None               # [1 + P, 2] fixed layout, or None
     def reset(self, env, mask: Tensor, points: Tensor) -> None  # mask [E] bool, points [C, P, 2]
     def rules(self, env) -> Tensor                         # [E] bool: failed
@@ -109,15 +132,24 @@ class Task:
     def observe(self, env) -> Tensor                       # [E, T], scaled by the task
     def extra_state(self, env) -> dict[str, Tensor]        # copies, added to state()
     def subgoal(self, env) -> Subgoal
+    def script(self, env, tools: ScriptTools) -> Tensor    # [E, 3]; only a task that uses CUSTOM
     def draw(self, state: dict[str, Tensor], spec) -> DrawList   # FD9, types of qwm/camera.py
 ```
 
-Rules for each method:
+Rules for each member:
 
 - `tensors`: the names must not be attributes of the env. The constructor raises ValueError for
   a collision. A stage, a timer, and each memory of a rule are task tensors (FD6, FD8).
+- `finals`: each name is a task tensor. At each step the core puts a copy of its value before the
+  reset into info["final_<name>"], as for the other final_* values. A name whose info key is
+  already a core key (success, failed, local, full, pos_error, angle_error, in_bay) raises
+  ValueError in the constructor. Deliver: ().
 - `regions`: one box for the robot and each of the P points. The pillars always use the whole
   arena. None keeps the present formula `(rand * 2 - 1) * limit`, bit for bit.
+- `gaps`: for the robot and each of the P points, the gap from the walls, doors, and gates, and
+  the gap from the other points. A point p is valid when its distance to each earlier point q is
+  at least max(point_gap[p], point_gap[q]). The pillars keep pillar_gap from the walls and
+  min_gap as their point gap. None keeps the present code: wall_gap and min_gap for each point.
 - `fallback`: the core uses it only with no walls, no gates, and no pillars, when the sampler
   finds no place. None means: sample the scene again, as with walls.
 - `reset`: writes the rows of `mask` of crates, task tensors, and when needed crate_on,
@@ -125,10 +157,12 @@ Rules for each method:
 - `rules`: runs after the physics and after step_count + 1. It updates task tensors and may call
   env.set_gates and env.set_crates_on. It returns failed: a state from which no action leads to
   success (FD1).
-- `target`: goal fills columns 5:9. vec_a and vec_b fill decoder_target 0:4 (FD3).
+- `target`: goal is the vector "next target minus robot" in metres. It fills columns 5:9.
+  vec_a and vec_b fill decoder_target 0:4 (FD3).
 - `observe`: only the T task columns. The core adds the rest.
-- `draw`: the draw list for the camera (FD9): discs, rings, boxes, segments, each with a colour. A
-  state with no geometry (gate, pad, stage, timer) gets a visible sign.
+- `script`: a task that never gives CUSTOM does not define it (section 11).
+- `draw`: the draw list for the camera (FD9): discs, rings, boxes, segments, each with a colour.
+  A state with no geometry (gate, pad, stage, timer) gets a visible sign.
 
 Deliver, moved from the core:
 
@@ -136,9 +170,10 @@ Deliver, moved from the core:
 |---|---|
 | fields | num_crates, bay_tol, door_half, wall_half |
 | layouts | "open": no box. "door": `_door_walls` as now, no gate |
+| finals | () |
 | sizes | crates = cfg.num_crates (1 to 3, else ValueError), points = 2N, obs = 18 |
 | tensors | {"bays": zeros [E, N, 2]} |
-| regions | None |
+| regions, gaps | None, None |
 | fallback | The ring of workshop.py:233-238, with 1 + 2N points |
 | reset | crates = points[:, :N], bays = points[:, N:2N] |
 | rules | zeros [E] bool, writes nothing |
@@ -162,7 +197,7 @@ Deliver, moved from the core:
 | mover_track | [E, V, 4] | Ends a and b of the track |
 | mover_s | [E, V] | Place on the track in m from a |
 | mover_v | [E, V] | Signed speed in m/s |
-| mover_touch | [E, V] bool | The robot disc or a present crate overlapped the mover in a physics step of this control step |
+| mover_touch | [E, V] bool | Robot disc or present crate overlapped the mover (section 5.3) |
 
 `env.num_crates`, `env.num_gates`, `env.num_movers` hold N, G, V. `env.task` holds the task.
 `_SAVED` becomes an instance attribute: robot, crates, crate_on, pillars, held, hold_offset,
@@ -231,14 +266,15 @@ state() returns copies of robot, crates, crate_on, pillars, walls, gates, gate_c
 7. success = task.success(env) & ~failed. terminated = success | failed. truncated =
    (step_count >= horizon) & ~terminated. reward = success as float.
 8. error, share = task.progress(env). info: success, failed, final_local, final_full,
-   final_pos_error = error, final_angle_error = zeros, final_in_bay = share.
+   final_pos_error = error, final_angle_error = zeros, final_in_bay = share, and
+   final_<name> = a copy of each task tensor of task.finals.
 9. `_reset_masked(terminated | truncated)`. RecordingEnv needs this call before the new scene.
 10. Return the observation.
 
 ### 5.7 The reset
 
-1. Sample 1 + P + M points: regions or the present formula. Gaps as now: wall_gap for the robot
-   and the task points, pillar_gap for the pillars, min_gap between each pair.
+1. Sample 1 + P + M points: regions or the present formula, and gaps or the present gaps
+   (section 4). The pillars come last, as now.
 2. Handle a failed place: resample (with walls, gates, or pillars, or with fallback None), or use
    task.fallback.
 3. Draw the heading as now.
@@ -246,6 +282,9 @@ state() returns copies of robot, crates, crate_on, pillars, walls, gates, gate_c
    crate_on = true, gate_closed = false, movers = 0, mover_touch = false.
 5. Call task.reset(env, mask, points[:, 1:1 + P]).
 6. Run the loop that moves the robot out of the walls, as now.
+
+When regions and gaps are None, the sampler runs the present code, so Deliver draws the same
+random numbers in the same order.
 
 ### 5.8 Constructor
 
@@ -258,7 +297,7 @@ for the tests. Then cfg.task must equal task.name, else ValueError. The steps:
 4. Check the layout.
 5. Call sizes().
 6. Build the layout boxes and check their thickness.
-7. Allocate the core tensors and the task tensors, with the name check.
+7. Allocate the core tensors and the task tensors, with the name check. Check the finals names.
 8. Set up the generator and the link limit.
 9. Build `_SAVED`.
 10. Reset.
@@ -266,20 +305,28 @@ for the tests. Then cfg.task must equal task.name, else ValueError. The steps:
 
 ## 6. Failure modes
 
-| Failure | What the code does |
-|---|---|
-| A gate closes on the robot, a crate, or a tow link | The close waits until the box is free. No error |
-| A gate closes while the link already crosses a wall | The present rule breaks the link. No error |
-| A mover meets the robot at a wall | No contact, so nothing is stuck. mover_touch is true. The task rule decides |
-| A crate becomes present inside the robot or a crate | The next contact step pushes it out |
-| The held crate becomes absent | held = -1 |
-| A failure and a success in the same step | Failure wins: reward 0 (FD1) |
-| A restore of a snapshot of another task | The snapshot holds "task": name. restore raises ValueError |
-| A snapshot with a missing or extra key | restore raises ValueError with the key |
-| A task tensor name that is an env attribute | The constructor raises ValueError |
-| observe() of a wrong width; rules() of a wrong shape | ValueError in the constructor; RuntimeError in step |
-| A value that is not finite | step raises RuntimeError with the tensor name |
-| The sampler finds no layout in 50 rounds | RuntimeError, as now |
+Each item: the failure; what the code does.
+
+- A gate closes on the robot, a crate, or a tow link. The close waits until the box is free. No
+  error.
+- A gate closes while the link already crosses a wall. The present rule breaks the link. No
+  error.
+- A mover meets the robot at a wall. No contact, so nothing is stuck. mover_touch is true. The
+  task rule decides.
+- A crate becomes present inside the robot or a crate. The next contact step pushes it out.
+- The held crate becomes absent. held = -1.
+- A failure and a success occur in the same step. Failure wins: reward 0 (FD1).
+- A restore of a snapshot of another task. The snapshot holds "task": name. restore raises
+  ValueError.
+- A snapshot with a missing or extra key. restore raises ValueError with the key.
+- A task tensor or a finals name that collides. The constructor raises ValueError.
+- observe() of a wrong width. The constructor raises ValueError.
+- rules() of a wrong shape. step raises RuntimeError.
+- A CUSTOM row and a task with no script method. act() raises RuntimeError with the task name.
+- script() of a wrong shape. act() raises RuntimeError.
+- A value that is not finite. step raises RuntimeError with the tensor name.
+- The sampler finds no layout in 50 rounds. RuntimeError, as now. Large gaps make this more
+  likely.
 
 ## 7. Deliver does not change: the golden test
 
@@ -323,9 +370,10 @@ for the tests. Then cfg.task must equal task.name, else ValueError. The steps:
 
 tests/test_workshop_kit.py holds a small task class, Probe, given to the constructor by the
 keyword task. Probe has:
-- 2 crates, 1 gate, 1 mover, and a stage tensor.
+- 2 crates, 1 gate, 1 mover, a stage tensor in finals, and a point with a large gap.
 - A layout of one wall with a gate box as its door.
 - A rule that fails the scene on a flag tensor.
+- A CUSTOM subgoal on a flag, with a script method that returns a fixed action.
 
 The tests, on the CPU, each under 60 s:
 
@@ -342,16 +390,21 @@ The tests, on the CPU, each under 60 s:
    push it, and it does not move. set_crates_on(false) on the held crate sets held = -1. A crate
    that becomes present inside the robot is outside after one step.
 6. A failed end: terminated, reward 0, info failed true, info success false, and the scene
-   resets. When success and failure occur in the same step, failure wins.
+   resets. When success and failure occur in the same step, failure wins. info["final_stage"]
+   holds the stage before the reset.
 7. Snapshot, 50 steps across a reset, restore, the same actions: each tensor of `_SAVED` is equal,
    task tensors and kit tensors included. A snapshot of Deliver given to Probe raises ValueError.
    A snapshot with a missing key raises ValueError.
-8. Errors at the edge: each case of section 10 raises ValueError with the list of valid values.
-9. Bounds with gates that open and close at random: in 1,000 random steps of 64 scenes for each
-   body, no body disc and no crate overlaps a closed gate or a wall by more than 0.07 m.
-10. Script: for each body, GO ends within 0.5 m of the point in an open arena (estimate of the
+8. Errors at the edge: each case of section 10 and of section 6 raises its error, with the list
+   of valid values where one exists.
+9. Gaps: in 4,096 resets, each point keeps its wall gap from the walls, doors, and gates, and the
+   gap max(point_gap[p], point_gap[q]) from each other point.
+10. Bounds with gates that open and close at random: in 1,000 random steps of 64 scenes for each
+    body, no body disc and no crate overlaps a closed gate or a wall by more than 0.07 m.
+11. Script: for each body, GO ends within 0.5 m of the point in an open arena (estimate of the
     step limit: 60 steps). WAIT moves nothing. TAKE holds the crate and then stands still. With
-    speed 0.3, no step moves the robot more than 0.3 * v_max * dt + 0.01 m.
+    speed 0.3, no step moves the robot more than 0.3 * v_max * dt + 0.01 m. The rows of CUSTOM
+    get the action of script(), and the other rows do not change.
 
 ## 9. The record tool
 
@@ -360,7 +413,8 @@ jev/workshop/record_scenes.py, class RecordingEnv:
 - Per frame, as now: robot, crates, held, action. New, per frame: crate_on; gate_closed when
   G > 0; mover positions and mover_touch when V > 0; each task tensor under the key
   "task_<name>". So a stage and a timer are recorded (FD6, FD9).
-- New per scene: success and failed from info of the step that ends the first episode.
+- New per scene: success, failed, and each final_<name> from info of the step that ends the
+  first episode.
 - New in the file: task (the name), gates (the boxes), mover_radius.
 - The Deliver check (solved from the last frame, workshop.py rule) stays for Deliver. For each
   task the tool asserts that the recorded info success equals per_env_success.
@@ -402,16 +456,31 @@ jev/workshop/record_scenes.py, class RecordingEnv:
   steer = (2 * err).clamp(-1, 1) on the routed way, as the far branch of `_tow`.
 - WAIT: zero motion. hold = +1 where the robot holds a crate, else -1.
 - TAKE: the CARRY path while no crate is held. Then zero motion and hold = +1.
+- CUSTOM: the rows of this kind get the action [E, 3] of task.script(env, tools). The script
+  calls it only when a row has this kind. `tools` is a ScriptTools object of base.py that wraps
+  the shared routines of the script:
+  - `tools.route(xy, goal, holding) -> [E, 2]`: the next point of the way round the walls
+    (`_route_held`).
+  - `tools.detour(xy, way, active, clearance) -> [E, 2]`: the way round crates and pillars
+    (`_detour`).
+  - `tools.goto(xy, theta, way) -> (forward [E], turn [E])`: the steering of a heading body
+    (`_goto`).
+  - `tools.fork(xy, theta, way, direct, offset, holding) -> (forward [E], steer [E])`: the
+    steering of the car drive with a front grip (`_fork`).
+  - `tools.go(point) -> [E, 3]`: the full action of GO for the body.
+  - `tools.body`, `tools.clear_free`, `tools.clear_hold`: the body row and the clearances.
+  Build uses CUSTOM for the insert routine of each body.
 - speed: omni caps the length of (a0, a1). The other bodies cap |a0|. The turn and the steering do
-  not change. The cap acts before the noise.
-- The jam rule is off in WAIT and TAKE. In those rows its memory restarts (ref = xy, still = 0,
-  escape = 0). In `_unjam` for omni, the anchor is the subgoal crate (CARRY, TAKE) or the point
-  (GO).
+  not change. The cap acts before the noise, and also on the rows of CUSTOM.
+- The jam rule is off in WAIT, TAKE, and CUSTOM. In those rows its memory restarts (ref = xy,
+  still = 0, escape = 0). In `_unjam` for omni, the anchor is the subgoal crate (CARRY, TAKE) or
+  the point (GO).
 - `_detour` masks absent crates. It does not go round movers (FD5). The routing graph holds the
   static walls only, and treats a gate as a door (FD4). The task orders its subgoals, so that a
   gate is open before the robot must pass.
-- So that Deliver does not change: the script computes GO, WAIT, TAKE only when some row has that
-  kind, applies the speed cap only when some speed is below 1, and draws the noise as now.
+- So that Deliver does not change: the script computes GO, WAIT, TAKE, and CUSTOM only when some
+  row has that kind, applies the speed cap only when some speed is below 1, and draws the noise
+  as now.
 - Specific to Deliver, in deliver.py: the choice of the nearest crate that is not in its bay.
 
 ## 12. Build order
@@ -421,9 +490,10 @@ Phase 0, one agent. The tasks in this order:
 1. Write the golden script and test (section 7). They pass before any edit.
 2. Write base.py and `__init__.py`. Move Deliver into deliver.py. The core calls the task. The
    golden test passes.
-3. Add the kit to the core: crate_on, gates, set_gates, movers, mover_touch, the failed end with
-   info["failed"], the snapshot key "task". The golden test passes.
-4. Add the script seam (section 11). The golden test passes.
+3. Add the kit to the core: crate_on, gates, set_gates, movers, mover_touch, the gaps of each
+   point, the failed end with info["failed"], the finals, the snapshot key "task". The golden
+   test passes.
+4. Add the script seam with ScriptTools (section 11). The golden test passes.
 5. Write the probe task and the kit tests (section 8).
 6. Change scripts/common.py: parse_opts raises ValueError for an unknown key. Update the comment
    of make_env.
@@ -457,10 +527,11 @@ owner as a request, not an edit.
 5. Each error of section 10 raises ValueError with the valid values.
 6. `load_task` finds deliver with no registry edit. A new file in qwm/workshop_tasks with TASK is
    found with no other change.
-7. record_scenes.py writes the new keys, and failure_page.py and notes_page.py refuse a record of
+7. info holds failed for each task, and final_<name> for each name of task.finals.
+8. record_scenes.py writes the new keys, and failure_page.py and notes_page.py refuse a record of
    another task with a message.
-8. The other tests of the repository pass on the CPU.
-9. After qwm/camera.py exists: Deliver.draw renders one state, and its test passes.
+9. The other tests of the repository pass on the CPU.
+10. After qwm/camera.py exists: Deliver.draw renders one state, and its test passes.
 
 ## 14. The design that was rejected
 
@@ -481,6 +552,7 @@ Risks:
   prevent that.
 - For car and fork, GO to a point inside the turn circle can loop. A task gives GO a tolerance of
   0.5 m or more (estimate).
+- Large gaps of each point make a failed layout more likely. Each task test runs 4,096 resets.
 - final_in_bay keeps its name. For a new task it holds the share of the chain done.
 
 Open questions for the user:
@@ -492,33 +564,24 @@ Open questions for the user:
 5. What does the decoder target hold for a task with no crate to carry? Answered in part by FD3:
    the task gives vec_a and vec_b in target(). Each task file says what they are.
 6. Does the speed cap of a Subgoal also cap the turn rate? This file says no. Open.
+7. Is the jam rule off in CUSTOM rows? This file says yes, so that an insert routine is not cut
+   by an escape. Open.
 
-## 16. Additions of the main session after the task designs (2026-12-13)
+## 16. Additions of the main session (2026-12-13)
 
-The four task designs made these additions necessary. They are part of phase 0.
+These points are part of phase 0. They answer questions that the task designs raised.
 
-1. A fifth subgoal kind, CUSTOM = 4. For the scenes of that kind the shared script calls
-   `script(self, env, tools) -> Tensor` of the task, which returns the action [E, 3]. `tools`
-   gives the shared routines: the way to a point round the walls, the steering of a heading body,
-   and the detour. The script uses the rows of the result where the kind is CUSTOM. A task that
-   never gives CUSTOM does not define the method. Build needs it (BUILD.md section 8).
-2. Script memory. `subgoal` and `script` can write task tensors that are memory of the script (the
+1. Script memory. `subgoal` and `script` can write task tensors that are memory of the script (the
    side of Route, the phase of Build). A learner episode does not call them, so such a tensor
    must not change the physics, the observation, the success, or a failed end. A reset sets it
    to 0.
-3. The goal of `target()` is the vector "next target minus robot" in metres.
-4. Gaps for each point. A task can give `gaps(self, env) -> Tensor | None` with shape [1 + P, 2]:
-   for the robot and each task point, the gap from walls and gates and the gap from the other
-   points, in metres. None keeps the values of the configuration, bit for bit. Cook needs it for
-   the pot and Fetch for the pads.
-5. Values of the ended scene. A task can give `final(self, env) -> dict[str, Tensor]`. The core
-   calls it before the reset and adds each value to info under the key `final_<name>`. Cook
-   needs it for the fault.
-6. The failed ends of a task. FD1 names the dead state as the rule. A task can also name another
+2. The failed ends of a task. FD1 names the dead state as the rule. A task can also name another
    failed end in its specification, with a reason. Route does: a touch of the mover.
-7. `env.set_gates` opens a gate at the call. The state of a gate does not change inside the
+3. `env.set_gates` opens a gate at the call. The state of a gate does not change inside the
    physics steps of one control step.
-8. The speed cap of a subgoal does not cap the turn rate (question 6 of section 15).
-9. Run options. The arena half size, the horizon, the pillar count, and the edge margin stay run
+4. Run options. The arena half size, the horizon, the pillar count, and the edge margin stay run
    options of the world (CORE_FIELDS). A task specification gives the full option line of its
    runs. A task refuses a value that it cannot use.
+5. The jam rule is off in the rows of CUSTOM (question 7 of section 15): the routine of the task
+   owns the action. A task that wants the jam rule there calls it through `tools`.
+6. The speed cap of a subgoal does not cap the turn rate (question 6 of section 15).
