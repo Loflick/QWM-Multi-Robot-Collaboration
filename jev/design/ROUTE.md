@@ -1,6 +1,6 @@
 # Route: specification of the task
 
-Status on 2026-12-13: design. Not built. No learner has trained on it.
+Status on 2026-12-13: built (section 14). The tests of section 12 pass. No learner has trained on it.
 
 ## 1. Summary
 
@@ -122,6 +122,18 @@ plus a U-turn at pad B and 1 s.
 | car | 94 | 115 | 138 | 40 | 54 |
 | fork | 112 | 137 | 165 | 47 | 63 |
 | reach | 140 | 172 | 209 | 55 | 73 |
+
+Correction of the build (2026-12-13): the table above holds the estimates of the design. The
+measured values replace them (section 14). Measured with the script, no noise, T_B = 200, 1,024
+scenes:
+
+| Body | Mean | p95 | Max | Pad B to room 3, p99 | T_B (measured rule) |
+|---|---|---|---|---|---|
+| omni | 76 | 99 | 117 | 36 | 49 |
+| diff | 94 | 116 | 131 | 36 | 49 |
+| car | 77 | 98 | 115 | 37 | 51 |
+| fork | 91 | 113 | 127 | 44 | 59 |
+| reach | 155 | 205 | 289 | 90.8 | 118 |
 
 Mover wait at the band, estimate from a simulation of a near layout (track ends at 1.1 m): mean
 0.2 s, p95 1.0 s for reach.
@@ -283,3 +295,75 @@ with length timer2 / T_B. A record holds pad_on, gate_closed, and timer2.
 5. Does a gate wait until its box is free, or close and push the body out? Answered by FD4: it
    waits.
 6. Horizon 300 (as the layout `door`) or 240? Open.
+
+## 14. State of the build (2026-12-13)
+
+Files: `qwm/workshop_tasks/route.py` (the task and the frozen dataclass `RouteConstants`),
+`tests/test_task_route.py` (the tests of section 12, and a test of the draw list). No core file
+changed.
+
+Option line of the runs:
+`QWM_WS_OPTS="task=route,layout=route,arena_half=5.0,horizon=300,num_pillars=2,edge_margin=0.8"`.
+
+### 14.1 Measured values
+
+Script on 1,024 scenes, seed 2, with the T_B values below. Steps are the mean of a solved scene.
+
+| Body | Success, no noise | Touch, no noise | Steps | Success, noise 0.2 | Touch, noise 0.2 | Steps |
+|---|---|---|---|---|---|---|
+| omni | 1.000 | 0.000 | 75.5 | 0.900 | 0.100 | 81.4 |
+| diff | 1.000 | 0.000 | 92.0 | 0.947 | 0.053 | 98.2 |
+| car | 0.997 | 0.003 | 75.6 | 0.877 | 0.123 | 87.2 |
+| reach | 1.000 | 0.000 | 154.1 | 0.777 | 0.219 | 152.2 |
+| fork | 0.990 | 0.010 | 88.7 | 0.864 | 0.136 | 105.8 |
+
+T_B = ceil(1.25 * p99 + 4), with the p99 of the steps from the last step on pad B to the first
+step in room 3. The p99 comes from the script with no noise, T_B = 200, 1,024 scenes, seed 1.
+
+| Body | p99 | T_B |
+|---|---|---|
+| omni | 36 | 49 |
+| diff | 36 | 49 |
+| car | 37 | 51 |
+| reach | 90.8 | 118 |
+| fork | 44 | 59 |
+
+Reach needs a T_B much above the estimate (118, not 73). Its clear window is 1.625 s, and a mover
+at 0.9 m/s leaves a side free for about 1.8 s. So reach often waits one period of the mover. The
+mean of the steps of reach is 154, and the largest solved scene took 289 of the 300 steps.
+
+With noise 0.2 most failed ends are touches. The noise moves a robot that waits at a hold point
+into the band. The floor of test 12 is for the script with no noise only.
+
+### 14.2 Decisions of the build
+
+1. Crates: the core refuses 0 crates (`Sizes.crates` must be 1 or more). The task has 1 crate
+   with `crate_on` false at each reset (FD6). The crate takes no part and is not drawn.
+2. Pillars: with the default `edge_margin` 1.8, no pillar keeps 1.6 m from the walls, and the
+   sampler raises. The option line sets `edge_margin` 0.8. Then the pillars lie at 3.4 m to 4.2 m
+   from the centre line, in room 1 and room 3. `sizes()` refuses an edge margin with no place
+   for a pillar, and an arena with less than 1.0 m for the points of a room.
+3. The exit keeps 1.5 m from the centre of G2: the core has no excluded zone, so the task samples
+   a fourth point, a keep-out point fixed at the centre of G2 with wall gap 0 and point gap 1.5.
+   The exit comes after it. The reset ignores it.
+4. Pad A keeps 1.5 m from S through its point gap. The core uses the larger gap of a pair, so the
+   pillars also keep 1.5 m from pad A (not 1.1 m).
+5. The fallback layout of section 2 is not built. The core calls `fallback` only with no walls.
+6. Script, the hold point (section 8): a robot that is out of the band, on the near side, nearer
+   to the centre line than the hold point, and within 0.3 m of the crossing x, counts as at the
+   near hold point. Without this rule, a robot that starts to cross is sent back for 0.05 m.
+7. Script, side choice: the scan for the side that becomes clear first looks 8 s ahead. A side
+   that is never clear in the scan is chosen last.
+8. Draw list: the exit is a ring of colour `stage_2`, because the colour table has no exit colour.
+   The timer bar lies on the wall north of G2, from y = 3.6, 1.2 m long at the full time.
+   `extra_state` gives `timer_share` = timer2 / T_B, so the draw needs no body name.
+9. Passing gate 2 means: the robot is in room 3 (x > w/2 + 0.3).
+
+### 14.3 Cause of the touches of car and fork with no noise
+
+In 10 of 10 inspected touches of fork, the touch comes in the U-turn after pad B. The arc of the
+U-turn reaches the east wall at x = 0.95 and turns north into the band (y = -0.5) before the robot
+reaches the near hold point at x = -0.6. The band rule then sends the robot to the far hold point
+with no clear test. The touch rate stays below the floor of 0.02. A change of the rule for a robot
+that enters the band before it is at the near hold point (back to the near side), or a wider
+corridor (section 10), can remove these touches. Not done: the floor holds.
