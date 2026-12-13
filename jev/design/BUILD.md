@@ -1,6 +1,6 @@
 # Build: specification of the fourth task of the workshop world
 
-Status on 2026-12-13: design. Not built. No learner has trained on it.
+Status on 2026-12-13: built (section 15). No learner has trained on it.
 
 Sources: `LABELS.md` section 8.4 ("Three parts into a frame in the order that keeps the next slot
 free"), `WORKSHOP.md` sections 3, 4, 12, 14, and the frame decisions FD1 to FD10 of 2026-12-13.
@@ -47,8 +47,9 @@ Constants of the task (a frozen dataclass, FD7):
 - Starts: the robot, three parts, two pillars. The sampler does not sample bays. The edge margin
   is 1.3 (Deliver keeps 1.8). Each point keeps 0.8 m from the walls and the keep-out boxes and
   1.1 m from each other point. A pillar keeps 1.6 m (the core rules of `WORKSHOP.md` 12.4).
-- Fallback layout (estimate, the build checks it): robot (-2.5, 0); parts (-2.5, 2.5),
-  (-2.5, -2.5), (1.0, 3.0); pillars (-3.5, 1.2), (-3.5, -1.2).
+- Fallback layout: none (corrected by the build). With walls the core samples a failed scene
+  again and never uses a fixed layout. The build gives the keep-out boxes as the doors of the
+  layout, because the sampler avoids a door and the physics ignore it.
 
 ```
  5 +--------------------------------------------+
@@ -170,15 +171,18 @@ Subgoal kinds: TAKE, GO, and CARRY from the shared script. CUSTOM calls
 `script(env, tools) -> [E, 3]` of the task, with `tools` = route round the walls, steering of a
 heading body, and detour.
 
-In each call, `script()` first moves `phase` by the rules below and sets `side` = sign of the
-robot y (+1 at 0) when phase 0 begins. A reset sets `phase` and `side` to 0.
+In each call, `subgoal()` first moves `phase` by the rules below, one step of the chain at most.
+While phase is 0, it sets `side` = sign of the robot y (+1 at 0). A reset sets `phase` and `side`
+to 0. (Corrected by the build: the shared script calls `script()` only for a CUSTOM row, so the
+phase cannot move there.)
 
 Notation:
 - theta is the heading. wrap(a) = atan2(sin a, cos a).
 - hp is the hold point: robot + rotate(hold offset, theta).
 - h is the hitch: robot - 0.25 * heading vector.
 - link = angle of (part - h). phi = wrap(link - theta - pi).
-- Release when the part x is at least its slot x - 0.1.
+- Release when the part x is at least its slot x - 0.1 and the part is in the channel. (Corrected
+  by the build: a part that starts beside the frame can be past its slot x.)
 
 ### 8.1 omni
 
@@ -195,7 +199,7 @@ Notation:
 | Phase | Kind | Rule |
 |---|---|---|
 | 0 | TAKE | the next part |
-| 1 | CUSTOM | route to `stage_grip`. Forward 1 when the heading error is below 0.4, else 0 |
+| 1 | CUSTOM | route to `stage_grip` with the shared steering `tools.goto` (corrected by the build) |
 | 2 | CUSTOM | turn: a1 = clip(2.5 * wrap(-theta)), a0 = 0, until abs(theta) < 0.08 |
 | 3 | CUSTOM | insert: err = clip(-1.5 * hp y, -0.3, 0.3) - theta; a0 = 0.7; a1 = clip(2.5 * err) |
 | 4 | CUSTOM | release. Reverse straight to x < mouth_x - reach - 0.5 (not measured), then phase 0 |
@@ -207,11 +211,14 @@ The test went to the stage point straight. The build uses the route.
 | Phase | Kind | Rule |
 |---|---|---|
 | 0 | TAKE | the next part |
-| 1 | CUSTOM | see the list below |
-| 2 | CUSTOM | release. Reverse straight to x < mouth_x - 1.2 (not measured), then phase 0 |
+| 1 | CUSTOM | the far branch of the list below. Phase 3 when the far rule is false |
+| 3 | CUSTOM | the carrot branch of the list below, until release (added by the build) |
+| 2 | CUSTOM | release. Reverse straight to x < mouth_x - 1.2, then phase 0 |
 
-Phase 1 rules:
-- With x > mouth_x - 2.6 and abs(y) >= 0.5: go to `fork_far`.
+Phase 1 and 3 rules (the build latches the carrot branch in phase 3: without the latch the carrot
+law lifts abs(y) above 0.5, the far branch turns the fork back, and the fork loops, measured
+about 36 steps for each loop):
+- With x > mouth_x - 2.6 and abs(y) >= 0.5: go to `fork_far` (shared steering `tools.fork`).
 - Else: carrot = (max(x, mouth_x - 3.2) + 1.6, 0).
 - Steer hp to the target: a1 = clip(2 * heading error of hp), a0 = 0.8.
 - Release at the slot.
@@ -239,12 +246,12 @@ Phase 5 begins when a blocker exists.
 
 | Step | Kind | Rule |
 |---|---|---|
-| 5 | GO | stage point (car: `car_turn`, then phase 2 of the car with no part) |
+| 5 | GO | stage point (fork: `fork_far`; car: `car_turn`, then phase 9: the axis law of phase 2 with no part) |
 | 6 | CUSTOM | in along the axis to the blocker and latch (car: reverse until the hitch catches) |
 | 7 | CUSTOM | out along the axis with the latch on until the part x < 1.0 |
 | 8 | CARRY | the blocker to `drop`, then phase 0 |
 
-The undo is not measured.
+The undo is measured in section 15.
 
 The jam rule of the shared script stays on in GO and CARRY. It is off in CUSTOM (`KIT.md`
 section 16): a routine of this file that needs it calls it through `tools`.
@@ -325,3 +332,64 @@ section 16): a routine of this file that needs it calls it through `tools`.
 5. Can a wrong order be undone (the default), or does it end the scene as failed? FD1 allows a
    failed end only for a state with no way to success, so with the default there is none.
 6. Is an edge margin of 1.3 for Build only acceptable?
+
+## 15. State of the build (2026-12-13)
+
+Files: `qwm/workshop_tasks/build.py`, `tests/test_task_build.py`. No core file changed.
+
+### 15.1 Measured script (256 scenes, seed 1, run options of section 2)
+
+| Body | Success, no noise | Mean steps | p95 steps | Success, noise 0.2 | Mean steps | p95 steps |
+|---|---|---|---|---|---|---|
+| omni | 0.996 | 149 | 165 | 1.000 | 165 | 184 |
+| diff | 1.000 | 186 | 200 | 1.000 | 199 | 217 |
+| car | 1.000 | 236 | 259 | 1.000 | 254 | 281 |
+| reach | 0.980 | 222 | 243 | 0.984 | 240 | 263 |
+| fork | 0.996 | 208 | 232 | 0.992 | 223 | 249 |
+
+- The floor of test 9 is 0.9 and p95 at most 400 / 1.5 = 267. Each body passes. The car p95 is
+  the nearest to the bound (259).
+- The estimates of section 5 were omni 125, diff 170, reach 260, fork 210, car 260 steps.
+- Car reverse from a staged start (test 5, 256 starts, 120 steps): 1.000 into S3 and 1.000 into
+  S1.
+- Undo (test 10, 128 scenes, half with part 2 in S1 and half with part 1 in S3): omni 0.945,
+  diff 0.992, reach 0.992, fork 0.945, car 0.945. The floor is 0.8.
+- The failed scenes with no noise end at the horizon in a fetch or an insert phase (reach: 5 of
+  256 in phase 1, the route to the stage point). No failed end exists.
+- The sampler: 3.9 % of 4,096 first draws find no place. A pillar has the least room: 30 % of the
+  sample box is free for a pillar and 55 % for another point. The core then samples the scene
+  again. No scene uses a fixed layout.
+
+### 15.2 Corrections against sections 2 to 8
+
+- Section 2: the keep-out boxes are the doors of the layout `frame`. There is no fallback layout.
+- Section 8: the phase moves in `subgoal()`, not in `script()`. `side` follows the robot y while
+  phase is 0, so it is the side where the robot took its part.
+- Section 8: a release needs the part in the channel. Without this rule the fork solved 0.859 of
+  64 scenes: it let go of a part at once when that part started beside the frame past its slot x.
+- Section 8.2: phase 1 uses `tools.goto`, which slows near the stage point. A rule of forward 1
+  circles the point.
+- Section 8.3: the fork has phase 3, the latched carrot branch. With the rule as written, the fork
+  scored 0.996 with mean 250 and p95 310 steps, over the bound. With the latch: mean 208, p95 232.
+- Section 8.5: the undo of each body, as built:
+  - omni: GO to `stage_grip`, in along the axis at 0.6 with y to 0 and the latch on, out along -x.
+  - diff and reach: GO to `stage_grip`, turn on the spot to heading 0, then the insert law at 0.7
+    (0.35 within 0.8 m of the blocker) with the latch on. Out: reverse straight.
+  - fork: GO to `fork_far`, then the carrot law (0.35 within 0.8 m of the blocker). Out: reverse.
+  - car: GO to `car_turn`, phase 9 (the axis law with no part) to the staged pose, then reverse
+    with the motion heading to clip(-1.0 * y, -0.4, 0.4) and the latch on. Out: forward along -x.
+  - Phase 7 ends when the part x < 1.0. Phase 8 (CARRY to `drop`) ends when the robot lets go.
+  - Phase 0 with a wrong part held goes to phase 8.
+- Section 7: the drop of `target()` is always on the side +1. `target()` must not read `side`,
+  because a learner episode leaves `side` at 0 (KIT.md section 16.1). The script carries to the
+  drop on the side `side`.
+- Section 12: the stage boxes are 0.4 m by 0.3 m, 0.15 m above the top wall, one over each slot.
+
+### 15.3 Findings
+
+- Two parts pressed against the arena edge can stand at the same x, side by side, with centres
+  0.3 m apart (random actions of the car, test 3). The bound of the arena and the side walls act
+  after the spread of the parts. No part passed another part in 2,000 random steps of each body.
+  Test 3 counts a swap only when the order changes by more than 0.05 m.
+- Test 4: `reach` holds a part over a side wall, and the part stays in the channel in 100 random
+  steps.
