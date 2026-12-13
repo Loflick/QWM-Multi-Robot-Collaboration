@@ -56,6 +56,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 21 | How the label list is made | The six steps of section 10.3. | "Let's go with that idea of making the labels list." (2026-12-13) |
 | 22 | The stop rule of a training | A training needs success before it can stop. | "We do need a success before training can stop." (2026-12-13) |
 | 23 | The page of clips for the notes | The page keeps one short line on how each body works. | "Go with 1." (2026-12-13; option 1 of Claude was to keep the lines, because they say how a robot works and not what went wrong, and both persons read the same lines) |
+| 24 | The small room above the baseline | The task stays as it is. A larger scale follows only after a positive result. | "Let's keep the small room, we can always scale up if we get positive results" (2026-12-13; the answer to point 1 of section 10.5) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -506,7 +507,11 @@ Where the label method of section 10.3 stands:
   scenes and one solved scene for each body. Each person writes notes alone.
 - Steps 3 to 6 follow the notes.
 
-Two points are open for Munish and Logan. Claude does not decide them.
+Point 1 is answered by decision 24 (2026-12-13): the task stays as it is. The count of report
+scenes and the form of the claim (a gain in success, or the share of the failures that the labels
+remove) are not decided. Point 2 is open.
+
+The two points as Claude wrote them on 2026-12-13:
 
 1. The room for the claim. The plain training leaves 1 to 5 failed scenes in 100 on this task. A
    gain from labels is small in absolute value here, and a gain of 0.01 is at the limit of what the
