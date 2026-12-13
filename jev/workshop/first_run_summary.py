@@ -16,6 +16,26 @@ ON_SUCCESS = ["length_on_success", "pos_error_on_success"]
 SHARED = ["commit", "QWM_WS_OPTS", "SEED", "STEPS", "NOISE", "SMOKE", "EVAL_ENVS", "EVAL_BATCHES", "SELECT_SEED"]
 
 
+# jev/LABELS.md section 10.4: one set of scenes has one use. A set is the seeds of its batches.
+SCENE_SETS = {
+    "report": range(1000, 1008),
+    "checkpoint selection": range(2000, 2002),
+    "rule selection": range(3000, 3008),
+    "development": range(4000, 4008),
+    "agreement": range(5000, 5008),
+    "read-out training": range(6000, 6001),
+    "read-out test": range(7000, 7001),
+}
+
+
+def scene_set(first_seed, batches):
+    """Return the name of the set that holds each seed of an evaluation, or None."""
+    for name, seeds in SCENE_SETS.items():
+        if batches >= 1 and first_seed in seeds and first_seed + batches - 1 in seeds:
+            return name
+    return None
+
+
 def stop(message):
     sys.exit(f"first_run_summary.py: {message} No summary is written.")
 
@@ -36,16 +56,18 @@ def read_run_env(path):
     return settings
 
 
-def load_json(path, keys):
-    """Return the JSON object in path. Stop when the file is empty, broken, or has no key of keys."""
+def load_json(path, keys, stop=stop, remake="run first_run.sh for this body again"):
+    """Return the JSON object in path. Stop when the file is empty, broken, or has no key of keys.
+
+    `stop` is the stop function of the calling script, and `remake` says how to make the file again."""
     try:
         with open(path) as f:
             data = json.load(f)
         lost = [k for k in keys if k not in data]
     except (OSError, ValueError, TypeError) as err:
-        stop(f"Cannot read {path}: {err}. Remove this file, then run first_run.sh for this body again to make it.")
+        stop(f"Cannot read {path}: {err}. Remove this file, then {remake}.")
     if lost:
-        stop(f"The file {path} has no {', '.join(lost)}. Remove this file, then run first_run.sh for this body again.")
+        stop(f"The file {path} has no {', '.join(lost)}. Remove this file, then {remake}.")
     return data
 
 

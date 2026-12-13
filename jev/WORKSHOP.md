@@ -828,9 +828,11 @@ The routine `_grip` of `qwm/workshop_script.py` plans the way as for `diff`. The
 - A point of a way round a wall, a pillar, or a crate is a point for the centre of the body. The
   centre drives forward to it, as `car` does.
 - After a release the crate lies just ahead, in its bay. A forward arc from there pushes it out. With
-  a crate in its bay nearer than 1.15 m ahead, a body with no crate reverses, and its front swings to
-  the side of the next point. 1.15 m is the distance from which an arc at the steering limit passes a
-  crate straight ahead with no touch.
+  a crate in its bay nearer than 1.15 m ahead and less than 0.65 m to a side, a body with no crate
+  reverses, and its front swings to the side of the next point. A reviewer measured from which
+  distance an arc at the steering limit touches the crate: up to 0.95 m for a crate straight ahead,
+  1.07 m for a crate 0.2 m to the side of the turn, 1.13 m at 0.4 m, and 1.17 m at 0.64 m. So the
+  rule covers each case but a crate at the far side limit, where 0.02 m are missing.
 - The jam rule of section 12.5 gives this body an escape that reverses and drives forward in turn,
   because a wall can be behind it or ahead of it.
 
@@ -847,7 +849,12 @@ Scripted success on 256 scenes with seed 1, no learner, on the CPU:
 Layout `door` with seeds 2 and 3, no noise: 0.984 and 0.973. The values of the other bodies in the
 layout `door` are 0.938 to 0.988 (section 13.1), so the scenes have a solution for `fork` as for them.
 This is the evidence for `LABELS.md` decision 8. It is not a proof for each scene: the script fails 6
-of 256 scenes of seed 1, each with 1 or 2 crates in their bays and no crate held at the end.
+of 256 scenes of seed 1, each with 1 or 2 crates in their bays and no crate held at the end. A
+reviewer looked at these 6 scenes. In each the robot drives in a loop: about 16 m in the last 60
+steps, within 0.3 m to 1.1 m of one point. The jam rule does not see a loop, because the robot
+moves. With noise 0.2 the script solves each of the 6 scenes with one of 8 noise seeds or more, so
+these scenes have a solution, and the failures are a limit of the script. The script stays as it
+is: the prior data of the baseline run come from it.
 
 Two faults of the first two versions, found in traces and fixed before these values:
 
@@ -917,11 +924,11 @@ Each step needs the GPU and runs alone.
 
 1. `action_rules.py runs/workshop_plain <rules file>`: the four action rules on the scenes of the
    rule selection (seeds 3000 to 3007), and the selected rule of each body.
-2. `rule_scenes.py runs/workshop_plain <rules file> dev 4000`: each body with its selected rule on
-   the development scenes (seeds 4000 to 4007), and the record of each scene.
+2. `rule_scenes.py runs/workshop_plain <rules file> development`: each body with its selected rule
+   on the development scenes (seeds 4000 to 4007), and the record of each scene.
 3. `notes_page.py <page folder> 12 <the five records>`: the page of clips and the notes template
    for the two persons (`LABELS.md` section 10.3, step 2).
-4. `readout.py <body folder> <output file> --eval eval_dev`: the read-outs of each body.
+4. `readout.py <body folder> <output file> --eval eval_development`: the read-outs of each body.
 
 ### 15.3 The read-out: method, and one development result
 
@@ -934,18 +941,26 @@ between 16 candidate actions against the true states of the world.
 One development result exists. It is not a result of the baseline: the robot is the `car` of the
 door run with 12,000 steps (section 13.2), it acts with sampled actions, and the run was on the
 CPU. 148,830 rows train the read-outs (seed 6000), the same count tests them (seed 7000), and
-3,584 states of the world test the pick.
+3,584 states of the world test the pick (3,549 for 2 steps: a state in which a candidate ends the
+scene at its first step is left out). The numbers are those of the script after the review of
+section 15.4.
 
 | Read-out | Error of the place after 1 step, median | After 2 steps | Pick: regret after 1 step, mean | After 2 steps | Picks the best of 16, after 1 step |
 |---|---|---|---|---|---|
-| Guess: no move (error), and a random pick (regret) | 0.251 m | 0.485 m | 0.219 m | 0.430 m | 1 of 16 by chance |
-| `place_now`: belief to place | 0.949 m | 1.084 m | 0.199 m | 0.392 m | 0.107 |
-| `place`: the same, trained also on predicted beliefs | 0.900 m | 0.954 m | 0.188 m | 0.359 m | 0.119 |
-| `move_model`: sensed present pose, and the learned model gives the change | 0.080 m | 0.112 m | 0.049 m | 0.092 m | 0.428 |
+| Guess: no move (error), and a random pick (regret) | 0.251 m | 0.485 m | 0.219 m | 0.431 m | 1 of 16 by chance |
+| `place_now`: belief to place | 0.949 m | 1.084 m | 0.199 m | 0.394 m | 0.107 |
+| `place`: the same, trained also on predicted beliefs | 0.900 m | 0.954 m | 0.188 m | 0.361 m | 0.119 |
+| `move_model`: sensed present pose, and the learned model gives the change | 0.080 m | 0.112 m | 0.049 m | 0.093 m | 0.428 |
 | `move_action`: sensed present pose, and a small motion model gives the change | 0.030 m | 0.045 m | 0.011 m | 0.016 m | 0.668 |
 
-The candidates of one state end 0.445 m apart from the best to the worst after 1 step, and 0.889 m
+The candidates of one state end 0.445 m apart from the best to the worst after 1 step, and 0.892 m
 after 2 steps. The control with the true state has a regret of 0 by definition.
+
+The two error columns are on the actions that the robot took. The robot chose its second action
+from the true state after the first step, so the 2-step error can be a little too good. On the 16
+candidate actions of the pick test, which have no such input and are half random, the median error
+after 1 step and after 2 steps is 1.141 m and 1.307 m (`place_now`), 1.061 m and 1.153 m (`place`),
+0.113 m and 0.165 m (`move_model`), and 0.042 m and 0.066 m (`move_action`).
 
 What this development result shows.
 
@@ -962,3 +977,50 @@ What this development result shows.
 What it does not show: the baseline robots, the other four bodies, and a penalty. Which of
 `move_model` and `move_action` is the read-out of decision 19 is a question for Munish. Both use
 only what the robot senses and learns.
+
+### 15.4 Review of 2026-12-13 (the new code)
+
+Two agents reviewed the code of this day while the baseline ran. Each had the instruction to
+refute and its own domain: the pipeline of the baseline and of the clips, and the read-out
+measurement with the body `fork`. Neither saw the report of the other. No finding changes a result,
+and no finding touches the run of section 15.1. The main session checked each finding and made the
+fixes below.
+
+| Finding | Action |
+|---|---|
+| `action_rules.py` could select a rule on the scenes of a report: the older run folders hold evaluations at seed 1000, and that seed was the default of `first_run.sh` | It selects a rule only on the scenes of the rule selection. On other scenes it writes the success of each rule and selects nothing. The default `EVAL_SEED` of `first_run.sh` is 3000 |
+| `rule_scenes.py` took a first seed, refused two sets only, and used a result file or a record that was there with no check | It takes the name of a set (development or agreement) and reads the seeds from one table. It checks the seed, the size, the rule, the checkpoint, and the age of each file |
+| `action_rules.py` took a result file of another checkpoint or of another rule when the seed and the scene count were equal | It checks the size, the checkpoint path, the rule, and that the file is not older than the checkpoint |
+| `notes_page.py` named its scenes development scenes with no check | It refuses a record with other scenes. The notes of a person in the folder stop a new page there, because they name the clips of the page that exists |
+| With a stop window, a longest training that is not a multiple of 500 steps gives a last window with an evaluation at another step | `train.py` refuses that value |
+| A stopped record was a cut file that counted as done; a cut record gave a traceback; a stopped page left an old text beside new clips; some messages named another script | The record is written under another name and then moved. A cut record gives a message. The page text is removed first and written last. The messages name the script that ran |
+| `run.env` did not name the software | A third line names the Python version, the torch version, and the device |
+| Read-out: the 2-step error on the taken actions has an input from the true state (the second action) | The docstring says it. The pick test is the 2-step number with no such input (section 15.3) |
+| Read-out: in the 2-step pick, the read-out could not pick a candidate that ends the scene at its first step | Such a state is left out of the 2-step pick (35 of 3,584 states in the development result) |
+| Read-out: the docstring did not say that `move_action` gets the count of steps | The docstring says it |
+| `fork`: the sentence on 1.15 m in section 14.2 was wrong | Corrected with the measured distances |
+| `fork`: the 6 failed scenes of the script are loops, not blocked scenes | Recorded in section 14.3. The script stays as it is |
+
+What the two agents could not refute, with their own runs on the CPU.
+
+- The stop rule: a window holds 24 evaluations, the first possible stop is at step 24,000, and the
+  final file names the cause of the end. The best checkpoint is saved before a stop, and a tie
+  goes to the later checkpoint.
+- An evaluation with a sampled action during a training does not change the weights of that
+  training: two runs with 4 and with 1 evaluation have equal checkpoints (114 tensors). For the
+  GPU this was read in the code and not run.
+- The read-out script pairs the belief of a step with the poses of the next 2 steps of the same
+  scene (3,232 rows checked, and each of 96 rows at a scene end differs, so the mask is necessary).
+  It rolls the belief as the search does. No input of a read-out is a value that the robot cannot
+  sense or predict.
+- The pick test restores the world: 0 differences in 2,304 checks of 2 steps against a second
+  world with no test, for `car`, `fork`, and `diff`.
+- `fork`: the 7 values of section 14.3 repeat, the 18 tests that name it pass, and the change adds
+  one row and changes no other body.
+
+Left as they are, with a question for Munish each.
+
+- A body whose evaluation stays at 0 for 24,000 steps stops as flat. Does "flat" need a least
+  success?
+- The page of clips describes each body, for example "The arm passes above a wall" for `reach`.
+  Is that a hint for the notes, or a fact that a person needs to read a clip?

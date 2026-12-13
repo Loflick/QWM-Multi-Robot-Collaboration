@@ -10,6 +10,7 @@ The pictures are plots of the state of the world. They are not the camera of jev
 """
 import os
 import sys
+import zipfile
 
 import matplotlib
 
@@ -37,8 +38,9 @@ def load_record(source, script):
         sys.exit(f"{script}: The file {source} does not exist. Run record_scenes.py for this body first. No page is written.")
     try:
         d = dict(np.load(source))
-    except (OSError, ValueError) as err:
-        sys.exit(f"{script}: Cannot read {source}: {err}. Run record_scenes.py for this body again. No page is written.")
+    except (OSError, ValueError, EOFError, zipfile.BadZipFile) as err:
+        sys.exit(f"{script}: Cannot read {source}: {err!r}. Remove this file, then run record_scenes.py for this body again. "
+                 "No page is written.")
     lost = [k for k in KEYS if k not in d]
     if lost:
         sys.exit(f"{script}: The record {source} has no {', '.join(lost)}. Run record_scenes.py of this checkout again. "

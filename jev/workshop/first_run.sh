@@ -6,12 +6,13 @@
 # Usage: QWM_PYTHON=<python of the QWM environment> bash jev/workshop/first_run.sh [body ...]
 #        With no body, the five bodies run one after the other.
 # Environment: WS_OUT (default <repository>/runs/workshop), SEED (0), STEPS (12000), NOISE (0.2),
-#              EVAL_ENVS (256), EVAL_BATCHES (8), SELECT_SEED (2000), EVAL_SEED (1000),
+#              EVAL_ENVS (256), EVAL_BATCHES (8), SELECT_SEED (2000), EVAL_SEED (3000),
 #              STOP_WINDOW (0), STOP_GAIN (0.01), EVAL_POLICY (mean), SMOKE (1 runs each step in its
 #              smoke mode).
 # SELECT_SEED is the first seed of the scenes that pick the best checkpoint during the training.
-# EVAL_SEED is the first seed of the scenes of the two evaluations after the training. The sets of
-# scenes and their uses are in jev/LABELS.md section 10.4; keep them apart.
+# EVAL_SEED is the first seed of the scenes of the two evaluations after the training. Its default
+# is the set of the rule selection. The sets of scenes and their uses are in jev/LABELS.md section
+# 10.4; keep them apart. The scenes of the report start at seed 1000: use them for a report only.
 # STOP_WINDOW is the window of the stop rule of train.py in steps. With 0 the training has STEPS
 # steps. With a window, STEPS is the longest training, and the training stops before it when the
 # mean evaluation success of the last window is less than STOP_GAIN above that of the window before.
@@ -38,7 +39,7 @@ NOISE="${NOISE:-0.2}"
 EVAL_ENVS="${EVAL_ENVS:-256}"
 EVAL_BATCHES="${EVAL_BATCHES:-8}"
 SELECT_SEED="${SELECT_SEED:-2000}"
-EVAL_SEED="${EVAL_SEED:-1000}"
+EVAL_SEED="${EVAL_SEED:-3000}"
 STOP_WINDOW="${STOP_WINDOW:-0}"
 STOP_GAIN="${STOP_GAIN:-0.01}"
 EVAL_POLICY="${EVAL_POLICY:-mean}"
@@ -120,7 +121,9 @@ for body in "${BODIES[@]}"; do
   run="$OUT/${body}_s${SEED}"
   mkdir -p "$run/results/logs"
   cd "$run"
-  [ -e run.env ] || printf '%s\ncommit %s\n' "$(settings_of "$body")" "$COMMIT" > run.env
+  # Line 3 names the software and the device. It is a record only: a restart does not compare it.
+  [ -e run.env ] || printf '%s\ncommit %s\n%s\n' "$(settings_of "$body")" "$COMMIT" \
+    "$("$P" -c 'import sys, torch; print("python", sys.version.split()[0], "torch", torch.__version__, "device", torch.cuda.get_device_name(0).replace("=", "-") if torch.cuda.is_available() else "cpu")' 2>/dev/null || echo "software not read")" > run.env
   export QWM_BODY="$body"
 
   if [ ! -e "results/${OFFLINE}.json" ]; then

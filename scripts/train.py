@@ -60,6 +60,9 @@ def main() -> None:
         args.out = args.out + "_smoke"
     if args.stop_window < 0 or args.stop_window % args.eval_every:
         p.error(f"--stop-window must be 0 or a multiple of --eval-every ({args.eval_every}), got {args.stop_window}.")
+    if args.stop_window and args.steps % args.eval_every:
+        p.error(f"with --stop-window, --steps ({args.steps}) must be a multiple of --eval-every ({args.eval_every}), "
+                "so that each window of the stop rule holds evaluations at equal steps.")
     if args.stop_gain <= 0:
         p.error(f"--stop-gain must be above 0, got {args.stop_gain}.")
     dev = setup(args.seed)

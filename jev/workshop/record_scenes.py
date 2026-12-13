@@ -187,13 +187,16 @@ def main():
              "that evaluation. Check out the commit of run.env and run again, or give --allow-diff to keep the record.")
     spec = BODIES[body]
     out = os.path.join(cli.run, "results", f"scenes_{cli.eval[len('eval_'):]}.npz")
+    # The record is written under another name and then moved, so a stopped run leaves no cut record.
+    part = out[: -len(".npz")] + f".tmp{os.getpid()}.npz"
     np.savez_compressed(
-        out, **data, saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=args["depth"],
+        part, **data, saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=args["depth"],
         policy=args["policy"], scorer=args["scorer"], first_seed=args["seed"],
         opts=settings.get("QWM_WS_OPTS", ""), commit=settings.get("commit", ""), record_commit=present, train_seed=settings.get("SEED", ""),
         arena_half=cfg.arena_half, crate_radius=cfg.crate_radius, bay_tol=cfg.bay_tol,
         pillar_radius=cfg.pillar_radius, tow_link=cfg.tow_link, dt=cfg.dt,
         body_radius=spec.radius, body_reach=spec.reach, body_handle=spec.handle)
+    os.replace(part, out)
     print(f"wrote {out}")
 
 

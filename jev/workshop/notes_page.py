@@ -6,8 +6,10 @@ for one body. The page folder gets README.md, notes_template.md, and for each bo
 of a solved scene and the animations of its first failed scenes in scene order. No person and no
 test of the outcome picks the clips, and the page gives no reading of a failure, so that the notes
 of a person are their own.
-The script stops and writes nothing when the page folder holds a file that the new page does not
-write. A file notes_<name>.md of a person can stay.
+The script stops and writes nothing when a record does not hold development scenes
+(jev/LABELS.md section 10.4), when the page folder holds a file that the new page does not write,
+or when it holds the notes of a person (notes_<name>.md): those notes name the clips of the page
+that exists.
 The pictures are plots of the state of the world. They are not the camera of jev/LABELS.md.
 """
 import os
@@ -16,6 +18,7 @@ import sys
 import numpy as np
 
 from failure_page import load_record, rule_text, save_animation
+from first_run_summary import scene_set
 
 BODY_TEXT = {
     "omni": "It moves in each direction. It grips a crate at any side.",
@@ -140,15 +143,27 @@ def main():
     for d in records:
         if d["success"].all():
             stop(f"The record of {d['body']} has no failed scene. Leave this body out.")
+        seeds = sorted({int(seed) for seed in d["seed"]})
+        if scene_set(seeds[0], len(seeds)) != "development" or seeds != list(range(seeds[0], seeds[0] + len(seeds))):
+            stop(f"The record of {d['body']} holds the scenes of the seeds {seeds[0]} to {seeds[-1]}. They are not "
+                 "development scenes (jev/LABELS.md section 10.4). Make the record with rule_scenes.py and the set development.")
     picks = [pick(d, clips) for d in records]
     files = {file for picked in picks for _, _, file in picked}
     present = set(os.listdir(folder)) if os.path.isdir(folder) else set()
-    stale = sorted(f for f in present - files - {"README.md", "notes_template.md"}
-                   if not (f.startswith("notes_") and f.endswith(".md")))
+    notes = sorted(f for f in present if f.startswith("notes_") and f.endswith(".md") and f != "notes_template.md")
+    if notes:
+        stop(f"The folder {folder} holds the notes {', '.join(notes)}. They name the clips of the page that exists. "
+             "Give another folder for a new page.")
+    stale = sorted(present - files - {"README.md", "notes_template.md"})
     if stale:
         stop(f"The folder {folder} holds {', '.join(stale)}, and the new page does not write these files. "
              "Remove them or give an empty folder.")
     os.makedirs(folder, exist_ok=True)
+    # The page text is written last. Without it a folder is not a page, so a stopped run leaves no
+    # old text beside new clips.
+    for name in ("README.md", "notes_template.md"):
+        if os.path.exists(os.path.join(folder, name)):
+            os.remove(os.path.join(folder, name))
     for d, picked in zip(records, picks):
         for name, i, file in picked:
             # Three clips are side by side on the page, so a clip is small. It shows 32 steps in a second.

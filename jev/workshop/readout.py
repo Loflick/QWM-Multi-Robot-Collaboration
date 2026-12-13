@@ -14,17 +14,20 @@ the robot cannot sense. The script trains four read-outs on the scenes from --tr
   place        belief -> pose, trained also on the predicted beliefs 1 and 2 steps ahead
   move_model   present belief, predicted belief, and the sensed present pose -> the change of the pose.
                The present pose is sensed, and the learned model gives the change
-  move_action  present belief, the sensed present pose, and the actions -> the change of the pose.
-               This read-out does not use the learned model of the robot. It is a small motion model
-               that learns from the same data
+  move_action  present belief, the sensed present pose, the actions, and the count of steps -> the
+               change of the pose. For 1 step the second action is zero. This read-out does not use
+               the learned model of the robot. It is a small motion model that learns from the same data
 and measures each on the scenes from --test-seed:
   1. the error of the pose 1 and 2 steps ahead on the actions that the robot took, against the
-     error of the guess that the robot does not move;
+     error of the guess that the robot does not move. The robot chose its second action from the
+     true state after the first step, so the 2-step value of this test can be a little too good.
+     The pick test has no such input, and it also gives the error of the pose;
   2. the pick between candidate actions. At a state of the world the script tries 16 actions (8
      samples of the policy and 8 random actions), each for 1 step and for 2 steps, with a restore
      of the world before each. The true poses are the control (option C). The read-out picks the
      candidate that it predicts nearest to a point 1.5 m from the robot. The regret is how much
-     farther from the point the picked candidate truly ends than the best candidate.
+     farther from the point the picked candidate truly ends than the best candidate. A state in
+     which a candidate ends the scene at its first step is left out of the 2-step test.
 It writes the numbers to the output file and the read-outs to results/readout_<eval>.pt.
 """
 import argparse
@@ -244,7 +247,7 @@ def main():
                 inf = torch.full(valid.shape, math.inf, device=dev)
                 cost_true = torch.where(valid, torch.linalg.vector_norm(true[..., :2] - point[:, None], dim=-1) * scale, inf)
                 cost_pred = torch.where(valid, torch.linalg.vector_norm(pred[..., :2] - point[:, None], dim=-1) * scale, inf)
-                rows = valid.sum(dim=1) >= 4  # a pick needs some candidates
+                rows = valid.all(dim=1)  # each candidate counts, so that the read-out can pick each
                 best = cost_true.min(dim=1).values
                 picked = cost_true.gather(1, cost_pred.argmin(dim=1, keepdim=True))[:, 0]
                 finite = torch.where(valid, cost_true, torch.zeros_like(cost_true))

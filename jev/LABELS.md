@@ -467,4 +467,12 @@ training early and keep a wrong checkpoint. Claude stopped that run after 21 min
 again with a sampled action in this evaluation (`EVAL_POLICY=sample`). The draws of an evaluation
 are the same each time, because each evaluation sets its own seed.
 
-Known limit: the sampled action selects the checkpoint, and the rule of a body can be a search.
+Known limits. The sampled action selects the checkpoint, and the rule of a body can be a search. A
+body whose evaluation stays at 0 for 24,000 steps stops as flat; the final file then shows a
+success of 0, so the case is visible. With a stop window the longest training must be a multiple
+of the 500 steps between two evaluations, and `train.py` refuses another value.
+
+The scripts hold the table of the scene sets in one place (`jev/workshop/first_run_summary.py`).
+`action_rules.py` selects a rule only on the scenes of the rule selection. `rule_scenes.py` takes
+the name of a set, development or agreement, and no seed. `notes_page.py` refuses a record that does
+not hold development scenes.

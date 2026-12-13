@@ -11,8 +11,11 @@ The scenes are those of results/eval_depth2.json: the EVAL_SEED of first_run.sh.
 evaluations that have no result file, with the size and the seed of that file, and writes one small
 file with the success of each rule. It needs the GPU. Run it when no training runs.
 The selected rule of a body is the rule with the highest success. With equal success the rule that
-is earlier in the list above is selected, because it costs less. Select a rule on the scenes of the
-rule selection only (jev/LABELS.md section 10.4), not on the scenes of a report.
+is earlier in the list above is selected, because it costs less. The script selects a rule only
+when the scenes are those of the rule selection (jev/LABELS.md section 10.4). On other scenes, for
+example those of the report, it writes the success of each rule and selects nothing.
+The script stops when a result file does not hold the rule, the scenes, and the checkpoint that it
+expects, or when a result file is older than the checkpoint.
 """
 import glob
 import json
@@ -20,15 +23,16 @@ import os
 import subprocess
 import sys
 
-from first_run_summary import BODIES, load_json, read_run_env
+from first_run_summary import BODIES, load_json, read_run_env, scene_set
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-# rule: (result file, arguments of scripts/evaluate.py). The order is the order of a tie.
+# rule: (result file, arguments of scripts/evaluate.py, the arguments that a result file of the
+# rule holds). The order is the order of a tie.
 RULES = {
-    "mean": ("eval_depth-1.json", ["--depth", "-1"]),
-    "sample": ("eval_sample.json", ["--depth", "-1", "--policy", "sample"]),
-    "search_random": ("eval_depth2_random.json", ["--depth", "2", "--scorer", "random"]),
-    "search_critic": ("eval_depth2.json", ["--depth", "2"]),
+    "mean": ("eval_depth-1.json", ["--depth", "-1"], {"depth": -1, "policy": "mean"}),
+    "sample": ("eval_sample.json", ["--depth", "-1", "--policy", "sample"], {"depth": -1, "policy": "sample"}),
+    "search_random": ("eval_depth2_random.json", ["--depth", "2", "--scorer", "random"], {"depth": 2, "scorer": "random"}),
+    "search_critic": ("eval_depth2.json", ["--depth", "2"], {"depth": 2, "scorer": "q"}),
 }
 KEEP = ["success", "success_se", "length_on_success"]
 
@@ -57,6 +61,20 @@ def run_rule(folder, settings, rule, name, args, seed, python, stop=stop):
     return path
 
 
+def check_result(path, folder, result, args, seed, rule, stop=stop):
+    """Stop when a result file is not the evaluation of this rule, on these scenes, with the
+    checkpoint of this run."""
+    held = result["args"]
+    want = {"seed": seed, "envs": args["envs"], "batches": args["batches"], "ckpt": args["ckpt"], "wm": "trained", **RULES[rule][2]}
+    wrong = [f"{key} is {held.get(key)!r} and not {value!r}" for key, value in want.items() if held.get(key) != value]
+    ckpt = os.path.join(folder, args["ckpt"])
+    if os.path.exists(ckpt) and os.path.getmtime(path) < os.path.getmtime(ckpt):
+        wrong.append("the file is older than the checkpoint")
+    if wrong:
+        stop(f"The file {path} is not the evaluation with the rule {rule} that this script expects: {'; '.join(wrong)}. "
+             "Remove this file, then run the script again.")
+
+
 def read_settings(folder, stop=stop):
     """Return the settings of a body folder and its saved evaluation."""
     env_file = os.path.join(folder, "run.env")
@@ -65,7 +83,7 @@ def read_settings(folder, stop=stop):
     saved_file = os.path.join(folder, "results", "eval_depth2.json")
     if not os.path.exists(saved_file):
         stop(f"The file {saved_file} does not exist. Run first_run.sh for this body first.")
-    return read_run_env(env_file), load_json(saved_file, ["args", "envs", "batches"])
+    return read_run_env(env_file), load_json(saved_file, ["args", "envs", "batches"], stop)
 
 
 def measure(folder, python):
@@ -73,17 +91,17 @@ def measure(folder, python):
     settings, saved = read_settings(folder)
     args = saved["args"]
     row = {"settings": settings, "seed": args["seed"], "scenes": int(saved["envs"] * saved["batches"]), "rules": {}}
-    for rule, (name, _) in RULES.items():
+    for rule, (name, _, _) in RULES.items():
         path = run_rule(folder, settings, rule, name, args, args["seed"], python)
-        result = load_json(path, KEEP + ["envs", "batches", "args"])
-        if result["args"]["seed"] != args["seed"]:
-            stop(f"The file {path} holds the scenes from seed {result['args']['seed']} and the saved evaluation "
-                 f"those from seed {args['seed']}. Remove this file, then run the script again.")
+        result = load_json(path, KEEP + ["envs", "batches", "args"], stop, "run the script again")
+        check_result(path, folder, result, args, args["seed"], rule)
         if int(result["envs"] * result["batches"]) != row["scenes"]:
             stop(f"The file {path} holds {int(result['envs'] * result['batches'])} scenes and the saved evaluation "
                  f"{row['scenes']}. Remove this file, then run the script again.")
         row["rules"][rule] = {k: (None if k == "length_on_success" and result["success"] == 0 else round(result[k], 5)) for k in KEEP}
-    row["selected"] = max(RULES, key=lambda rule: row["rules"][rule]["success"])  # the first rule of a tie
+    row["scene_set"] = scene_set(args["seed"], args["batches"])
+    # A rule is selected on the scenes of the rule selection only. max returns the first rule of a tie.
+    row["selected"] = max(RULES, key=lambda rule: row["rules"][rule]["success"]) if row["scene_set"] == "rule selection" else None
     return row
 
 
@@ -112,7 +130,8 @@ def main():
         json.dump(summary, f, indent=1)
     for body, row in summary["bodies"].items():
         print(f"{body:6s} " + "  ".join(f"{rule} {r['success']:.4f} +- {r['success_se']:.4f}" for rule, r in row["rules"].items())
-              + f"  selected: {row['selected']}")
+              + (f"  selected: {row['selected']}" if row["selected"] else
+                 f"  no rule selected: the scenes from seed {row['seed']} are not the scenes of the rule selection"))
 
 
 if __name__ == "__main__":
