@@ -1,7 +1,7 @@
 # SECOND IDEA: robot simulation data from Wi-Fi sensing of people at home
 
-**Status on 2026-12-13: an idea of Munish, recorded as the second idea. Nothing is built. A search of
-prior work runs. This file is the place to come back to when the labels work does not give a
+**Status on 2026-12-13: an idea of Munish, recorded as the second idea. Nothing is built. A search
+of prior work runs. This file is the place to come back to when the labels work does not give a
 result.**
 
 ## 1. What this file is for

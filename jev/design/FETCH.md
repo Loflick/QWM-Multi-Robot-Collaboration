@@ -74,8 +74,15 @@ Gaps that each point keeps:
 
 A pillar keeps 1.6 m from each wall and each gate box (the present `pillar_gap`).
 
-Why the pads keep 2.2 m from the gate boxes: a robot or a held load in a gate box then cannot touch
-the wedge on its pad (section 4).
+Why the pads keep 2.2 m from the gate boxes: a robot of the body `omni`, `diff`, `car`, or `fork`,
+or a load that it holds, in a gate box then cannot touch the wedge on its pad (section 4).
+
+This is false for `reach`. Its arm holds the item up to 1.4 m ahead, so it would need a gap of
+2.62 m. Measured by the review: the robot centre at (-0.56, 2.5) in the box of G0, the item gripped
+1.39 m ahead, and the wedge at (-2.16, 2.5) on P0 at (-2.5, 2.5). A turn with a1 = -0.3 moves the
+wedge off P0 in 5 steps. After a release and 5 steps in reverse, the scene ends as failed. The build
+keeps the gap of 2.2 m. So the arm of `reach` can knock the wedge from the gate box, and this is one
+way to the failed end "trapped" (section 4).
 
 The fixed layout (`fallback(env)`) is an estimate that test 8 checks:
 
@@ -158,12 +165,27 @@ Assumption for the build: `set_gates` opens a gate in the same step, and the gat
 change inside the physics substeps of a control step. Confirm this with the core build.
 
 How a robot becomes trapped. A robot becomes trapped only when it is in a store room when the pad
-is off and the gate box is free. Correction of the build (section 15): the robot cannot carry the
-wedge from its pad through the gate. The pad is 2.2 m or more from the gate, so the gate closes as
-soon as the wedge leaves the pad. A robot passes a gate with the pad off only when a crate holds
-the box open. Example: the robot carries the wedge from the open box into the store room, and the
-gate closes when the robot and the wedge leave the box. Nothing in a store room can move a crate
-onto a pad in H, so no action can then lead to success.
+is off and the gate box is free. The robot cannot carry the wedge from its pad through the gate:
+the pad is 2.2 m or more from the gate, so the gate closes when the wedge leaves the pad, unless a
+part holds the box (a limit of this rule is in section 15.6). Each body can reach "trapped" from a
+real reset. Two ways:
+
+- A crate holds the box open. Test 7 drives this route for `omni` from a reset, on the seeds 1, 2,
+  and 3: (1) the wedge onto the correct pad; (2) through the gate, a grip of the item, and a release
+  at the centre of the gate box; (3) a pass beside the item (0.62 m off its line) back into H; (4)
+  the wedge 1.2 m off the pad, while the item holds the gate open; (5) from the west, a push of the
+  item east into the store room, and the robot follows it. The gate closes when the robot and the
+  item leave the box, and the scene ends as failed.
+- The arm of `reach` knocks the wedge off its pad from the gate box (section 2). The robot then
+  reverses into the store room.
+
+Nothing in a store room can move a crate onto a pad in H, so no action can then lead to success.
+An earlier version of this section said that the example of a robot with the wedge in the open box
+cannot happen from a reset. That was false: the route above reaches such a state.
+
+A failure wins over a success in the same step. The task can make this state: `reach` holds the
+item in B from the box of G0 while the wedge is off its pad, lets go, and reverses into S0 in one
+step. Test 7 checks it.
 
 ## 5. Success, failed end, horizon, and step budget
 
@@ -287,7 +309,7 @@ The penalty reads the predicted place of the robot for the next 0.5 s.
 |---|---|
 | F1: it knocks the wedge off the pad, and the gate closes | Yes: a predicted place near the wedge |
 | F2: it drops the wedge short of the pad, then drives at the closed gate | Partly: do not go near a closed gate |
-| F3: it uses the wrong pad, or goes into the wrong room | Yes, but this is rare, because columns 5:9 name the correct pad |
+| F3: it uses the wrong pad, or goes into the wrong room | Yes. Columns 5:9 name the correct pad only while the robot holds the wedge (section 15.6). In the other steps the learner reads the room from the place of the item |
 | F4: the load snags on a post, or the tow link breaks | Yes: a predicted place near a post |
 | F5: it pushes the item into a corner or against a wall | Partly |
 | F6: it is trapped (failed end) | Yes: a predicted place in the gate box while it holds the wedge |
@@ -339,7 +361,7 @@ These need the core, because they happen inside the physics:
 | Wedge | A disc in its own colour |
 | Item | A disc in a second colour |
 | B | A ring in the colour of the item |
-| Pillars | Dark discs |
+| Pillars | Discs in the grey of the static parts (the colour `static`, as the walls and the other tasks) |
 | Robot | As the core draws it |
 
 A record holds `gate_closed` and the task tensors. The picture calculates `pad_on` from them.
@@ -358,9 +380,9 @@ A record holds `gate_closed` and the task tensors. The picture calculates `pad_o
 5. A tow link cannot span a closed gate.
 6. `reach` grips the item across a closed gate when a test puts the item there. It cannot pull
    the item through. The gate closes under the arm.
-7. Trapped, an aimed case: the robot carries the wedge from P0 through G0 into S0. G0 closes when
-   the box is free. The scene terminates with reward 0, `info["failed"]` true, and
-   `info["success"]` false. The script gives 0 trapped scenes in 256 scenes.
+7. Trapped from a reset: the route of section 4 for `omni` on the seeds 1, 2, and 3. The scene
+   terminates with reward 0, `info["failed"]` true, and `info["success"]` false. A failure wins
+   over a success in the same step. The script gives 0 trapped scenes in 256 scenes.
 8. Layout: in 4,096 resets each point keeps its gaps. The share of each item room is
    0.5 +- 0.03. The share of fixed layouts is below 0.01. No reset raises. The fixed layout of
    section 2 keeps each gap.
@@ -371,12 +393,13 @@ A record holds `gate_closed` and the task tensors. The picture calculates `pad_o
 11. Script floor: 0.9 or more for each body, on 256 scenes, with no noise and horizon 200.
 12. Learner: 5 updates run on the CPU for each body.
 13. Deliver: the layouts `open` and `door` give the same states as before, bit for bit.
-14. Each event flag of section 11 is true in an aimed case.
+14. Each event flag of section 11 is true in an aimed case, and stays false in a near case.
+15. A picture from a record frame equals the picture from the live state, pixel for pixel.
 
 ## 14. Open questions for the user
 
 1. The world is fully observed, and the belief of the learner keeps no memory. Is "find" as "pick
-   the correct one of two rooms" enough? Columns 5:9 name the correct pad. A hidden item needs
+   the correct one of two rooms" enough? Columns 5:9 name the correct pad while the robot holds the wedge. A hidden item needs
    memory and changes the claim. (Not answered.)
 2. Is a wedge on a pad the right door mechanism? The task Route already uses timers. (FD4 gives
    the gate, not the pad rule. Not answered.)
@@ -392,7 +415,8 @@ A record holds `gate_closed` and the task tensors. The picture calculates `pad_o
 
 Files: `qwm/workshop_tasks/fetch.py` and `tests/test_task_fetch.py`. The build changed no core file.
 The build corrected these places of this file: the status line, the pillar count (sections 2, 3,
-7, and 10), the chain column of section 5, and the trapped example of section 4.
+7, and 10), the chain column of section 5, and the trapped example of section 4. The fixes of the
+review corrected sections 2, 4, 9, 12, 13, and 14, and added section 15.6.
 
 ### 15.1 Option line
 
@@ -460,7 +484,32 @@ The script gave 0 trapped scenes in each cell. With 2 pillars and no noise, `rea
 Each test of section 13 exists and passes. Differences from the text of section 13:
 
 - Test 2 runs the script with noise 1.0 in place of uniform random actions, because random actions
-  seldom reach a gate. It takes about 26 s for each body.
+  seldom reach a gate. It takes about 26 s for each body. The wrong gate is always closed, so a
+  count of closed gates proves nothing. The test counts the row steps in which a disc is within
+  0.05 m of a closed gate box: measured 237 (`omni`) to 4,610 (`fork`), floor 100. The pass
+  through an open gate runs for each of the five bodies.
+- Test 4 also runs uniform random actions near G0 for `omni` and `car` (64 scenes, 300 steps). Every
+  6 steps the test puts the wedge on P0 or takes it off. At each step no gate closes on a part, and
+  no gate with a free box stays open. The test asks for 50 or more closes and 50 or more held steps.
+- Test 6 also turns `reach` on the spot and drives it on arcs while it holds the item across the
+  closed gate. At each step the item stays in S0 and the gate stays closed.
+- Test 10 also checks the core columns: 0:9, the time, the pillar columns, and the gate columns.
+- Test 14 has a near case for each flag, in which the flag must stay false.
+- Test 15 runs `RecordingEnv` of `jev/workshop/record_scenes.py` for `reach`, with G0 open in one
+  row. The record holds each value that `draw` needs, so `draw` needs no computed value.
 - Test 8: with walls the core never uses a fixed layout, and the test makes `fallback` raise. The
   test also bounds the share of scenes that the core sampled again below 0.03 (measured 0.017).
 - Test 13 calls `tests/test_workshop_golden.py`. It takes about 53 s.
+
+### 15.6 Known limits (found by the review, no code change)
+
+1. A crate that rests against the end of W1 or W2 on the store room side, within the margin of a
+   gate box, holds that gate open for the rest of the scene. Seen: the item at (0.548, 1.996), 0.25
+   m from the box of G0. The rule "the gate closes when the wedge leaves the pad" does not hold then.
+2. The reason for the default of 1 pillar. The review measured `reach` with 2 pillars: 0.910 on two
+   seeds. About 0.7 of the failed scenes are a crate at or near a pillar or at the arena edge. The
+   others are loops with the item held near W2, and an item against a wall. With 1 pillar `reach`
+   gave 0.980 and 0.977.
+3. Columns 5:9 (the goal) name the correct pad only while the robot holds the wedge (section 7). In
+   the other steps the goal points to the wedge or to the item, and the learner reads the room from
+   the place of the item.

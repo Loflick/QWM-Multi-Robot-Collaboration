@@ -23,6 +23,7 @@ FETCH = dataclasses.replace(WorkshopConfig(), task="fetch", layout="fetch", aren
 P0, P1 = (-2.6, 2.5), (-3.5, -3.0)  # pads of the aimed cases: P0 is 2.3 m from G0
 BAY = (-2.5, -1.0)
 FLOOR = 0.9
+PRESSED_FLOOR = 100  # test 2: row steps with a disc at a closed gate; measured 237 (omni) to 4,610 (fork)
 
 
 def make(body: str = "omni", n: int = 1, seed: int = 0, **opts: object) -> WorkshopEnv:
@@ -110,20 +111,25 @@ def test_the_contract_of_the_task():
 def test_a_closed_gate_stops_bodies_and_crates(body):
     # The noisy script makes the gates open and close, and it drives the robot to the gates.
     env = make(body, 64, seed=2, num_pillars=2)
-    worst, closed = [0.0], [0]
+    worst, pressed = [0.0], [0]
 
     def check(env, ended):
         robot = penetration(env, env.robot[:, None, :2], env.body.radius)
         crates = penetration(env, env.crates, env.cfg.crate_radius)
         worst[0] = max(worst[0], float(robot.max()), float(crates.max()))
-        closed[0] += int(env.gate_closed.sum())
+        # A closed gate is always present (the wrong gate), so count only a closed gate that a disc touches.
+        for g in range(2):
+            box = env.gates[g]
+            near = env._box_distance(env.robot[:, :2], box) < env.body.radius + 0.05
+            near |= (env._box_distance(env.crates, box) < env.cfg.crate_radius + 0.05).any(dim=1)
+            pressed[0] += int((near & env.gate_closed[:, g] & ~ended).sum())
 
     noisy_run(env, 2000, 1.0, check)
     assert worst[0] <= 0.07, worst[0]
-    assert closed[0] > 0
+    assert pressed[0] >= PRESSED_FLOOR, pressed[0]
 
 
-@pytest.mark.parametrize("body", ["omni", "diff"])
+@pytest.mark.parametrize("body", ALL)
 def test_an_open_gate_lets_a_body_and_a_crate_pass(body):
     env = make(body, num_pillars=0)
     place(env, (-2.5, 2.5), P0, (-1.6, 2.5))  # the wedge on P0 opens G0; the item is ahead of the robot
@@ -199,6 +205,38 @@ def test_in_script_runs_each_free_box_closes_and_no_gate_closes_on_a_part(body):
     assert changes[0] > 0
 
 
+@pytest.mark.parametrize("body", ["omni", "car"])
+def test_under_random_actions_no_gate_closes_on_a_part(body):
+    # Random actions near G0 at each step. Every 6 steps the test puts the wedge on P0 or takes it off,
+    # so G0 opens and wants to close many times while the robot, the crates, or a tow link are near it.
+    n = 64
+    env = make(body, n, seed=9, num_pillars=0, horizon=1000)
+    gen = torch.Generator().manual_seed(9)
+    place(env, (-0.9, 2.5), P0, (0.9, 2.5))
+    env.robot[:, :2] += (torch.rand(n, 2, generator=gen) - 0.5) * torch.tensor([1.0, 1.2])
+    env.robot[:, 2] = (torch.rand(n, generator=gen) * 2 - 1) * math.pi
+    count = {"closed_on_part": 0, "late": 0, "closes": 0, "held": 0}
+    action = torch.zeros(n, 1, 3)
+    for t in range(300):
+        if t % 6 == 0:
+            env.held[env.held == WEDGE] = -1  # a held wedge follows the grip, so let go of it first
+            env.crates[:, WEDGE] = env.pads[:, 0] if (t // 6) % 2 == 0 else env.home_bay
+        if t % 3 == 0:
+            action = torch.rand(n, 1, 3, generator=gen) * 2 - 1
+        before = env.gate_closed.clone()
+        _, _, terminated, truncated, _ = env.step(action)
+        go = ~(terminated | truncated)
+        want = ~TASK.pad_on(env)
+        for g in range(2):
+            free, closed = box_free(env, g), env.gate_closed[:, g]
+            count["closed_on_part"] += int((closed & ~before[:, g] & ~free & go).sum())
+            count["late"] += int((want[:, g] & free & ~closed & go).sum())
+            count["closes"] += int((closed & ~before[:, g] & go).sum())
+            count["held"] += int((want[:, g] & ~free & ~closed & go).sum())
+    assert count["closed_on_part"] == 0 and count["late"] == 0, count
+    assert count["closes"] >= 50 and count["held"] >= 50, count
+
+
 # ---- 5. a tow link cannot span a closed gate --------------------------------------------------
 
 
@@ -244,25 +282,92 @@ def test_reach_grips_across_a_gate_but_cannot_pull_the_item_through():
     assert float(env.crates[0, ITEM, 0]) > 0.3 + env.cfg.crate_radius - 0.07
 
 
+def test_reach_cannot_turn_or_sweep_the_item_through_a_closed_gate():
+    env = make("reach", num_pillars=0)
+    place(env, (-0.6, 2.5), (-2.0, 0.0), (0.65, 2.5))  # the wedge off its pad: G0 is closed
+    env.step(act(env, 0.0, 0.0, 1.0))
+    assert int(env.held[0]) == ITEM and bool(env.gate_closed[0, 0])
+    # Turns on the spot, then arcs: each one swings the arm and moves the item along the gate.
+    moves = [(0.0, 1.0)] * 8 + [(0.0, -1.0)] * 16 + [(0.6, 1.0)] * 8 + [(-0.6, -1.0)] * 8 + [(1.0, 0.5)] * 6
+    for a0, a1 in moves:
+        _, _, terminated, _, _ = env.step(act(env, a0, a1, 1.0))
+        assert not bool(terminated[0]) and bool(env.gate_closed[0, 0])
+        assert float(env.crates[0, ITEM, 0]) > 0.3 + env.cfg.crate_radius - 0.07, (a0, a1)
+        assert float(env.robot[0, 0]) < -0.3
+
+
 # ---- 7. trapped -----------------------------------------------------------------------------
 
 
-def test_a_robot_in_a_store_room_behind_a_closed_gate_is_trapped():
-    # The pad is 2.2 m or more from the gate, so the gate closes as soon as the wedge leaves the pad.
-    # A robot can carry the wedge through the gate only when a crate holds the box open. So the case
-    # starts with the robot and the wedge in the open box of G0.
-    env = make("diff", num_pillars=0)
-    place(env, (-0.2, 2.5), (0.3, 2.5), (2.5, -2.5))
-    env.gate_closed[:, 0] = False
+def omni_to(env: WorkshopEnv, target, hold: float, crate: int | None = None) -> None:
+    """Drive the omni robot, or the crate that it holds, straight to target. The scene must not end."""
+    for _ in range(60):
+        point = env.robot[0, :2] if crate is None else env.crates[0, crate]
+        gap = torch.tensor(target) - point
+        if float(gap.norm()) < 0.05:
+            return
+        step = env.body.v_max * env.cfg.dt  # the distance of one step at full speed
+        _, _, terminated, truncated, _ = env.step(act(env, *(gap / step).tolist(), hold))
+        assert not bool(terminated[0] | truncated[0]), f"the scene ended on the way to {target}"
+    raise AssertionError(f"the robot did not reach {target}: {point.tolist()}")
+
+
+def omni_grip(env: WorkshopEnv, crate: int) -> None:
+    """Go to the near side of a crate and grip it."""
+    c = env.crates[0, crate]
+    side = env.robot[0, :2] - c
+    omni_to(env, (c + 0.52 * side / side.norm()).tolist(), -1.0)
     env.step(act(env, 0.0, 0.0, 1.0))
-    assert int(env.held[0]) == WEDGE
-    for k in range(20):
-        _, reward, terminated, _, info = env.step(act(env, 1.0, 0.0, 1.0))
+    assert int(env.held[0]) == crate
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_a_robot_from_a_reset_can_become_trapped(seed):
+    # The route of FETCH.md section 4: a crate holds the gate open while the wedge leaves its pad.
+    env = make("omni", seed=seed)
+    k = int(env.item_room[0])
+    gy = 2.5 if k == 0 else -2.5  # the y of the centre of the correct gate
+    pad = env.pads[0, k].clone()
+    omni_grip(env, WEDGE)  # (1) the wedge onto the correct pad
+    omni_to(env, pad.tolist(), 1.0, crate=WEDGE)
+    env.step(act(env, 0.0, 0.0, -1.0))
+    assert not bool(env.gate_closed[0, k])
+    for point in ((-1.0, gy), (1.0, gy)):  # (2) through the gate to the item
+        omni_to(env, point, -1.0)
+    omni_grip(env, ITEM)
+    for point in ((1.0, gy), (0.0, gy)):  # the item to the centre of the gate box
+        omni_to(env, point, 1.0, crate=ITEM)
+    env.step(act(env, 0.0, 0.0, -1.0))
+    omni_to(env, (-1.2, gy + math.copysign(0.62, gy)), -1.0)  # (3) beside the item into H
+    omni_grip(env, WEDGE)  # (4) the wedge 1.2 m off the pad, away from the gate
+    away = pad - torch.tensor([0.0, gy])
+    omni_to(env, (pad + 1.2 * away / away.norm()).clamp(-4.3, 4.3).tolist(), 1.0, crate=WEDGE)
+    env.step(act(env, 0.0, 0.0, -1.0))
+    assert not bool(TASK.pad_on(env)[0, k]) and not bool(env.gate_closed[0, k])  # the item holds the box
+    omni_to(env, (-1.2, gy), -1.0)  # (5) push the item east into the store room and follow it
+    for _ in range(20):
+        _, reward, terminated, _, info = env.step(act(env, 1.0, 0.0, -1.0))
         if bool(terminated[0]):
             break
     assert bool(terminated[0]) and bool(info["failed"][0]) and not bool(info["success"][0])
     assert float(reward[0]) == 0.0
     assert int(env.step_count[0]) == 0  # the next scene started
+
+
+def test_a_failure_wins_over_a_success_in_the_same_step():
+    # The task can make this state. reach holds the item in B from the box of G0 while the wedge is
+    # off its pad (the route above gives such a state). In one step it lets go and reverses into S0:
+    # the item is in B and free, and G0 closes behind the robot.
+    def end(a0: float):
+        env = make("reach", num_pillars=0)
+        place(env, (0.45, 2.5), (-2.0, 0.0), (-0.85, 2.5), heading=math.pi)
+        env.home_bay[:] = torch.tensor([-1.15, 2.5])
+        env.gate_closed[:, 0] = False  # the robot holds the box
+        _, reward, terminated, _, info = env.step(act(env, a0, 0.0, -1.0))
+        return bool(terminated[0]), float(reward[0]), bool(info["failed"][0]), bool(info["success"][0])
+
+    assert end(0.0) == (True, 1.0, False, True)  # the robot stays in the box: a success
+    assert end(-1.0) == (True, 0.0, True, False)  # the robot leaves the box: trapped, and no success
 
 
 # ---- 8. layout ------------------------------------------------------------------------------
@@ -353,8 +458,11 @@ def test_a_restore_replays_bit_for_bit_across_a_gate_close_and_a_reset():
 
 
 def test_the_observation_and_the_target_follow_the_tables():
-    env = make("omni", 4, num_pillars=0)
+    env = make("omni", 4, num_pillars=1)
     place(env, (-1.5, 0.0), (-2.0, 1.5), (2.5, -2.5), room=1)
+    env.robot[:, 2] = torch.tensor([0.0, 1.0, -2.0, 3.0])
+    env.step_count[:] = torch.tensor([0, 37, 100, 199])
+    env.pillars[:, 0] = torch.tensor([-3.6, 0.5])
     a = env.cfg.arena_half
     env.held[1] = WEDGE  # stage W with the wedge
     env.held[2] = ITEM  # stage I with the item (the robot holds it across the open gate)
@@ -366,7 +474,16 @@ def test_the_observation_and_the_target_follow_the_tables():
     vec_a = (wedge - xy, wedge - xy, item - xy, item - xy)
     vec_b = (pad - wedge, pad - wedge, bay - item, bay - item)
     share = torch.tensor([0.0, 0.0, 1 / 3, 1 / 3])
+    assert obs.shape == (4, 26)
     for r in range(4):
+        # The core columns: place, heading, held flag, goal, time, pillar, and gates.
+        theta = float(env.robot[r, 2])
+        assert torch.allclose(obs[r, 0:2], xy[r] / a)
+        assert torch.allclose(obs[r, 2:4], torch.tensor([math.cos(theta), math.sin(theta)]))
+        assert float(obs[r, 4]) == float(env.held[r] >= 0)
+        assert math.isclose(float(obs[r, 21]), int(env.step_count[r]) / env.cfg.horizon, rel_tol=1e-6)
+        assert torch.allclose(obs[r, 22:24], (env.pillars[r, 0] - xy[r]) / a)
+        assert torch.equal(obs[r, 24:26], env.gate_closed[r].float())
         assert torch.allclose(obs[r, 5:7], goals[r][r] / a)
         assert torch.allclose(obs[r, 7:9], goals[r][r] / torch.linalg.vector_norm(goals[r][r]))
         task = torch.cat([(p[r] - xy[r]) / a for p in (wedge, item, bay, env.pads[:, 0], env.pads[:, 1])])
@@ -495,6 +612,55 @@ def test_each_event_flag_is_true_in_an_aimed_case():
     assert {ROOM_H, ROOM_S0, ROOM_S1} <= seen["item_room_now"]
 
 
+def test_each_event_flag_stays_false_in_a_near_case():
+    env = make("omni", num_pillars=0)
+
+    def off(seen: dict, *names: str) -> None:
+        for name in names:
+            assert not bool(seen[name].any()), name
+
+    # The robot centre on P1 tries to grip with no crate in range: no pad, gate, grip, or release event.
+    place(env, P1, (-2.6, 1.6), (2.5, 2.5))
+    seen = run_events(env, [(0, 0, 1)] * 3)
+    off(seen, "pad_on", "gate_opened", "gate_closed_now", "gate_held", "grip_taken", "released", "item_moved_unheld",
+        "trapped", "timeout")
+    # The wedge stays on P0: G0 is open from the start, so it does not open again and is not held.
+    place(env, (-1.5, 0.0), P0, (2.5, 2.5))
+    seen = run_events(env, [(0, 0, -1)] * 3)
+    assert bool(seen["pad_on"][0, 0])
+    off(seen, "gate_opened", "gate_held", "wedge_left_pad")
+    # The robot holds the box of G0 with the pad off: G0 is held, and it does not close.
+    place(env, (0.0, 2.5), (-2.0, 0.0), (2.5, -2.5))
+    env.gate_closed[:, 0] = False
+    seen = run_events(env, [(0, 0, -1)] * 3)
+    assert bool(seen["gate_held"][0, 0])
+    off(seen, "gate_closed_now")
+    # The robot touches the wedge on P0 with a short push, and the wedge stays on the pad.
+    place(env, (-3.12, 2.5), P0, (2.5, 2.5))
+    seen = run_events(env, [(0.3, 0, -1)])
+    assert float(env.crates[0, WEDGE, 0]) > P0[0] + 0.01  # the push moved it
+    off(seen, "wedge_left_pad", "wedge_contact")
+    # The robot pushes the wedge off the wrong pad P1 (the item room is S0): G1 closes, no wedge event.
+    place(env, (-4.1, -3.0), P1, (2.5, 2.5))
+    seen = run_events(env, [(1, 0, -1)] * 4)
+    assert bool(seen["gate_closed_now"][0, 1])
+    off(seen, "wedge_left_pad", "wedge_contact")
+    # The robot grips the item in S0 and carries it: the grip holds, and the item never moves unheld.
+    place(env, (1.9, 2.5), P0, (2.5, 2.5))
+    seen = run_events(env, [(0, 0, 1)] + [(0, 1, 1)] * 3)
+    assert bool(seen["grip_taken"].any()) and float(env.crates[0, ITEM, 1]) > 2.7
+    off(seen, "released", "item_moved_unheld", "wrong_room_entered", "trapped")
+    # The robot enters the correct room S0 through the open gate: no wrong room, and no trap.
+    place(env, (-1.0, 2.5), P0, (2.5, -2.5))
+    seen = run_events(env, [(1, 0, -1)] * 6)
+    assert ROOM_S0 in seen["robot_room"]
+    off(seen, "wrong_room_entered", "trapped")
+    # The step before the horizon is not a timeout.
+    short = make("omni", num_pillars=0, horizon=3)
+    seen = run_events(short, [(0, 0, -1)] * 2)
+    off(seen, "timeout")
+
+
 # ---- the picture ----------------------------------------------------------------------------
 
 
@@ -515,3 +681,41 @@ def test_the_picture_shows_the_gates_and_the_pads():
     assert image.shape[0] == 2 and not torch.equal(image[0], image[1])
     with pytest.raises(ValueError, match="pads"):
         TASK.draw({k: v for k, v in env.state().items() if k != "pads"}, spec)
+
+
+def test_the_picture_of_a_record_frame_equals_the_picture_of_the_live_state():
+    """A record frame holds each value that Fetch.draw needs, so the two pictures are equal pixel for pixel."""
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "jev", "workshop"))
+    import record_scenes
+
+    from qwm.camera import Camera, SceneSpec, gather_frames, render
+    from qwm.workshop_tasks.fetch import DRAW_KEYS
+
+    horizon, frame, n = 8, 5, 2
+    env = record_scenes.RecordingEnv(n, "reach", DEV, dataclasses.replace(FETCH, horizon=horizon), seed=0)
+    # Row 0 has the wedge on P0, so G0 is open. In row 1 the wedge is off its pad. Each robot grips the item.
+    place(env, (-1.6, 2.5), P0, (-0.4, 2.5))
+    env.crates[1, WEDGE] = torch.tensor([-2.0, 0.0])
+    env.gate_closed = ~TASK.pad_on(env)
+    live = None
+    for t in range(horizon):
+        if t == frame:
+            live = env.state()
+        env.step(act(env, -0.3, 0.2, 1.0))  # the record keeps the action as a float
+    assert live["gate_closed"].tolist() == [[False, True], [True, True]] and live["held"].tolist() == [ITEM, ITEM]
+    data = record_scenes.collect(env, torch.zeros(n, dtype=torch.bool), seed=0)
+
+    # The record keeps the pillars once for each scene, and each task tensor as task_<name>.
+    frame_keys = [k if k in data else f"task_{k}" for k in DRAW_KEYS if k != "pillars"]
+
+    def picture(index: int) -> torch.Tensor:
+        frames = gather_frames(data, frame_keys, ["pillars"], torch.arange(n), torch.full((n, 1), index), DEV)
+        state = {k.removeprefix("task_"): v[:, 0] for k, v in frames.items()}
+        return render(TASK.draw(state, SceneSpec.from_env(env)), cam)
+
+    cam = Camera(64, 5.25)
+    assert torch.equal(picture(frame), render(TASK.draw(live, SceneSpec.from_env(env)), cam))
+    assert not torch.equal(picture(frame - 1), picture(frame))  # the robot moves, so the frame number counts
