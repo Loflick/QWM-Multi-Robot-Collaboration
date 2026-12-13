@@ -37,7 +37,7 @@ class BuildConstants:
     stage_grip: tuple[float, float] = (0.4, 0.0)  # the stage point of the centre of omni, diff, reach
     fork_far: tuple[float, float] = (-1.0, 0.0)  # the start of the straight line of the fork
     car_turn: tuple[float, float] = (2.6, 2.0)  # the approach point of the car; y times side
-    drop: tuple[float, float] = (-2.0, 2.8)  # the point where an undo leaves a part; y times side
+    drop: tuple[float, float] = (-2.0, 2.8)  # the point where an undo leaves a part
     release_back: float = 0.1  # m: release when the part x is at least the slot x less this
     omni_lead: float = 0.55  # m: omni grips its part from this far on the -x side
 
@@ -46,8 +46,13 @@ C = BuildConstants()
 PARTS = 3
 OBS = 5 * PARTS + PARTS
 MIN_WIDTH, MAX_WIDTH = 0.7, 1.2  # m: two parts pass each other at 1.2; a part needs room below 0.7
-DRAW_KEYS = ("robot", "crates", "pillars", "held", "stage")
+# A record keeps no derived value, so draw() computes the stage from the parts (it needs no "stage").
+DRAW_KEYS = ("robot", "crates", "pillars", "held")
 PART_COLOURS = ("crate_0", "crate_1", "crate_2")
+STEP_SHORT = 0.2  # m: strict contact stops a body up to 0.19 m short of a contact (KIT.md section 5.9)
+REVERSE = 0.8  # the reverse speed of the car with its part in phase 3
+FOLD_BACK = 0.8  # rad: in phase 3 a larger link angle of the car sends it back to phase 2
+JACKKNIFE = 1.2  # rad: the largest link angle phi of a forward turn of the car with a part
 
 # The phases of the script chain (BUILD.md section 8). The insert phases differ for each body.
 FETCH = 0
@@ -70,8 +75,10 @@ def _act(a0: Tensor, a1: Tensor, hold: float | Tensor) -> Tensor:
 class Build(Task):
     name = "build"
 
-    def __init__(self, consts: BuildConstants = C) -> None:
+    def __init__(self, consts: BuildConstants = C, strict: bool = True) -> None:
+        """`strict=False` exists only for the tests that show what the strict contact rule prevents."""
         self.c = consts
+        self.strict = strict
         self.layouts = {"frame": self._frame}
 
     # ---- layout and reset ----------------------------------------------------------------------
@@ -97,7 +104,9 @@ class Build(Task):
                 f"Build: arena_half is {cfg.arena_half}. The world was not built. The slots are drawn for "
                 f"arena_half={self.c.arena_half}, because the arena edge is the back wall of the frame. Use that value."
             )
-        return Sizes(crates=PARTS, points=PARTS, obs=OBS)
+        # The order of the parts in the channel rests on the strict contact rule (KIT.md section 5.9).
+        # Without it, a wall squeezes a robot past a part and a held part past a free part.
+        return Sizes(crates=PARTS, points=PARTS, obs=OBS, strict_contact=self.strict)
 
     def tensors(self, env: WorkshopEnv) -> dict[str, Tensor]:
         e, d = env.num_envs, env.device
@@ -146,8 +155,12 @@ class Build(Task):
         near = _dist(env.crates[:, None, :, :], env.bays[:, :, None, :]) < self.c.bay_tol  # [E, slot, part]
         return torch.where(near.any(dim=2), near.to(torch.float32).argmax(dim=2), torch.full_like(near[..., 0], -1, dtype=torch.long))
 
-    def _drop(self, env: WorkshopEnv, side: Tensor) -> Tensor:
-        return torch.stack((torch.full_like(side, self.c.drop[0]), side * self.c.drop[1]), dim=-1)
+    def _drop(self, env: WorkshopEnv) -> Tensor:
+        """Return [E, 2]: the drop point of an undo, always on the +1 side.
+
+        The script and target() both use it. It must not read `side`, because `side` is memory of the
+        script and a learner episode leaves it at 0 (KIT.md section 16.1)."""
+        return torch.tensor(self.c.drop, device=env.device).expand(env.num_envs, 2)
 
     # ---- ends, target, observation -------------------------------------------------------------
 
@@ -158,13 +171,10 @@ class Build(Task):
         return _dist(env.crates, env.bays).mean(dim=1), self.stage(env).to(torch.float32) / PARTS
 
     def _target(self, env: WorkshopEnv) -> tuple[Tensor, Tensor]:
-        """Return the target part [E] and its goal point [E, 2] (BUILD.md section 7).
-
-        The drop of target() is on the side +1. It must not read `side`, because `side` is memory
-        of the script and a learner episode leaves it at 0 (KIT.md section 16.1)."""
+        """Return the target part [E] and its goal point [E, 2] (BUILD.md section 7)."""
         nxt, blocker, holding = self._next(env), self._blocker(env), env.held >= 0
         part = torch.where(holding, env.held, torch.where(blocker >= 0, blocker, nxt))
-        drop = self._drop(env, torch.ones(env.num_envs, device=env.device))
+        drop = self._drop(env)
         to_slot = (holding & (env.held == nxt)) | (~holding & (blocker < 0))
         goal = torch.where(to_slot[:, None], env.bays[env._rows, part], drop)
         return part, goal
@@ -211,7 +221,14 @@ class Build(Task):
         slot_x = env.bays[env._rows, held.clamp(min=0), 0]
         # A part that starts beside the frame can be past its slot x. Only a part in the channel is home.
         inside = self.in_channel(env)[env._rows, held.clamp(min=0)]
-        released = holding & inside & (part_x >= slot_x - c.release_back)
+        # A towed part pushes no free part, so strict contact stops it up to one physics step
+        # (STEP_SHORT) short of the part in the deeper slot. Then the part of the car is home too.
+        deeper = env.crates[env._rows, (held - 1).clamp(min=0), 0] - 2 * env.cfg.crate_radius - STEP_SHORT
+        slot_ok = self.in_slot(env)
+        both_set = slot_ok[env._rows, (held - 1).clamp(min=0)] & slot_ok[env._rows, held.clamp(min=0)]
+        set_below = (held > 0) & both_set & (body == "car")
+        home = torch.where(set_below, torch.minimum(slot_x - c.release_back, deeper), slot_x - c.release_back)
+        released = holding & inside & (part_x >= home)
         p = env.phase
         new = p.clone()
 
@@ -256,6 +273,9 @@ class Build(Task):
             turn = torch.stack((torch.full_like(x, c.car_turn[0]), env.side * c.car_turn[1]), dim=-1)
             new = torch.where((p == 1) & (_dist(xy, turn) < 0.7), 2, new)
             new = torch.where((p == 2) & self._staged(env) & holding, 3, new)
+            # A reverse that folds the link goes back to the axis law of phase 2 to stage again.
+            folded = (self._phi(env)[1].abs() > FOLD_BACK) & (x < c.mouth_x)
+            new = torch.where((p == 3) & holding & folded, 2, new)
             new = torch.where((p == 3) & released, 4, new)
             new = torch.where((p >= 1) & (p <= 3) & lost, FETCH, new)
             new = torch.where((p == 4) & (x < c.mouth_x - 1.0), FETCH, new)
@@ -279,7 +299,9 @@ class Build(Task):
         xy, theta = env.robot[:, :2], env.robot[:, 2]
         ok = (xy[:, 1].abs() < 0.15) & (wrap(theta - math.pi).abs() < 0.15) & (xy[:, 0] < self.c.mouth_x - 1.2)
         phi = self._phi(env)[1]
-        return ok & ((env.held < 0) | (phi.abs() < 0.15))
+        # The reverse law corrects a small link angle. A limit of 0.15 kept the car on the axis law too
+        # long, up to the arena edge when a pillar was on the axis.
+        return ok & ((env.held < 0) | (phi.abs() < 0.3))
 
     def _phi(self, env: WorkshopEnv) -> tuple[Tensor, Tensor]:
         """Return the link angle and phi = wrap(link - theta - pi) of the car (BUILD.md section 8)."""
@@ -321,7 +343,7 @@ class Build(Task):
         carry = p == UNDO_CARRY
         kind = torch.where(carry, CARRY, kind)
         crate = torch.where(carry, env.held.clamp(min=0), crate)
-        point = torch.where(carry[:, None], self._drop(env, env.side), point)
+        point = torch.where(carry[:, None], self._drop(env), point)
         return Subgoal(kind=kind, crate=crate, point=point, settled=self.in_slot(env), speed=torch.ones(e, device=dev))
 
     def script(self, env: WorkshopEnv, tools: ScriptTools) -> Tensor:
@@ -420,7 +442,10 @@ class Build(Task):
         to_turn = (2.0 * wrap(torch.atan2(line[:, 1], line[:, 0]) - theta)).clamp(-1.0, 1.0)
         carrot = torch.stack((torch.clamp(x, max=c.mouth_x - 0.4) - 1.0, torch.zeros_like(x)), dim=-1)
         line = carrot - xy
-        follow = (2.0 * wrap(torch.atan2(line[:, 1], line[:, 0]) - theta)).clamp(-1.0, 1.0)
+        err = wrap(torch.atan2(line[:, 1], line[:, 0]) - theta)
+        # A large turn goes away from the frame. The short way can swing the car onto the outer face of
+        # a side wall with the part beside it, and with strict contact neither can then move.
+        follow = torch.where(err.abs() > math.pi / 2, env.side, (2.0 * err).clamp(-1.0, 1.0))
         # The reverse law with the part on the link.
         part_y = env.crates[env._rows, env.held.clamp(min=0), 1]
         psi = (-1.0 * part_y).clamp(-0.4, 0.4)
@@ -430,8 +455,14 @@ class Build(Task):
         bare = (2.0 * wrap(theta + math.pi - (-1.0 * y).clamp(-0.4, 0.4))).clamp(-1.0, 1.0)
         keep = (2.0 * wrap(math.pi - theta)).clamp(-1.0, 1.0)
         one = torch.ones_like(x)
-        a0 = torch.where((p == 3) | (p == UNDO_IN), -0.6 * one, one)
+        a0 = torch.where(p == 3, -REVERSE * one, torch.where(p == UNDO_IN, -0.6 * one, one))
         a1 = torch.where(p == 1, to_turn, torch.where((p == 2) | (p == CAR_UNDO_AXIS), follow, keep))
+        # A forward turn with the part on the link stops at JACKKNIFE: the car drives straight until the
+        # part follows. Past about 1.98 rad the part touches the car, and strict contact holds both.
+        # Near the mouth a straight drive can take the car into the channel, so there it keeps turning.
+        mouth = (x > c.mouth_x - 1.0) & (y.abs() < 1.5)
+        fold = holding & (phi.abs() > JACKKNIFE) & (a1 * phi < 0) & ((p == 1) | (p == 2)) & ~mouth
+        a1 = torch.where(fold, torch.zeros_like(a1), a1)
         a1 = torch.where(p == 3, reverse, torch.where(p == UNDO_IN, bare, a1))
         hold = torch.where((p == 4) | (p == CAR_UNDO_AXIS), -1.0, 1.0)
         return _act(a0, a1, hold)
@@ -452,7 +483,7 @@ class Build(Task):
         missing = [k for k in DRAW_KEYS if state[k] is None]
         if missing:
             raise ValueError(f"Build.draw: the state has no keys {missing}. Nothing was drawn. Pass a state of the Build task.")
-        robot, crates, pillars, held, stage = (state[k] for k in DRAW_KEYS)
+        robot, crates, pillars, held = (state[k] for k in DRAW_KEYS)
         e, n, dev = crates.shape[0], crates.shape[1], crates.device
         a = spec.arena_half
         xy, u = robot[:, :2], torch.stack((torch.cos(robot[:, 2]), torch.sin(robot[:, 2])), dim=-1)
@@ -465,6 +496,8 @@ class Build(Task):
             return torch.full((*like.shape[:-1], 1), value, device=dev)
 
         slots = torch.tensor(self.c.slots, device=dev)[None].expand(e, PARTS, 2)
+        # The bays of each scene are the slots, so this is stage() of the state.
+        stage = (_dist(crates, slots) < self.c.bay_tol).long().cumprod(dim=1).sum(dim=1)
         # The stage: three small boxes above the top wall, one over each slot, filled up to the stage.
         top = self.c.inner_half + self.c.wall_thick + 0.15
         marks = torch.tensor([[sx - 0.2, top, sx + 0.2, top + 0.3] for sx, _ in self.c.slots], device=dev)[None].expand(e, PARTS, 4)

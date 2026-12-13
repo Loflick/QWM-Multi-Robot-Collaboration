@@ -17,8 +17,10 @@ them again and measure them again.
 The frame is a narrow channel with one mouth and a dead end. It holds three packed slots in a
 line. Each part belongs to one slot, so the parts must go in from the deepest slot outward. A part
 in the channel closes each deeper slot, because two parts cannot pass each other and a robot
-cannot pass a part. The car cannot place a part by a drive past a slot in any frame form, so it
-reverses the part in on its link.
+cannot pass a part. This claim rests on the strict contact rule of the core (`Sizes.strict_contact`,
+KIT.md section 5.9), which Build turns on. Without the rule a side wall squeezes a robot past a
+part and a held part past a free part (section 15.4). The car cannot place a part by a drive past a
+slot in any frame form, so it reverses the part in on its link.
 
 ## 2. Layout (wall map `frame`, in the task file, FD7)
 
@@ -86,13 +88,20 @@ part must lead.
 
 ## 4. Rules of a control step
 
-- The physics are those of Deliver. Nothing fixes a part. The walls and the deeper parts hold it.
+- The physics are those of Deliver with the strict contact rule on (KIT.md section 5.9). Nothing
+  fixes a part. The walls and the deeper parts hold it.
+- The strict contact rule: a robot or a part that would end a physics step with a new overlap
+  above 0.01 m with a part goes back to its pose at the start of the step. So two parts in the
+  channel keep their x order, and a robot stays behind the first part in its way. The rule also
+  stops a body up to one physics step (0.19 m) short of a contact.
 - `rules(env)` returns no failure: each wrong state can be undone (FD1 gives no dead state).
 - A wrong order (measured, 64 scenes, `diff` and `car`, width 0.9, mouth 2.0). Part 2 rests in S1,
   and the robot brings part 0 in:
   - Part 2 ends in S3 in 64 of 64 scenes, which is a wrong slot.
   - Part 0 is never in S3 (0 of 64).
   - No part passes another part (0).
+  - These counts are from the time before the strict contact rule. With the rule, tests 2 and 3
+    hold them (section 15.4).
 - Undo: take the outer part out through the mouth. A grip body grips it and backs out. The car
   reverses until its hitch catches the part, then drives out. `reach` can also grip a part in the
   channel over a side wall and slide it along the channel. This does not break the order rule,
@@ -300,7 +309,8 @@ section 16): a routine of this file that needs it calls it through `tools`.
 
 - Walls as boxes. The slots as rings, in the colour of their part.
 - The parts as discs, each in its own colour.
-- The stage as three small boxes beside the frame, filled up to the stage.
+- The stage as three small boxes beside the frame, filled up to the stage. `draw()` computes the
+  stage from the parts, because a record keeps no derived value.
 - `phase` and `side` are script memory and are not drawn.
 
 ## 13. Tests (`tests/test_task_build.py`)
@@ -308,13 +318,19 @@ section 16): a routine of this file that needs it calls it through `tools`.
 1. The walls are as listed. An inner width of 1.2 or more, or below 0.7, raises `ValueError`.
 2. Wrong order: with part 2 in S1, part 0 does not reach S3 and part 2 ends in a wrong slot, for
    each body.
-3. In 2,000 random steps, no two parts change their x order in the channel, and a part enters
-   only through the mouth.
+3. The order of the parts (section 15.4): (a) a robot does not pass a free part, each body;
+   (b) a held part does not pass a free part, diff; (c) two parts do not share S3, omni and diff.
+   Each aimed case also shows the fault with the rule off. (d) In 64 scenes of 600 steps of strong
+   persistent random actions, each body: no two parts in the channel change their x order, the
+   largest overlap of two parts is 0.011 m or less, and no scene ends as a success with a pair
+   that is in the channel in the wrong order.
 4. `reach` grips a part over a wall, and the part stays inside the channel.
 5. Car reverse from a staged start: 0.95 or more of 256.
 6. Success when each part is in its slot. No success with a wrong part in a slot.
 7. Restore: bit for bit, with `phase` and `side`, also across a reset.
-8. In 4,096 resets: no start point in a keep-out box, the gaps hold, and fallback is below 1%.
+8. In 4,096 resets: no start point in a keep-out box, and the gaps hold. With walls the core
+   samples a failed scene again and uses no fixed layout. The share of scenes that needed a second
+   round is below 0.06 (measured: 139 of 4,096, 0.034).
 9. Script: 0.9 or more for each body (256 scenes, seed 1, no noise), and the 95th percentile of
    the steps is at most the horizon divided by 1.5.
 10. Undo scenes: 0.8 or more for each body.
@@ -338,6 +354,8 @@ section 16): a routine of this file that needs it calls it through `tools`.
 Files: `qwm/workshop_tasks/build.py`, `tests/test_task_build.py`. No core file changed.
 
 ### 15.1 Measured script (256 scenes, seed 1, run options of section 2)
+
+This table is from the time before the strict contact rule. Section 15.4 has the table with the rule.
 
 | Body | Success, no noise | Mean steps | p95 steps | Success, noise 0.2 | Mean steps | p95 steps |
 |---|---|---|---|---|---|---|
@@ -381,15 +399,85 @@ Files: `qwm/workshop_tasks/build.py`, `tests/test_task_build.py`. No core file c
   - Phase 7 ends when the part x < 1.0. Phase 8 (CARRY to `drop`) ends when the robot lets go.
   - Phase 0 with a wrong part held goes to phase 8.
 - Section 7: the drop of `target()` is always on the side +1. `target()` must not read `side`,
-  because a learner episode leaves `side` at 0 (KIT.md section 16.1). The script carries to the
-  drop on the side `side`.
+  because a learner episode leaves `side` at 0 (KIT.md section 16.1). Since the review of
+  section 15.4 the script also carries to the drop on the side +1.
 - Section 12: the stage boxes are 0.4 m by 0.3 m, 0.15 m above the top wall, one over each slot.
 
 ### 15.3 Findings
 
 - Two parts pressed against the arena edge can stand at the same x, side by side, with centres
   0.3 m apart (random actions of the car, test 3). The bound of the arena and the side walls act
-  after the spread of the parts. No part passed another part in 2,000 random steps of each body.
-  Test 3 counts a swap only when the order changes by more than 0.05 m.
+  after the spread of the parts. The old test 3 found no swap, but it compared only one step with
+  the next. The review of section 15.4 showed that the claim was false, and the strict contact
+  rule now holds it.
 - Test 4: `reach` holds a part over a side wall, and the part stays in the channel in 100 random
   steps.
+
+### 15.4 Review of 2026-12-13 and the strict contact rule
+
+What the review found:
+
+1. The claim of section 1 was false with the contact of the core. A robot that holds its y at
+   -0.2 to -0.25 passes a free part at (3.4, 0): omni ends 1.26 m ahead of it, car 1.06 m, fork
+   0.93 m, reach 0.49 m. A held part passes a free part: diff swings part 1 past free part 2 in 6
+   steps, and after the release the scene is a success in the wrong order. Two parts lie side by
+   side at the back wall, at (4.70, +0.15) and (4.70, -0.15), and both lie in S3.
+2. Test 3 compared only one step with the next, with a threshold of 0.05 m. It did not check a
+   robot that passes a part.
+3. In undo scenes the script carried a wrong part to the drop on the side `side`, but `target()`
+   shows the drop on the side +1. In diff 1,312 of 2,496 carry steps, and in car 2,482 of 4,644,
+   went against the target.
+4. Test 8 allowed 0.10 resampled scenes, and section 13 said "fallback below 1%". Measured: 139
+   of 4,096 (0.034).
+5. The failed scripted scenes with no noise: omni 1 (its approach point is 0.57 m from a pillar
+   centre and the GO stalls), reach 5 (the part starts beside the frame, phase 1 does not count
+   the 1.2 m arm, and the part is pinned on the outer face of a side wall), fork 1 (it latches
+   phase 3 at once from y = 3.5 between two pillars and jams at the arena edge).
+
+What changed:
+
+- `sizes()` turns on `strict_contact`. `Build(strict=False)` exists only for the tests.
+- The drop of an undo is always on the side +1, in the script and in `target()`. A new test 10 checks
+  in each carry step that the point of the script equals the goal of `target()`.
+- Test 8 holds the share of resampled scenes below 0.06. Section 13 says what the test holds.
+- `draw()` computes the stage from the parts. "stage" is not in `DRAW_KEYS`, because a record
+  keeps no derived value. A new test checks that a picture from a record equals the picture from
+  the live state.
+- The strict rule broke the car (success 0.203 with no other change). Each change, with its cause:
+  - Phase 2: a turn above 90 degrees goes away from the frame. The short way swung the car onto
+    the outer face of a side wall with the part beside it, and neither could then move.
+  - `JACKKNIFE` = 1.2 rad: in phases 1 and 2 a forward turn that raises the link angle above it
+    drives straight. Past about 1.98 rad the part touches the car. Near the mouth (x above
+    mouth_x - 1.0 and |y| below 1.5) the car keeps its turn, so that it does not enter the channel.
+  - `_staged()`: the link angle limit is 0.3 rad (was 0.15). With a pillar on the axis, the car
+    reached the arena edge before its link was straight.
+  - `REVERSE` = 0.8 in phase 3 (was 0.6). With 0.6 the p95 was 280 steps, above 267.
+  - `FOLD_BACK` = 0.8 rad: phase 3 goes back to phase 2 when the link angle is above it and the
+    car is in front of the mouth. With noise 0.2 and without this rule, 65 of 256 scenes failed
+    in phase 3.
+  - The release of the car: a towed part pushes no free part, so strict contact stops it up to
+    0.19 m short of the part in the deeper slot. The car also releases a part that is in its slot
+    and within 0.8 m (`STEP_SHORT` + two radii) of that deeper part. Without this rule the car held
+    its part in phase 3 to the horizon. For the grip bodies the rule lowered reach to 0.445, so it
+    applies to the car only.
+
+Measured script with the rule on (256 scenes, seed 1, run options of section 2). The old values
+of section 15.1, without the rule, are in brackets.
+
+| Body | Success, no noise | Mean | p95 | Success, noise 0.2 | Mean | p95 | Undo (test 10) |
+|---|---|---|---|---|---|---|---|
+| omni | 0.996 (0.996) | 149 (149) | 165 (165) | 1.000 (1.000) | 165 (165) | 184 (184) | 0.961 (0.945) |
+| diff | 1.000 (1.000) | 186 (186) | 200 (200) | 1.000 (1.000) | 199 (199) | 217 (217) | 0.992 (0.992) |
+| car | 0.926 (1.000) | 231 (236) | 258 (259) | 0.922 (1.000) | 265 (254) | 303 (281) | 0.914 (0.945) |
+| reach | 0.980 (0.980) | 222 (222) | 243 (243) | 0.984 (0.984) | 240 (240) | 263 (263) | 0.984 (0.992) |
+| fork | 0.996 (0.996) | 208 (208) | 232 (232) | 0.992 (0.992) | 223 (223) | 249 (249) | 0.945 (0.945) |
+
+- Each body passes the floors: success 0.9, p95 at most 267 with no noise, undo 0.8. The car is
+  the nearest to each bound.
+- The random check of test 3d: with the rule on, 0 swaps and a largest overlap of 0.0100 m for
+  each body. With the rule off, 684 (reach) to 21,296 (omni) swaps and overlaps of 0.3 to 0.6 m.
+- Open: the car fails 19 of 256 scenes with no noise. In phase 1 it stops at the end face of a
+  side wall (x = 1.75, |y| about 0.7) with its part beside it on the outer side. It cannot turn
+  and cannot drive on. A phase 1 route with more room round the wall corner, or a short reverse,
+  can repair it.
+- Open: the three causes of finding 5 (omni, reach, fork) are not repaired.

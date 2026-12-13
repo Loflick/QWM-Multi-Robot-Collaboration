@@ -14,9 +14,9 @@ from qwm.buffer import Buffer
 from qwm.rlpd import Agent, RLPDConfig
 from qwm.rollout import Runner
 from qwm.search import SearchConfig
-from qwm.workshop import BODIES, WorkshopConfig, WorkshopEnv, heading_vec
+from qwm.workshop import BODIES, WorkshopConfig, WorkshopEnv, heading_vec, rotate
 from qwm.workshop_script import WorkshopScript
-from qwm.workshop_tasks.build import C, TASK, Build, BuildConstants
+from qwm.workshop_tasks.build import C, PARTS, TASK, UNDO_CARRY, Build, BuildConstants
 
 DEV = "cpu"
 ALL = sorted(BODIES)
@@ -25,7 +25,6 @@ BUILD = dataclasses.replace(
     WorkshopConfig(), task="build", layout="frame", arena_half=5.0, horizon=400, num_pillars=2, edge_margin=1.3
 )
 LOCAL = 32  # 9 + 18 + 1 + 2 * 2
-SWAP = 0.05  # m
 FAR_PILLARS = ((-3.6, -3.6), (-3.6, 3.6))
 S3, S2, S1 = C.slots
 # The insert phase and the staged pose of each body: robot x, robot heading, the part offset ahead
@@ -98,33 +97,155 @@ def test_2_a_wrong_order_puts_part_2_in_a_wrong_slot(body):
 
 
 # ---- 3. channel order ----------------------------------------------------------------------------
+# The order of the parts rests on the strict contact rule of the core (KIT.md section 5.9). LOOSE is
+# Build with the rule off. Each aimed case shows the fault with LOOSE, so the case can fail.
 
-
-@pytest.mark.parametrize("body", ALL)
-def test_3_parts_keep_their_order_and_enter_through_the_mouth(body):
-    env = make(body, 4, seed=3, horizon=10_000)
-    put(env, (1.4, 0.0), [(2.6, 0.0), (3.3, 0.1), (1.0, 2.5)])
-    gen = torch.Generator().manual_seed(3)
-    before = env.crates.clone()
-    for _ in range(500):  # 4 rows x 500 = 2,000 random steps
-        action = torch.rand(4, 1, 3, generator=gen) * 2 - 1
-        action[..., 0] = action[..., 0] * 0.5 + 0.5  # mostly forward, so that the robot reaches the channel
-        env.step(action)
-        after = env.crates.clone()
-        was, now = in_channel(before), in_channel(after)
-        both = was[:, :, None] & was[:, None, :] & now[:, :, None] & now[:, None, :]
-        # A swap: part i was behind part j and is now ahead by more than SWAP. Two parts pressed
-        # against the arena edge can stand at the same x, so equal x is not a swap.
-        behind = before[:, :, None, 0] < before[:, None, :, 0]
-        ahead = after[:, :, None, 0] > after[:, None, :, 0] + SWAP
-        assert not bool((both & behind & ahead).any())
-        entered = now & ~was
-        assert bool((before[..., 0][entered] < C.mouth_x + 0.5).all())
-        before = after
+LOOSE = Build(strict=False)
+ROOM = 0.011  # m: STRICT_ROOM of the core and a margin for float error
 
 
 def in_channel(crates: torch.Tensor) -> torch.Tensor:
     return (crates[..., 0] > C.mouth_x) & (crates[..., 1].abs() < C.inner_half)
+
+
+def part_overlap(crates: torch.Tensor) -> float:
+    """Return the largest overlap of two parts in m."""
+    dist = torch.linalg.vector_norm(crates[:, :, None] - crates[:, None, :], dim=-1) + torch.eye(crates.shape[1]) * 9.0
+    return float((2 * BUILD.crate_radius - dist).max())
+
+
+def press(env: WorkshopEnv, y: float) -> torch.Tensor:
+    """Return the action that drives forward along +x and holds the robot y at y, with no grip."""
+    x, ry, theta = env.robot[:, 0], env.robot[:, 1], env.robot[:, 2]
+    steer = 2.0 * (y - ry) if env.body_name == "omni" else (3.0 * (y - ry) - 2.0 * theta).clamp(-1.0, 1.0)
+    return torch.stack((torch.ones_like(x), steer, -torch.ones_like(x)), dim=-1)[:, None]
+
+
+def robot_lead(body: str, task: Build) -> tuple[float, float]:
+    """Case 1 of the review: a robot beside a free part presses to one side and drives on. Return the
+    largest lead of the robot over the part in the channel, and the largest overlap of the two."""
+    lead, overlap = -9.0, 0.0
+    for y in (-0.25, -0.2, -0.15, -0.1):
+        env = make(body, task=task, horizon=10_000)
+        put(env, (2.6, y), [(3.4, 0.0), (-3.0, 3.0), (-3.0, -3.0)])
+        for _ in range(40):
+            env.step(press(env, y))
+            if bool(in_channel(env.crates)[0, 0]):
+                lead = max(lead, float(env.robot[0, 0] - env.crates[0, 0, 0]))
+            gap = float(torch.dist(env.robot[0, :2], env.crates[0, 0]))
+            overlap = max(overlap, env.body.radius + BUILD.crate_radius - gap)
+    return lead, overlap
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_3a_a_robot_does_not_pass_a_free_part_in_the_channel(body):
+    lead, overlap = robot_lead(body, TASK)
+    assert lead < 0.0 and overlap <= ROOM, (lead, overlap)
+    assert robot_lead(body, LOOSE)[0] > 0.3  # without the rule the robot ends ahead of the part
+
+
+def swing(task: Build) -> tuple[WorkshopEnv, bool]:
+    """Case 2 of the review: diff holds part 1 behind free part 2 and swings it past, part 0 in S3.
+    Return the env and whether the scene ended as a success after the release."""
+    env = make("diff", task=task, horizon=10_000)
+    robot, theta = torch.tensor([3.42, 0.24]), -2.61
+    put(env, robot.tolist(), [(4.62, 0.0), (3.11, -0.15), (3.8, -0.15)], held=1, heading=theta)
+    env.hold_offset[:] = rotate((torch.tensor([3.11, -0.15]) - robot)[None], torch.tensor([-theta]))
+    success = False
+    for _ in range(6):
+        _, _, terminated, _, info = env.step(torch.tensor([[[-0.91, -0.56, 1.0]]]))
+        success |= bool(info["success"][0])
+        if bool(terminated[0]):
+            return env, success
+        assert part_overlap(env.crates) <= ROOM or task is LOOSE
+        assert float(env.crates[0, 1, 0]) < float(env.crates[0, 2, 0]) or task is LOOSE
+    _, _, _, _, info = env.step(torch.tensor([[[0.0, 0.0, -1.0]]]))
+    return env, success or bool(info["success"][0])
+
+
+def test_3b_a_held_part_does_not_pass_a_free_part():
+    env, success = swing(TASK)
+    assert not success
+    assert float(env.crates[0, 1, 0]) < float(env.crates[0, 2, 0])
+    assert swing(LOOSE)[1]  # without the rule the swing ends as a success in the wrong order
+
+
+def side_by_side(body: str, task: Build) -> WorkshopEnv:
+    """Case 3 of the review: part 1 lies at the back wall at y = -0.15. The robot pushes part 0 in
+    along y = +0.15 to the back wall, beside part 1."""
+    env = make(body, task=task, horizon=10_000)
+    put(env, (2.3, 0.15), [(2.9, 0.15), (4.70, -0.15), (-3.0, -3.0)])
+    for _ in range(60):
+        env.step(press(env, 0.15))
+        assert part_overlap(env.crates) <= ROOM or task is LOOSE
+    return env
+
+
+@pytest.mark.parametrize("body", ["omni", "diff"])
+def test_3c_two_parts_do_not_share_the_deepest_slot(body):
+    def near_s3(env: WorkshopEnv) -> list[bool]:
+        return (torch.linalg.vector_norm(env.crates[0, :2] - torch.tensor(S3), dim=-1) < C.bay_tol).tolist()
+
+    env = side_by_side(body, TASK)
+    assert near_s3(env) == [False, True] and not bool(TASK.in_slot(env)[0, 0]), env.crates[0]
+    loose = side_by_side(body, LOOSE)
+    assert near_s3(loose) == [True, True], loose.crates[0]  # without the rule both parts lie in S3
+
+
+def shake(body: str, task: Build, n: int = 64, steps: int = 600) -> dict[str, float]:
+    """Drive n scenes with strong persistent random actions. Half start with the robot at the mouth
+    and the parts in the channel in the wrong order, half with the robot holding part 0 at the mouth.
+
+    Return the count of order swaps of two parts in the channel, the largest overlap of two parts,
+    and the count of successes with a pair that entered the channel in the wrong order."""
+    env = make(body, n, seed=1, task=task, horizon=10_000)
+    gen = torch.Generator().manual_seed(2)
+    heading = math.pi if body == "car" else 0.0
+    put(env, (1.3, 0.0), [(2.7, 0.0), (3.5, 0.05), (4.5, -0.05)], heading=heading)
+    half = n // 2
+    lead = STAGED[body][3]
+    x = 1.0 if body == "reach" else 1.6
+    env.robot[half:, :2] = torch.tensor([x, 0.0])
+    env.crates[half:, 0] = torch.tensor([x + lead, 0.0])  # the car heads along -x, so its part is at +x
+    env.held[half:] = 0
+    env.hold_offset[half:] = torch.tensor([lead, 0.0])
+    # order[e, i, j] = 1: part i lay behind part j (smaller x) when both were last in the channel.
+    order = torch.zeros(n, PARTS, PARTS)
+    upper = torch.ones(PARTS, PARTS).triu(1).bool()  # i < j: part i belongs deeper than part j
+    action, left = torch.zeros(n, 1, 3), torch.zeros(n, dtype=torch.long)
+    found = {"swaps": 0, "overlap": 0.0, "wrong successes": 0}
+    for _ in range(steps):
+        fresh = torch.rand(n, 1, 3, generator=gen) * 2 - 1
+        fresh = torch.sign(fresh) * fresh.abs() ** 0.3  # mostly strong
+        forward = torch.rand(n, 1, generator=gen) < 0.7
+        fresh[..., 0] = torch.where(forward, -1.0 if body == "car" else 1.0, fresh[..., 0])
+        fresh[..., 2] = torch.where(torch.rand(n, 1, generator=gen) < 0.8, 1.0, -1.0)
+        new = left <= 0
+        action = torch.where(new[:, None, None], fresh, action)
+        left = torch.where(new, torch.randint(3, 25, (n,), generator=gen), left - 1)
+        wrong = ((order > 0) & upper).flatten(1).any(dim=1)
+        _, _, terminated, truncated, info = env.step(action)
+        ended = terminated | truncated
+        found["wrong successes"] += int((ended & info["success"] & wrong).sum())
+        order[ended] = 0.0
+        xs, inside = env.crates[..., 0], in_channel(env.crates)
+        both = inside[:, :, None] & inside[:, None, :] & ~ended[:, None, None]
+        behind = (xs[:, :, None] < xs[:, None, :]).float()
+        found["swaps"] += int((both & (order > 0) & (behind == 0)).sum())
+        order = torch.where(both, torch.where(order > 0, order, behind), torch.zeros_like(order))
+        found["overlap"] = max(found["overlap"], part_overlap(env.crates))
+    return found
+
+
+@pytest.mark.parametrize("body", ALL)
+def test_3d_strong_random_actions_keep_the_order_of_the_parts(body):
+    found = shake(body, TASK)
+    assert found["swaps"] == 0 and found["overlap"] <= ROOM and found["wrong successes"] == 0, found
+
+
+def test_3d_the_random_actions_find_the_fault_without_the_rule():
+    found = shake("diff", LOOSE)
+    assert found["swaps"] > 0 or found["overlap"] > 0.1, found
 
 
 # ---- 4. reach over a wall ------------------------------------------------------------------------
@@ -248,7 +369,7 @@ def test_8_resets_keep_out_of_the_frame_and_keep_the_gaps():
     # With walls the core samples a failed scene again and never uses a fixed layout, so no scene
     # is a fallback. The share of scenes that needed a second round is a cost of time only.
     assert TASK.fallback(env) is None
-    assert env.fallback_layouts / 4096 < 0.1, env.fallback_layouts
+    assert env.fallback_layouts / 4096 < 0.06, env.fallback_layouts  # measured: 139 of 4,096
 
 
 # ---- 9. the script -------------------------------------------------------------------------------
@@ -305,6 +426,35 @@ def test_10_the_script_undoes_a_blocker(body):
     assert share >= 0.8, share
 
 
+class Recorder(Build):
+    """Build that keeps the last subgoal of the script."""
+
+    def subgoal(self, env):
+        self.last = super().subgoal(env)
+        return self.last
+
+
+@pytest.mark.parametrize("body", ["diff", "car"])
+def test_10_the_drop_of_the_script_is_the_goal_of_the_target(body):
+    """In each carry step of an undo, the script carries the part to the goal that target() shows."""
+    task = Recorder()
+    env = WorkshopEnv(64, body, DEV, BUILD, seed=10, task=task)
+    env.crates[:32, 2] = torch.tensor(S1)
+    env.crates[32:, 1] = torch.tensor(S3)
+    script = WorkshopScript(env, seed=10)
+    carry, low = 0, 0
+    for _ in range(250):
+        action = script.act()
+        rows = env.phase == UNDO_CARRY
+        part, goal = task._target(env)
+        assert torch.equal(part[rows], env.held[rows])
+        assert torch.equal(task.last.point[rows], goal[rows])
+        carry += int(rows.sum())
+        low += int((rows & (env.side < 0)).sum())  # the rows where the old script dropped at y < 0
+        env.step(action)
+    assert carry > 0 and low > 0, (carry, low)
+
+
 # ---- 11. observation and target ------------------------------------------------------------------
 
 
@@ -346,6 +496,41 @@ def test_11_phase_and_side_change_no_observation():
     before = env._observe()["local"].clone()
     env.phase[:], env.side[:] = 3, -1.0
     assert torch.equal(env._observe()["local"], before)
+
+
+def test_the_picture_of_a_record_frame_equals_the_picture_of_the_live_state():
+    """A record frame holds each value that Build.draw needs, so the two pictures are equal pixel for pixel."""
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "jev", "workshop"))
+    import record_scenes
+
+    from qwm.camera import Camera, SceneSpec, gather_frames, render
+    from qwm.workshop_tasks.build import DRAW_KEYS
+
+    horizon, frame, n = 8, 5, 2
+    env = record_scenes.RecordingEnv(n, "diff", DEV, dataclasses.replace(BUILD, horizon=horizon), seed=0)
+    # Row 0 holds part 1 at the mouth with part 0 in S3 (stage 1). Row 1 moves part 0 out of S3.
+    staged(env, 1, [S3, None, (-3.0, 3.0)])
+    env.crates[1, 0] = torch.tensor([4.0, 0.0])
+    live = None
+    for t in range(horizon):
+        if t == frame:
+            live = env.state()
+        env.step(torch.tensor([[[0.5, 0.0, 1.0]]]).expand(n, 1, 3))  # the record keeps the action as a float
+    data = record_scenes.collect(env, torch.zeros(n, dtype=torch.bool), seed=0)
+
+    # The record keeps the pillars once for each scene, and each task tensor as task_<name>.
+    frame_keys = [k if k in data else f"task_{k}" for k in DRAW_KEYS if k != "pillars"]
+
+    def picture(index: int) -> torch.Tensor:
+        frames = gather_frames(data, frame_keys, ["pillars"], torch.arange(n), torch.full((n, 1), index), DEV)
+        return render(TASK.draw({k: v[:, 0] for k, v in frames.items()}, SceneSpec.from_env(env)), cam)
+
+    cam = Camera(64, 5.25)
+    assert torch.equal(picture(frame), render(TASK.draw(live, SceneSpec.from_env(env)), cam))
+    assert not torch.equal(picture(frame - 1), picture(frame))  # the robot moves, so the frame number counts
 
 
 def test_the_draw_list_renders():
