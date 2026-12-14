@@ -641,3 +641,120 @@ tests as the upper bound. A general model (C) is at most a comparison that a rev
 model labels failures" with no training and can start at once. B is the open form that another
 group can repeat. A first test needs no label list: questions whose answer the simulator knows
 (does the robot hold a crate, in which room is it), at 280 px, with 1, 4, and 8 frames.
+
+## 11. The notes of Logan and a draft of the label list for Deliver (2026-12-14)
+
+Status: a draft of Claude from one set of notes. It is not the list of decision 1: a person
+writes the list. Nothing here is frozen, and no report scene was used.
+
+**A person who still writes notes on the clips must not read sections 11.2 to 11.6 before the
+notes are done.** Step 2 of section 10.3 asks for two sets of notes that do not know each other.
+
+### 11.1 What arrived
+
+- The notes of Logan: 60 rows, one for each clip of the page, in
+  `workshop/notes/deliver_door_s0/notes_logan.md` (commit `4105dd4` of the branch `jev-logan`, merged
+  on 2026-12-14). The words are his. His Claude filled the column "From step" afterwards, only from
+  the words of each note; 39 rows give no step.
+- The notes of Munish: no file is in the repository on 2026-12-14, and none is on the first
+  machine. Munish wrote on 2026-12-14: "Labels are in there." Claude read this as "the notes are in
+  the repository" and went on with the one set that is there. If the notes of Munish exist, they
+  go into the same folder as `notes_munish.md`, and this section is made again with both sets.
+
+### 11.2 What the notes say (a reading of Claude)
+
+Claude read each note for four themes, from the words of the note only. The rule is at the top of
+`workshop/deliver_notes_check.py`, and `workshop/notes/deliver_door_s0/coded_logan.md` holds the
+reading of each clip. A note can hold more than one theme.
+
+| Theme | Words of Logan that count | Clips of 60 |
+|---|---|---|
+| Stuck at an obstacle | "Gets stuck on wall", "Gets 3 stuck between 2 obstacles", "can't move around obstacle", "Takes a long time to get 1 past an obstacle" | 32 |
+| Confused near the crates and the goals | "Gets confused between goals 1 and 2, keeps nudging each other, can't decide", "erratically circling the 3 goal with the crate but cant figure out how to get it in", "Lost track of where to go with 3" | 29 |
+| A crate leaves its goal again | "Uses 1 to nudge 3 out of goal", "takes 2 out of goal at step 290", "removes 1 from goal" | 7 |
+| The time only | "runs out of steps for 3", "needed a few more steps" | 3 |
+
+Two facts of the simulator that the notes do not name:
+
+- In 4 clips the note says that each crate reaches its goal, and it names no later loss
+  (`omni-01`, `diff-08`, `car-01`, `fork-09`). Each of these scenes failed. In `diff-08` each crate
+  is in its bay at the end and the robot still holds one. In `omni-01` the robot never takes crate
+  2. In `car-01` and `fork-09` crate 2 ends 0.46 m and 0.45 m from its bay, and the limit is 0.35 m.
+- A crate that lies in its bay leaves it for 10 steps or more in 29 of the 60 clips. The notes name
+  it in 7. A push of a few centimetres across the limit of 0.35 m is hard to see in a clip.
+
+### 11.3 The draft list
+
+The names are working names. The definition is for a person and for the labelling model. The
+written test is `workshop/deliver_labels.py`; it gives the step of the first fault.
+
+| Label | Definition | Written test (draft) | Example clip | Not an example |
+|---|---|---|---|---|
+| `stuck` | The robot, or the crate that it holds, stays against a wall, a pillar, or the edge of the floor for a long time | In a span of 60 steps (15 s), the robot or its held crate is nearer than 0.05 m to an obstacle in 48 steps or more | `omni-02`: "Gets stuck at 130, does not make it to end" (test: from step 108) | `fork-02`: the robot carries crate 1 for 219 steps, and no span has enough contact |
+| `knocks_out` | A crate that lay in its bay is outside its bay at the end: the robot pushed it out or took it out | A crate was in its bay with no grip, and it is outside its bay at the last step. The fault is its last exit | `reach-10`: "Uses 1 to nudge 3 out of goal" (test: from step 131) | `omni-12`: crate 1 leaves its bay at step 39 and is in its bay again at the end |
+| `fumbles` | The robot takes the same crate again and again and does not bring it into its bay | 5 grips or more of one crate end with that crate outside its bay. The fault is the end of the first of them | `omni-09`: "keeps erratically circling the 3 goal with the crate but cant figure out how to get it in" (test: from step 113) | `car-08`: one grip of crate 1 from step 115 to the end |
+| none of these | No label above holds | No test above holds | `fork-07`: "almost perfectly puts 2 in goal but needed a few more steps" | |
+
+Why `knocks_out` asks for the end of the scene. A first form of the test counted each exit of
+10 steps or more. That form holds in 0.24 of the solved scenes (400 solved development scenes of
+each body) and in 0.42 of the failed scenes; for `omni` and `reach` it holds as often in a solved
+scene as in a failed one. So an exit that the robot repairs is a habit and not a failure. The form
+of the table cannot hold in a solved scene. It also agrees better with the notes (below).
+
+The theme "confused" has no test of its own. In the state of the simulator, a clip with that
+theme shows one of two things: the robot takes one crate many times (`fumbles`), or a delivered
+crate ends outside its bay (`knocks_out`).
+
+### 11.4 The draft tests against the notes, and on each failed development scene
+
+The 60 clips of the page. The first column is the reading of the notes (section 11.2).
+
+| Compared | Notes say yes | Tests say yes | Both | Equal answers | Cohen's kappa |
+|---|---|---|---|---|---|
+| Stuck against `stuck` | 32 | 30 | 29 | 0.933 | 0.87 |
+| A crate leaves its goal against `knocks_out` | 7 | 17 | 7 | 0.833 | 0.50 |
+| The same against the first form of `knocks_out` | 7 | 29 | 7 | 0.633 | 0.25 |
+| Confused against `fumbles` | 29 | 21 | 15 | 0.667 | 0.33 |
+| Confused or a crate leaves its goal, against `fumbles` or `knocks_out` | 31 | 31 | 26 | 0.833 | 0.67 |
+
+The 250 failed development scenes of the five bodies (seeds 4000 to 4007, the baseline of section
+10.5). "In" counts each label of a scene; "first" counts the label with the earliest fault.
+
+| Body | Failed | `stuck` in / first | `knocks_out` in / first | `fumbles` in / first | none |
+|---|---|---|---|---|---|
+| `omni` | 25 | 22 / 22 | 1 / 0 | 7 / 2 | 1 |
+| `diff` | 25 | 12 / 12 | 7 / 4 | 13 / 9 | 0 |
+| `car` | 46 | 22 / 19 | 25 / 20 | 6 / 3 | 4 |
+| `reach` | 88 | 57 / 56 | 11 / 4 | 32 / 16 | 12 |
+| `fork` | 66 | 29 / 28 | 13 / 12 | 1 / 1 | 25 |
+| All | 250 | 142 / 137 | 57 / 40 | 59 / 31 | 42 |
+
+49 of the 250 scenes have more than one label. In the solved scenes, `stuck` holds in 0.015 and
+`fumbles` in 0.007 (400 solved development scenes of each body).
+
+What this shows, and its limits:
+
+- `stuck` is the clear label: the notes and the test agree (kappa 0.87), it holds in 0.57 of the
+  failed scenes and in 0.015 of the solved scenes, and its median first step is 52 of 300.
+- The second theme of the notes ("confused") and the two other tests agree only as a pair (kappa
+  0.67), and not one by one. The check of step 5, with the definitions in front of both persons,
+  says if a person can keep `knocks_out` and `fumbles` apart.
+- 42 of the 250 failed scenes (0.17) get no label, and 25 of them are of `fork` (0.38 of its failed
+  scenes). In 29 of the 42 the robot holds a crate when the time ends. With the proposal of section
+  4, these scenes fall back to plain training.
+- The limits. One person wrote the notes. Claude read the notes for the themes, and a second
+  reader can read a note differently. The numbers of the tests (60 steps, 48 steps, 0.05 m, 5
+  grips) were set on the same 60 clips, so the agreement above is too high as an estimate. The
+  agreement sample of step 5 (seeds 5000 to 5007) is the test of that.
+
+### 11.5 Open, for Munish and Logan
+
+1. The list is theirs to write (decision 1). The table of section 11.3 is a draft to accept, to
+   change, or to replace. The names are free.
+2. The notes of Munish (section 11.1).
+3. A fourth label for the scenes with no label. One candidate, not tested against a note: "the
+   robot carries one crate for a long time and touches no obstacle". One grip of 100 steps or more
+   occurs in 0.004 of the solved scenes and in 8 of the 25 scenes of `fork` with no label.
+4. Step 5 needs a page of clips of the agreement scenes (seeds 5000 to 5007) with the definitions
+   and a form with the labels. It is not made yet.
+5. The penalty of each label (decision 10) follows the list. None is written.

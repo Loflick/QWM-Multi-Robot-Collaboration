@@ -25,6 +25,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+import deliver_labels
 from qwm.camera import COLOURS, Camera, SceneSpec, Shapes, clip_index, gather_frames, render_clip
 from qwm.workshop_tasks.deliver import TASK as DELIVER
 
@@ -50,6 +51,19 @@ LOUD_LEGEND = ("The picture is a top-down view of a workshop. The robot is the d
 PLACE_NOTE = "A grey disc is a pillar. The thin grey line from the robot is its arm; the arm passes above a wall."
 TRAIL_NOTE = ("The purple line is the path of the robot since the start of the scene. "
               "A purple ring marks the start of the path. The robot is at the end of the path.")
+FAILURE_NOTE = ("A grey disc is a pillar. A thin grey line from the robot to a crate shows that the robot holds that crate. "
+                "The robot must bring each crate into the ring of its colour. This attempt failed: "
+                "the time ended before each crate was in its ring.")
+# The draft label list of the task Deliver (jev/LABELS.md section 11). The keys are deliver_labels.LABELS.
+FAILURE_CRITERIA = {
+    "stuck": ("The robot, or the crate that it holds, stays against a wall, a pillar, or the edge of the floor for a long time.",
+              "The robot keeps moving and does not stay against a wall, a pillar, or the edge of the floor."),
+    "knocks_out": ("A crate that lay in its ring is outside its ring at the end: the robot pushed it out or took it out.",
+                   "Each crate that lay in its ring is in its ring at the end."),
+    "fumbles": ("The robot takes the same crate again and again and does not bring it into its ring.",
+                "The robot does not take the same crate again and again."),
+    "none": ("None of these.", ""),
+}
 TRAIL_STEP = 2  # frames between two points of the path
 TRAIL_HALF_M = 0.04  # half of the line width
 CRATE_NAMES = ("blue", "orange", "green")  # crate_0 to crate_2 of qwm/camera.py
@@ -327,6 +341,43 @@ def place_truths(record: dict, scene: int, index: list[int], view: str, trail: b
 # ---- request ---------------------------------------------------------------------------------
 
 
+def failure_questions(num_frames: int, trail: bool = False) -> dict[str, dict]:
+    """Return the label question over the draft list, and one yes or no question for each label."""
+    if trail:
+        view = f"The picture shows the end of the attempt. {TRAIL_NOTE}"
+    elif num_frames > 1:
+        view = f"The {num_frames} frames are spread over the whole attempt, in time order."
+    else:
+        view = "The picture shows the end of the attempt."
+    legend = f"{LEGEND} {FAILURE_NOTE} {view}"
+    out = {"label": {"type": "choice", "instructions": f"{legend} What went wrong first?",
+                     "criteria": {name: yes for name, (yes, _) in FAILURE_CRITERIA.items()}}}
+    for name in deliver_labels.TESTS:
+        yes, no = FAILURE_CRITERIA[name]
+        out[f"is_{name}"] = {"type": "noul", "instructions": f"{legend} Did this happen in the attempt?", "criteria": {"true": yes, "false": no}}
+    return out
+
+
+def failure_truths(record: dict, scene: int) -> dict[str, str]:
+    """Return the answers of the draft written tests: the label of the first fault, and yes or no for each label."""
+    labels = deliver_labels.label_scene(record, scene)
+    out = {"label": deliver_labels.first_label(labels)}
+    out.update({f"is_{name}": "yes" if name in labels else "no" for name in deliver_labels.TESTS})
+    return out
+
+
+def choose_failed(success: np.ndarray, count: int, seed: int) -> list[int]:
+    """Return sorted numbers of failed scenes: each of them, or a random part when there are more than count."""
+    failed = np.flatnonzero(~success.astype(bool))
+    if len(failed) == 0:
+        raise ProbeError("The record has no failed scene, and a failure label needs one. Nothing was sent. Pass a record with failed scenes.", 2)
+    if count < 1:
+        raise ProbeError(f"--clips must be 1 or more, got {count}. Nothing was sent. Pass a positive number.", 2)
+    if len(failed) > count:
+        failed = np.random.default_rng(seed).permutation(failed)[:count]
+    return sorted(int(s) for s in failed)
+
+
 def encode_assets(pngs: list[bytes]) -> tuple[list[str], dict[str, dict]]:
     """Return the refs and the assets map (open part O2: a UUID as the ref)."""
     refs = [str(uuid.UUID(bytes=hashlib.sha256(f"{k}:".encode() + png).digest()[:16])) for k, png in enumerate(pngs)]
@@ -560,7 +611,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--crop-m", type=float, default=CROP_M)
     p.add_argument("--cut", choices=("end", "half"), default="end")
     p.add_argument("--marks", choices=("plain", "loud"), default="plain")
-    p.add_argument("--set", dest="qset", choices=("marks", "places"), default="marks")
+    p.add_argument("--set", dest="qset", choices=("marks", "places", "failure"), default="marks")
     p.add_argument("--trail", action="store_true")
     p.add_argument("--model", default=MODEL)
     p.add_argument("--url", default=URL)
@@ -584,6 +635,8 @@ def prepare(record: dict, spec: SceneSpec, scene: int, a: argparse.Namespace) ->
     num_crates, floor_m = int(record["crates"].shape[2]), 2 * spec.arena_half
     if a.qset == "places":
         every, truth = place_questions(num_crates, floor_m, loud, a.trail), place_truths(record, scene, index, a.view, a.trail)
+    elif a.qset == "failure":
+        every, truth = failure_questions(a.frames, a.trail), failure_truths(record, scene)
     else:
         every, truth = questions(num_crates, a.frames, len(spec.walls) > 0, floor_m, loud), truths(record, scene, index)
         if a.view == "crop":  # a window round the robot shows no bay and no room
@@ -617,9 +670,15 @@ def run(a: argparse.Namespace, key: str) -> int:
         if source > MAX_CROP_SOURCE:
             raise ProbeError(f"--crop-m {a.crop_m:g} with --pixels {a.pixels} needs a source picture of {source:.0f} pixels; the limit is {MAX_CROP_SOURCE}. "
                              "Nothing was drawn or sent. Pass a larger --crop-m or fewer --pixels.", 2)
-    scenes = choose_clips(np.asarray(record["success"], dtype=bool), a.clips, a.seed)
+    if a.qset == "failure":
+        if a.view != "full" or a.cut != "end" or a.marks != "plain":
+            raise ProbeError("--set failure asks about the whole attempt in the plain full view. Nothing was drawn or sent. "
+                             "Leave out --view crop, --cut half, and --marks loud.", 2)
+        scenes = choose_failed(np.asarray(record["success"], dtype=bool), a.clips, a.seed)
+    else:
+        scenes = choose_clips(np.asarray(record["success"], dtype=bool), a.clips, a.seed)
     name = (f"f{a.frames}_{a.mode}_e{a.every}_p{a.pixels}" + (f"_crop{a.crop_m:g}" if a.view == "crop" else "")
-            + ("_half" if a.cut == "half" else "") + ("_loud" if a.marks == "loud" else "") + ("_places" if a.qset == "places" else "") + ("_trail" if a.trail else ""))
+            + ("_half" if a.cut == "half" else "") + ("_loud" if a.marks == "loud" else "") + {"marks": "", "places": "_places", "failure": "_failure"}[a.qset] + ("_trail" if a.trail else ""))
     setting = {"frames": a.frames, "mode": a.mode, "every": a.every, "pixels": a.pixels, "model": a.model,
                "view": a.view, "crop_m": a.crop_m if a.view == "crop" else None, "marks": a.marks, "set": a.qset, "cut": a.cut, "trail": a.trail}
     todo = [s for s in scenes if not (out / name / f"clip{s:05d}.json").exists()]

@@ -433,3 +433,39 @@ def test_trail_request(work, server):
     for clip, sent in zip(clips, server.requests):
         assert {"crossed", "far_move"} <= set(clip["truth"]) == set(sent["body"]["questions"])  # path questions with one frame
         assert "start of its path" in sent["body"]["questions"]["crossed"]["instructions"]
+
+
+def test_failure_questions_and_truths():
+    import deliver_labels
+
+    assert tuple(jev_probe.FAILURE_CRITERIA) == deliver_labels.LABELS
+    rec = make_record()
+    truth = jev_probe.failure_truths(rec, 0)  # 21 steps with no contact: no written test holds
+    assert truth == {"label": "none", "is_stuck": "no", "is_knocks_out": "no", "is_fumbles": "no"}
+    rec["crates"][2, :10, 0] = BAYS[0]  # scene 2: crate 0 lies in its bay and is outside from step 10
+    assert jev_probe.failure_truths(rec, 2) == {"label": "knocks_out", "is_stuck": "no", "is_knocks_out": "yes", "is_fumbles": "no"}
+    for frames, trail, words in ((4, False, "The 4 frames are spread"), (1, False, "the end of the attempt"), (1, True, jev_probe.TRAIL_NOTE)):
+        qs = jev_probe.failure_questions(frames, trail)
+        assert set(qs) == set(truth) and list(qs["label"]["criteria"]) == list(deliver_labels.LABELS)
+        assert all(words in q["instructions"] and jev_probe.FAILURE_NOTE in q["instructions"] for q in qs.values())
+        assert all(q["criteria"]["true"] and q["criteria"]["false"] for k, q in qs.items() if k != "label")
+    assert jev_probe.choose_failed(rec["success"], 9, 0) == [0, 2] and len(jev_probe.choose_failed(rec["success"], 1, 0)) == 1
+    with pytest.raises(jev_probe.ProbeError, match="no failed scene"):
+        jev_probe.choose_failed(np.ones(4, dtype=bool), 2, 0)
+
+
+def test_failure_request_takes_the_failed_scenes_only(work, server):
+    assert probe(work, server, "--send", "--set", "failure", "--mode", "spread", "--clips", "40") == 0
+    clips = saved_clips(work)
+    assert [c["scene"] for c in clips] == [0, 2] and [c["setting_name"] for c in clips] == ["f4_spread_e5_p280_failure"] * 2
+    for clip, sent in zip(clips, server.requests):
+        assert set(sent["body"]["questions"]) == set(clip["truth"]) == {"label", "is_stuck", "is_knocks_out", "is_fumbles"}
+        assert len(sent["body"]["state"]["frames"]) == 4
+    rows = {r["question"]: r for r in jev_probe.report(work / "out")["scores"]}
+    assert rows["label"]["n"] == 2 and rows["label"]["accuracy"] == 0.0  # the fake server picks the first option, the truth is "none"
+
+
+@pytest.mark.parametrize("extra", [("--view", "crop"), ("--cut", "half"), ("--marks", "loud")])
+def test_failure_set_refuses_another_view(work, server, capsys, extra):
+    assert probe(work, server, "--send", "--set", "failure", *extra) == 2
+    assert server.requests == [] and "Nothing was drawn or sent" in capsys.readouterr().err
