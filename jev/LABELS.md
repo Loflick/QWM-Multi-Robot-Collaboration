@@ -6,6 +6,9 @@ and practice is not built, and no experiment on it has run. The world exists, an
 training ended (section 8.5). The view of Logan is not recorded. Section 7 holds the check of prior work and section 8 the
 decision on the simulator, both of 2026-12-12.
 
+Update of 2026-12-14: section 11 holds the notes of Logan on the Deliver clips, a draft of the label
+list with written tests, and the result of the labelling model on that draft. The list is not frozen.
+
 ## 1. Where this comes from
 
 E0b of `DESIGN.md` shows that a team that trains at a delay learns the delay itself, given enough
@@ -525,6 +528,8 @@ Where the label method of section 10.3 stands:
 - Step 2 is with Munish and Logan: the page `workshop/notes/deliver_door_s0/` holds 12 failed
   scenes and one solved scene for each body. Each person writes notes alone.
 - Steps 3 to 6 follow the notes.
+- 2026-12-14: the notes of Logan are in the repository, and the notes of Munish are not. Section
+  11 holds a draft of steps 3 and 4 from the one set of notes. Steps 5 and 6 are open.
 
 Point 1 is answered by decision 24 (2026-12-13): the task stays as it is. The count of report
 scenes and the form of the claim (a gain in success, or the share of the failures that the labels
@@ -747,7 +752,28 @@ What this shows, and its limits:
   grips) were set on the same 60 clips, so the agreement above is too high as an estimate. The
   agreement sample of step 5 (seeds 5000 to 5007) is the test of that.
 
-### 11.5 Open, for Munish and Logan
+### 11.5 The labelling model on the draft list (the one round of decision 38)
+
+`jev/design/JEV_PROBE.md`, section "The label round", holds the method and each table. The clips are
+the 250 failed development scenes of the five bodies; the model is `jev-1.14.0` as it comes; the
+true answers are the draft tests of section 11.3.
+
+- The label as a Choice over the four entries, with 8 frames spread over the attempt: right in
+  0.484 of the clips (balanced accuracy 0.443; a constant guess gives 0.25). A guess of `stuck` for
+  each clip is right in 0.548. The model picks "none of these" in 1 clip of 250, when 42 have no
+  label.
+- One yes or no question for each label, with 8 frames: AUC 0.87 for `stuck`, 0.76 for
+  `knocks_out`, 0.68 for `fumbles`.
+- The trail picture is the worst view for `stuck` (AUC 0.63), and it does not beat 4 frames on the
+  path questions at the cut 0.5.
+
+So the hosted model as it comes is not yet the labeller of the loop: it sees `stuck`, and it does
+not tell the other entries apart. The written tests give the exact label of each scene in the
+simulator, so the loop can be built and measured with exact labels first (section 4, proposals),
+and the labeller is then compared with them. Which way the labeller takes is a decision of Munish
+and Logan; section 10.7 holds the options, and none is ordered.
+
+### 11.6 Open, for Munish and Logan
 
 1. The list is theirs to write (decision 1). The table of section 11.3 is a draft to accept, to
    change, or to replace. The names are free.
@@ -758,3 +784,6 @@ What this shows, and its limits:
 4. Step 5 needs a page of clips of the agreement scenes (seeds 5000 to 5007) with the definitions
    and a form with the labels. It is not made yet.
 5. The penalty of each label (decision 10) follows the list. None is written.
+6. The way of the labelling model after the result of section 11.5: the hosted model with other
+   views or questions, facts of single frames with a written rule, or a model of the class that is
+   trained on the exact labels (option B of section 10.7). None is ordered.

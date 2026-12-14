@@ -71,7 +71,7 @@ follow-up tests two repairs. Each flag keeps its first value as the default.
 | `--view` | `full`, `crop` | `crop` shows a square of `--crop-m` metres (3.5) round the robot of each frame, at `--pixels`. The tool draws a larger picture and cuts the window from it |
 | `--marks` | `plain`, `loud` | `loud` draws a held crate with a rim of 0.4 m, not 0.15 m, and a dark square frame round a bay whose crate is inside |
 | `--cut` | `end`, `half` | `half` ends the clip at half of the scene. At the end of a scene the robot holds a crate in 12 of 100 clips; at half it holds one more often |
-| `--set` | `marks`, `places` | `marks` is the table above. `places` is the table below |
+| `--set` | `marks`, `places`, `failure` | `marks` is the table above. `places` is the table below. `failure` asks for the failure label of a failed scene (section "The label round"); it takes the failed scenes only and refuses `--view crop`, `--cut half`, and `--marks loud` |
 | `--trail` | off, on | Draws the path of the robot since frame 0 as a purple line, with a purple ring at its start. The two path questions then ask about the drawn path, and one frame is enough for them |
 
 The square frame of `--marks loud` uses the rule of the true answer (`Deliver.in_bay`). So the
@@ -310,11 +310,114 @@ frames and a written rule; this was not tested as such.
 The model reads one frame well and compares frames badly. The trail puts the time into one frame:
 the path of the robot is a line in the picture, so "in another room than at the start" becomes a
 question about two places. The flag `--trail` draws it (section 3.1); the picture below is scene
-50 again. No request with a trail was sent. Munish decided that this test waits for the label list
-and runs in one round with the label question (`LABELS.md` decision 38).
+50 again. No request with a trail was sent on 2026-12-13. Munish decided that this test waits for
+the label list and runs in one round with the label question (`LABELS.md` decision 38). The round
+ran on 2026-12-14: the section "The label round" holds the result.
 
 ![trail](jev_probe_sample/follow_trail.png)
 
 Two faults of the tool that the follow-up found, both repaired and tested: a clip in which no
 question has a clear answer gave a request with no question, which the API refuses with 422; and
 the report had no score for a question with a rare answer.
+
+## The label round (2026-12-14)
+
+Decision 38 of `LABELS.md`: one round scores the failure label and the trail picture. The label
+list is the draft of `LABELS.md` section 11.3 (`stuck`, `knocks_out`, `fumbles`, none of these).
+It is a draft of Claude from the notes of Logan, and it is not frozen. A change of the list needs
+a new round; a change of a written test does not, because the scores are computed again from the
+saved answers.
+
+### What was sent
+
+- The clips: each failed development scene of the five bodies of the Deliver baseline, 250 clips
+  (`omni` 25, `diff` 25, `car` 46, `reach` 88, `fork` 66). The model is `jev-1.14.0` as it comes.
+- Three views of each clip at 560 pixels: 4 frames spread over the attempt, 8 frames spread over
+  the attempt, and the last frame with the trail.
+- Four questions in each request (`--set failure`). One Choice "What went wrong first?" over the
+  four entries of the list, with the definition of each label as its criterion. One yes or no
+  question for each of the three labels: "Did this happen in the attempt?".
+- The true answers come from the draft tests of `jev/workshop/deliver_labels.py`. The Choice is
+  right when it names the label with the earliest fault.
+- Two sends of 750 requests. The first send used an earlier wording of `knocks_out` ("is outside
+  the ring again"). The tables hold the second send, with the wording of the list ("is outside
+  its ring at the end"). The first send differs by at most 0.08 in a value of the tables. The
+  largest difference is `knocks_out`: its AUC with 8 frames is 0.825 with the first wording and
+  0.755 with the second, against the same true answers. So the wording of a criterion matters.
+- For the path questions: the set `places` with the trail on the 100 clips of `reach` of the
+  follow-up (100 requests).
+- Cost: $0.154 for each send of 750 requests, and $0.011 for the 100 requests with the trail.
+
+### The label as a Choice
+
+The true label is `stuck` in 137 clips, `knocks_out` in 40, `fumbles` in 31, and none in 42. A
+guess of `stuck` for each clip is right in 0.548. A constant guess has a balanced accuracy of 0.25.
+
+| View | Accuracy | Balanced accuracy (95 percent interval) | The Choice is "none" |
+|---|---|---|---|
+| 8 frames | 0.484 | 0.443 (0.383 to 0.509) | 1 clip |
+| 4 frames | 0.408 | 0.357 (0.308 to 0.410) | 5 clips |
+| 1 frame with the trail | 0.344 | 0.359 (0.298 to 0.420) | 96 clips |
+
+The Choice with 8 frames against the true label (rows are the truth):
+
+| Truth | `stuck` | `knocks_out` | `fumbles` | none | Clips |
+|---|---|---|---|---|---|
+| `stuck` | 78 | 37 | 22 | 0 | 137 |
+| `knocks_out` | 6 | 24 | 10 | 0 | 40 |
+| `fumbles` | 1 | 12 | 18 | 0 | 31 |
+| none | 2 | 20 | 19 | 1 | 42 |
+
+### Each label as a yes or no question
+
+142 clips have `stuck`, 57 have `knocks_out`, and 59 have `fumbles` (a clip can have more than
+one). Each cell: the balanced accuracy at the cut 0.5, then the AUC.
+
+| Label | 8 frames | 4 frames | 1 frame with the trail |
+|---|---|---|---|
+| `stuck` | 0.757 / 0.873 | 0.712 / 0.803 | 0.539 / 0.634 |
+| `knocks_out` | 0.691 / 0.755 | 0.677 / 0.727 | 0.598 / 0.715 |
+| `fumbles` | 0.603 / 0.677 | 0.597 / 0.612 | 0.544 / 0.689 |
+
+The 95 percent intervals of the AUC with 8 frames: `stuck` 0.829 to 0.912, `knocks_out` 0.685 to
+0.819, `fumbles` 0.596 to 0.759. With a cut fitted on the other clips (leave one clip out), the
+balanced accuracy with 8 frames is 0.812 for `stuck`, 0.680 for `knocks_out`, and 0.560 for
+`fumbles`. With 8 frames, the label with the highest yes probability is a label of the scene in
+0.736 of the 208 clips that have a label; a guess of `stuck` for each clip gives 0.683.
+
+### The trail and the path questions
+
+The 100 clips of `reach` of the follow-up, 560 pixels. Each cell: the balanced accuracy at the cut
+0.5, the AUC, and the balanced accuracy with a fitted cut.
+
+| Question | 4 frames | 1 frame with the trail |
+|---|---|---|
+| In another room than at the start (49 yes of 96) | 0.773 / 0.838 / 0.678 | 0.652 / 0.856 / 0.791 |
+| More than 2 m from the start (73 yes of 84) | 0.941 / 0.985 / 0.900 | 0.818 / 0.950 / 0.843 |
+
+With the trail the model says "another room" in 19 of 96 clips when 49 are yes. The facts of the
+last frame keep their single frame values with the trail: the half of the floor 0.978 (0.880 with
+4 frames), the nearest crate 0.961, "touches a wall" 0.919 balanced and 0.981 AUC.
+
+### What the round shows
+
+- The model as it comes does not give the failure label as a Choice. With 8 frames it is right
+  in 0.484 of the clips, and a guess of `stuck` for each clip is right in 0.548.
+- The model does not use "none of these" with frames: 1 clip of 250 with 8 frames, when 42 clips
+  have no label. This fits the warning of the maker for such an option (`LABELS.md` section 10.7).
+- One yes or no question for each label is better than the Choice. `stuck` is the label that the
+  model sees: AUC 0.87 with 8 frames. `knocks_out` (0.76) and `fumbles` (0.68) are weak.
+- More frames help the label: 8 frames are better than 4 for each label. In the follow-up, more
+  frames made a question about the last frame worse. So the label needs the frames, and a fact of
+  one moment needs one frame.
+- The trail does not replace the frames. It is the worst view for `stuck` (AUC 0.63), and for the
+  path questions it is not better than 4 frames at the cut 0.5.
+
+Limits: the list is a draft from the notes of one person; the true answers come from draft tests
+whose numbers were set on 60 of these clips; one wording of each question; one task; the frames
+are spread evenly and are not chosen near the fault; the order of the options was not changed
+(the maker says that the first option gets more weight).
+
+Not tested: the label from facts of single frames and a written rule. The model reads "the robot
+touches a wall, a pillar, or the edge" in one frame with an AUC of 0.98 to 0.99 (follow-up), and
+the test of `stuck` is a count of such contacts over time.
