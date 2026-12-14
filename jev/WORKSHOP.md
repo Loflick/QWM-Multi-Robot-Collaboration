@@ -1304,3 +1304,119 @@ with the golden test.
 ### 16.6 Open
 
 - Phase 1 builds the four other tasks: Route, Fetch, Cook, and Build (`KIT.md` section 12).
+
+## 17. The baselines of Route, Cook, and Fetch (2026-12-14)
+
+Status: the plain baseline of decision 18 is done for Route and Cook on the first machine and for
+Fetch on the second machine. Build follows Fetch on the second machine, and no result of it is in
+the repository. No label and no loop is in these runs.
+
+### 17.1 The runs
+
+The settings are those of the Deliver baseline (section 15.1): training seed 0, at most 144,000
+steps, the stop rule with a window of 12,000 steps and a gain of 0.01, a sampled action in the
+evaluation during the training, the checkpoint selection scenes of seed 2000, and the rule
+selection scenes of seed 3000. The settings lines of the `run.env` files of the two machines are
+equal apart from the task options.
+
+| Task | Machine | Commit | Task options | Time of the run |
+|---|---|---|---|---|
+| Route | first | `f46c7cb` | `task=route,layout=route,arena_half=5.0,horizon=300,num_pillars=2,edge_margin=0.8` | 2026-12-13 13:56 to 21:08 |
+| Cook | first | `f46c7cb` | `task=cook,layout=door,arena_half=5.0,horizon=300,num_pillars=2` | 2026-12-13 21:08 to 2026-12-14 03:05 |
+| Fetch | second | `cb8ba6a` | `task=fetch,layout=fetch,arena_half=5.0,edge_margin=1.0,horizon=200,num_pillars=1` | ends 2026-12-14 07:21, 11 h 48 min without a pause |
+
+The files of Fetch are in `workshop/results/fetch_plain_s0/`, with a report of the second machine
+(`REPORT.md`). That report gives the 15 hashes of the golden script on the GPU of the second
+machine. They are equal to the hashes of the first machine
+(`workshop/results/golden_gpu_first_machine.txt`). The training of `diff` on Fetch was paused for
+100 minutes in memory and went on; it did not start again.
+
+### 17.2 Result of each training
+
+Each training stops as flat, and the mean of its last window is above 0, so decision 22 holds for
+each body. The columns are those of section 15.5: the best checkpoint is the last step with the
+highest sampled evaluation on the 256 scenes of the checkpoint selection, and the two last columns
+are the success of that checkpoint on the 2,048 scenes of the rule selection.
+
+| Task | Body | Stop | Training time | Best checkpoint | Mean action | Search with the critic |
+|---|---|---|---|---|---|---|
+| Route | `omni` | step 26,500 | 67 min | step 26,500 (1.000) | 0.980 +- 0.002 | 1.000 +- 0.000 |
+| Route | `diff` | step 27,000 | 68 min | step 24,000 (1.000) | 1.000 +- 0.000 | 1.000 +- 0.000 |
+| Route | `car` | step 37,500 | 77 min | step 22,500 (0.984) | 0.986 +- 0.003 | 0.992 +- 0.001 |
+| Route | `reach` | step 36,500 | 87 min | step 32,500 (0.965) | 0.984 +- 0.002 | 0.972 +- 0.004 |
+| Route | `fork` | step 47,000 | 114 min | step 46,500 (0.984) | 0.965 +- 0.003 | 0.993 +- 0.001 |
+| Cook | `omni` | step 29,000 | 55 min | step 28,500 (1.000) | 0.982 +- 0.003 | 0.973 +- 0.003 |
+| Cook | `diff` | step 30,000 | 57 min | step 27,000 (1.000) | 0.992 +- 0.002 | 0.535 +- 0.011 |
+| Cook | `car` | step 40,000 | 67 min | step 37,000 (1.000) | 0.986 +- 0.002 | 0.954 +- 0.004 |
+| Cook | `reach` | step 47,500 | 89 min | step 44,000 (0.996) | 0.948 +- 0.006 | 0.950 +- 0.007 |
+| Cook | `fork` | step 42,000 | 78 min | step 40,500 (1.000) | 0.984 +- 0.002 | 0.901 +- 0.008 |
+| Fetch | `omni` | step 27,500 | | | 0.998 +- 0.001 | 0.995 +- 0.001 |
+| Fetch | `diff` | step 28,500 | | | 0.998 +- 0.001 | 0.995 +- 0.002 |
+| Fetch | `car` | step 35,000 | | | 0.997 +- 0.001 | 0.997 +- 0.001 |
+| Fetch | `reach` | step 38,000 | | | 0.954 +- 0.006 | 0.972 +- 0.005 |
+| Fetch | `fork` | step 39,500 | | | 0.958 +- 0.005 | 0.994 +- 0.001 |
+
+The search with the critic of `omni` on Route solves 2,047 of 2,048 scenes (0.9995). The rows of
+Fetch come from the report of the second machine, which gives no training time for a body alone
+and no best checkpoint.
+
+### 17.3 The action rule of each body (rule selection scenes)
+
+`action_rules.py` with the code of commit `f46c7cb`, on the 2,048 scenes of the rule selection. The
+files are `workshop/results/action_rules_route_plain_s0.json` and
+`workshop/results/action_rules_cook_plain_s0.json`.
+
+| Task | Body | Mean action | Sampled action | Search, random scorer | Search, critic | Selected rule |
+|---|---|---|---|---|---|---|
+| Route | `omni` | 0.980 +- 0.002 | 0.994 +- 0.001 | 0.994 +- 0.002 | 1.000 +- 0.000 | search, critic |
+| Route | `diff` | 1.000 +- 0.000 | 0.992 +- 0.002 | 0.998 +- 0.002 | 1.000 +- 0.000 | mean action |
+| Route | `car` | 0.986 +- 0.003 | 0.967 +- 0.002 | 0.971 +- 0.003 | 0.992 +- 0.001 | search, critic |
+| Route | `reach` | 0.984 +- 0.002 | 0.948 +- 0.005 | 0.953 +- 0.005 | 0.972 +- 0.004 | mean action |
+| Route | `fork` | 0.965 +- 0.003 | 0.959 +- 0.003 | 0.961 +- 0.004 | 0.993 +- 0.001 | search, critic |
+| Cook | `omni` | 0.982 +- 0.003 | 0.989 +- 0.002 | 0.992 +- 0.002 | 0.973 +- 0.003 | search, random scorer |
+| Cook | `diff` | 0.992 +- 0.002 | 0.995 +- 0.001 | 0.992 +- 0.002 | 0.535 +- 0.011 | sampled action |
+| Cook | `car` | 0.986 +- 0.002 | 0.994 +- 0.002 | 0.996 +- 0.001 | 0.954 +- 0.004 | search, random scorer |
+| Cook | `reach` | 0.948 +- 0.006 | 0.956 +- 0.005 | 0.961 +- 0.004 | 0.950 +- 0.007 | search, random scorer |
+| Cook | `fork` | 0.984 +- 0.002 | 0.988 +- 0.003 | 0.986 +- 0.003 | 0.901 +- 0.008 | sampled action |
+
+The action rules of Fetch are not measured. The checkpoints of Fetch are on the second machine,
+so this step runs there (`LABELS.md` section 10.6).
+
+### 17.4 The development scenes
+
+`rule_scenes.py` runs each body with its selected rule on the 2,048 development scenes (seeds 4000
+to 4007) and records them. Each record gives the same outcome as its evaluation for each scene.
+
+| Task | Body | Rule | Success | Failed scenes |
+|---|---|---|---|---|
+| Route | `omni` | search, critic | 1.000 | 0 |
+| Route | `diff` | mean action | 1.000 | 0 |
+| Route | `car` | search, critic | 0.993 | 15 |
+| Route | `reach` | mean action | 0.982 | 36 |
+| Route | `fork` | search, critic | 0.989 | 22 |
+| Cook | `omni` | search, random scorer | 0.987 | 27 |
+| Cook | `diff` | sampled action | 0.994 | 12 |
+| Cook | `car` | search, random scorer | 0.993 | 15 |
+| Cook | `reach` | search, random scorer | 0.964 | 74 |
+| Cook | `fork` | sampled action | 0.989 | 22 |
+
+The task Cook sets a fault when a scene ends as failed (`design/COOK.md`). Of its 150 failed
+development scenes, 108 end by the time with no fault, 14 by a wrong order, 7 by a raw dish, and
+21 by a burnt dish.
+
+No page of clips exists for these tasks. `notes_page.py` draws the task Deliver only.
+
+### 17.5 What the three baselines show
+
+- The room above the baseline is small on each new task. With the selected rule on the rule
+  selection scenes, the baseline solves 0.984 to 1.000 on Route and 0.961 to 0.996 on Cook. On
+  Fetch the better of the two measured rules solves 0.972 to 0.998. Deliver has 0.952 to 0.992
+  (section 15.6).
+- Route gives no failed scene for two bodies: `omni` and `diff` solve each of the 2,048
+  development scenes. A scene with no failure gets no label, so these two cells cannot show a gain.
+- The best rule changes with the task. The search with the critic is the best rule for three
+  bodies on Route, and it is equal to the best rule for `diff`. On Cook it is the worst rule for each body but `reach`, and it solves 0.535 for
+  `diff`, whose mean action solves 0.992. The cause was not looked for.
+- A consequence for Munish and Logan to decide: point 1 of `LABELS.md` section 10.5 (the room for
+  the claim) holds for each new task, and more than for Deliver. Decision 24 keeps the task
+  Deliver as it is; it does not speak about the four other tasks.

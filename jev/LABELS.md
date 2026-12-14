@@ -602,6 +602,18 @@ section 16). One line for each task, as the rule asks:
 | Fetch | second (decision 31) | Built, reviewed, and fixed. Munish sent the run message to Logan on 2026-12-13: commit cb8ba6a, the settings of the Deliver baseline, results to `jev-logan` under `jev/workshop/results/fetch_plain_s0/` |
 | Build | second (decision 37) | Built, reviewed two times, and fixed (the strict contact rule, `jev/design/BUILD.md` sections 15.4 and 15.5). Munish sent the run message to Logan on 2026-12-13: commit 6541582, the settings of the Deliver baseline, results to `jev-logan` under `jev/workshop/results/build_plain_s0/`. It starts after the Fetch run |
 
+The state on 2026-12-14. `WORKSHOP.md` section 17 holds the numbers.
+
+| Task | Machine | State |
+|---|---|---|
+| Deliver | first | The baseline is done. The notes of Logan are in, and section 11 holds a draft of the label list |
+| Route | first | The baseline is done (commit `f46c7cb`): 0.984 to 1.000 with the selected rule. `omni` and `diff` have no failed development scene |
+| Cook | first | The baseline is done (commit `f46c7cb`): 0.961 to 0.996 with the selected rule |
+| Fetch | second | The baseline training is done (commit `cb8ba6a`, results merged from `jev-logan`): 0.972 to 0.998 with the better of the two measured rules. The action rules and the development scenes are not run; they run on the second machine |
+| Build | second | It follows Fetch on the second machine. No result of it is in the repository |
+
+The 15 hashes of the golden script on the GPU are equal on the two machines.
+
 The settings of the two new baselines are those of the Deliver baseline: seed 0, at most 144,000
 steps, the stop rule with a window of 12,000 steps and a gain of 0.01, a sampled action in the
 evaluation during the training, the checkpoint selection scenes 2000 and the rule selection scenes
@@ -675,7 +687,7 @@ reading of each clip. A note can hold more than one theme.
 | Theme | Words of Logan that count | Clips of 60 |
 |---|---|---|
 | Stuck at an obstacle | "Gets stuck on wall", "Gets 3 stuck between 2 obstacles", "can't move around obstacle", "Takes a long time to get 1 past an obstacle" | 32 |
-| Confused near the crates and the goals | "Gets confused between goals 1 and 2, keeps nudging each other, can't decide", "erratically circling the 3 goal with the crate but cant figure out how to get it in", "Lost track of where to go with 3" | 29 |
+| Confused near the crates and the goals | "gets confused between goals 1 and 2, keeps nudging each other, can't decide", "erratically circling the 3 goal with the crate but cant figure out how to get it in", "Lost track of where to go with 3" | 29 |
 | A crate leaves its goal again | "Uses 1 to nudge 3 out of goal", "takes 2 out of goal at step 290", "removes 1 from goal" | 7 |
 | The time only | "runs out of steps for 3", "needed a few more steps" | 3 |
 

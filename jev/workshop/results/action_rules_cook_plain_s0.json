@@ -1,0 +1,234 @@
+{
+ "bodies": {
+  "omni": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "omni",
+    "QWM_WS_OPTS": "task=cook,layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "144000",
+    "NOISE": "0.2",
+    "EVAL_ENVS": "256",
+    "EVAL_BATCHES": "8",
+    "SELECT_SEED": "2000",
+    "EVAL_SEED": "3000",
+    "STOP_WINDOW": "12000",
+    "STOP_GAIN": "0.01",
+    "STOP_MIN": "0",
+    "EVAL_POLICY": "sample",
+    "SMOKE": "0",
+    "commit": "f46c7cb"
+   },
+   "seed": 3000,
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.98193,
+     "success_se": 0.00255,
+     "length_on_success": 116.22034
+    },
+    "sample": {
+     "success": 0.98926,
+     "success_se": 0.00192,
+     "length_on_success": 120.04903
+    },
+    "search_random": {
+     "success": 0.9917,
+     "success_se": 0.00156,
+     "length_on_success": 119.40673
+    },
+    "search_critic": {
+     "success": 0.97266,
+     "success_se": 0.00313,
+     "length_on_success": 116.10421
+    }
+   },
+   "scene_set": "rule selection",
+   "selected": "search_random"
+  },
+  "diff": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "diff",
+    "QWM_WS_OPTS": "task=cook,layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "144000",
+    "NOISE": "0.2",
+    "EVAL_ENVS": "256",
+    "EVAL_BATCHES": "8",
+    "SELECT_SEED": "2000",
+    "EVAL_SEED": "3000",
+    "STOP_WINDOW": "12000",
+    "STOP_GAIN": "0.01",
+    "STOP_MIN": "0",
+    "EVAL_POLICY": "sample",
+    "SMOKE": "0",
+    "commit": "f46c7cb"
+   },
+   "seed": 3000,
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.99219,
+     "success_se": 0.00195,
+     "length_on_success": 125.75207
+    },
+    "sample": {
+     "success": 0.99463,
+     "success_se": 0.00127,
+     "length_on_success": 130.64019
+    },
+    "search_random": {
+     "success": 0.99219,
+     "success_se": 0.00195,
+     "length_on_success": 130.62781
+    },
+    "search_critic": {
+     "success": 0.53516,
+     "success_se": 0.01122,
+     "length_on_success": 123.89194
+    }
+   },
+   "scene_set": "rule selection",
+   "selected": "sample"
+  },
+  "car": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "car",
+    "QWM_WS_OPTS": "task=cook,layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "144000",
+    "NOISE": "0.2",
+    "EVAL_ENVS": "256",
+    "EVAL_BATCHES": "8",
+    "SELECT_SEED": "2000",
+    "EVAL_SEED": "3000",
+    "STOP_WINDOW": "12000",
+    "STOP_GAIN": "0.01",
+    "STOP_MIN": "0",
+    "EVAL_POLICY": "sample",
+    "SMOKE": "0",
+    "commit": "f46c7cb"
+   },
+   "seed": 3000,
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.98633,
+     "success_se": 0.00181,
+     "length_on_success": 135.92171
+    },
+    "sample": {
+     "success": 0.99365,
+     "success_se": 0.00233,
+     "length_on_success": 138.95676
+    },
+    "search_random": {
+     "success": 0.99561,
+     "success_se": 0.00137,
+     "length_on_success": 138.90511
+    },
+    "search_critic": {
+     "success": 0.9541,
+     "success_se": 0.00435,
+     "length_on_success": 132.31558
+    }
+   },
+   "scene_set": "rule selection",
+   "selected": "search_random"
+  },
+  "reach": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "reach",
+    "QWM_WS_OPTS": "task=cook,layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "144000",
+    "NOISE": "0.2",
+    "EVAL_ENVS": "256",
+    "EVAL_BATCHES": "8",
+    "SELECT_SEED": "2000",
+    "EVAL_SEED": "3000",
+    "STOP_WINDOW": "12000",
+    "STOP_GAIN": "0.01",
+    "STOP_MIN": "0",
+    "EVAL_POLICY": "sample",
+    "SMOKE": "0",
+    "commit": "f46c7cb"
+   },
+   "seed": 3000,
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.94824,
+     "success_se": 0.00551,
+     "length_on_success": 142.80304
+    },
+    "sample": {
+     "success": 0.95557,
+     "success_se": 0.00467,
+     "length_on_success": 149.44406
+    },
+    "search_random": {
+     "success": 0.96094,
+     "success_se": 0.00411,
+     "length_on_success": 149.25691
+    },
+    "search_critic": {
+     "success": 0.94971,
+     "success_se": 0.00743,
+     "length_on_success": 150.9778
+    }
+   },
+   "scene_set": "rule selection",
+   "selected": "search_random"
+  },
+  "fork": {
+   "settings": {
+    "QWM_SIM": "workshop",
+    "QWM_BODY": "fork",
+    "QWM_WS_OPTS": "task=cook,layout=door,arena_half=5.0,horizon=300,num_pillars=2",
+    "SEED": "0",
+    "STEPS": "144000",
+    "NOISE": "0.2",
+    "EVAL_ENVS": "256",
+    "EVAL_BATCHES": "8",
+    "SELECT_SEED": "2000",
+    "EVAL_SEED": "3000",
+    "STOP_WINDOW": "12000",
+    "STOP_GAIN": "0.01",
+    "STOP_MIN": "0",
+    "EVAL_POLICY": "sample",
+    "SMOKE": "0",
+    "commit": "f46c7cb"
+   },
+   "seed": 3000,
+   "scenes": 2048,
+   "rules": {
+    "mean": {
+     "success": 0.98438,
+     "success_se": 0.00245,
+     "length_on_success": 168.34781
+    },
+    "sample": {
+     "success": 0.98828,
+     "success_se": 0.0033,
+     "length_on_success": 175.43622
+    },
+    "search_random": {
+     "success": 0.98584,
+     "success_se": 0.00266,
+     "length_on_success": 173.37611
+    },
+    "search_critic": {
+     "success": 0.90088,
+     "success_se": 0.00767,
+     "length_on_success": 164.77226
+    }
+   },
+   "scene_set": "rule selection",
+   "selected": "sample"
+  }
+ }
+}
