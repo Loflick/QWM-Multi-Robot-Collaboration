@@ -1,0 +1,43 @@
+{
+  "args": {
+    "obs": "belief",
+    "envs": 256,
+    "steps": 144000,
+    "utd": 4,
+    "lag": 1,
+    "offline": "data/offline.pt",
+    "no_offline": false,
+    "collect_depth": -1,
+    "n_step": 5,
+    "eval_every": 500,
+    "eval_envs": 128,
+    "eval_seed": 2000,
+    "eval_policy": "sample",
+    "stop_window": 12000,
+    "stop_gain": 0.01,
+    "stop_min": 0.0,
+    "seed": 0,
+    "team": null,
+    "out": "belief",
+    "message_record": false,
+    "smoke": false
+  },
+  "last": {
+    "step": 43500,
+    "transitions": 11136000,
+    "train_success": 0.9802631578947368,
+    "eval_success": 0.9609375,
+    "eval_length": 280.78347107438015,
+    "wall_min": 290.8752933859825,
+    "critic_loss": 0.00021856804960407317,
+    "actor_loss": -0.35860931873321533,
+    "alpha": 0.0003180279163643718,
+    "wm_loss": 0.033031582832336426,
+    "dec_loss": 0.0002245287032565102,
+    "q_mean": 0.3597000539302826,
+    "entropy": -3.334317445755005,
+    "bc_loss": 0.024202808737754822,
+    "dec_b_loss": 0.0002907240414060652
+  },
+  "stop": "flat"
+}
