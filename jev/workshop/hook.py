@@ -69,13 +69,28 @@ def rel_metres(view: SceneView, col: int) -> Tensor:
     return view.local[:, col:col + 2] * view.arena_half
 
 
+def reroll(view: SceneView, poses: Poses, valid: Valid) -> Tensor:
+    """A control that is the penalty of no label: a cost [E, n] in [0, 1) that has nothing to do with the task.
+
+    With the weight form rank and a tolerance of 0 the rule takes the candidate with the least cost. So a scene
+    runs again with other draws and no guidance (jev/design/STUCK_PILOT.md section 6). The cost is a fixed
+    function of the predicted poses. It reads no random generator, so a run again gives the same result."""
+    last = poses[:, :, -1]
+    mixed = torch.sin(last[..., 0] * 12.9898 + last[..., 1] * 78.233 + last[..., 2] * 37.719) * 43758.5453
+    return mixed - torch.floor(mixed)
+
+
+CONTROLS: dict[str, Penalty] = {"reroll": reroll}
+
+
 def penalties_of(task: str) -> dict[str, Penalty]:
-    """The penalties of a task: one for each label that has one (jev/LABELS.md decision 10)."""
+    """The penalties of a task: one for each label that has one (jev/LABELS.md decision 10), and the controls."""
+    penalties = dict(CONTROLS)
     if task == "deliver":
         from jev.workshop import deliver_penalties  # here: that module imports this one
 
-        return dict(deliver_penalties.PENALTIES)
-    return {}
+        penalties.update(deliver_penalties.PENALTIES)
+    return penalties
 
 
 class PoseSource(Protocol):

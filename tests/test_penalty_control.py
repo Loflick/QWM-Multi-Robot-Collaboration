@@ -79,7 +79,8 @@ def folder(tmp_path, monkeypatch):
 
 def cli(folder, **changes):
     values = {"folder": folder, "name": "c", "all": "stuck", "rules": None, "source": "model", "motion": "results/motion.pt",
-              "lookahead": 2, "weight_form": "rank", "weight": None, "reject": None, "tol": 0.0, "extra_candidates": None}
+              "lookahead": 2, "weight_form": "rank", "weight": None, "reject": None, "tol": 0.0, "extra_candidates": None,
+              "split": None}
     return types.SimpleNamespace(**{**values, **changes})
 
 
@@ -100,6 +101,15 @@ def test_the_penalty_in_each_scene_counts_the_fixed_and_the_broken_scenes(folder
     assert "solved: 5 scenes, 1 broken" in penalty_control.report(out)
     penalty_control.control(cli(folder))  # a run again makes no evaluation
     assert len(stand.commands) == 1
+
+
+def test_a_control_penalty_splits_the_failed_scenes_by_the_named_label(folder, monkeypatch):
+    monkeypatch.setattr(penalty_control, "run_rule", Stand())
+    out = penalty_control.control(cli(folder, all="reroll"))  # no scene has a label reroll
+    assert out["groups"]["failed, with the label"]["scenes"] == 0 and out["groups"]["failed, with another label or none"]["scenes"] == 3
+    out = penalty_control.control(cli(folder, name="d", all="reroll", split="stuck"))
+    assert out["groups"]["failed, with the label"] == {"scenes": 1, "changed": ["0:1"]} and out["split"] == "stuck"
+    assert out["groups"]["failed, with another label or none"] == {"scenes": 2, "changed": ["1:3"]}
 
 
 def test_a_rule_file_and_the_true_poses(folder, monkeypatch):

@@ -3,12 +3,13 @@
 Usage: QWM_PYTHON=<python of the QWM environment> penalty_control.py <body folder> <name>
            (--all <penalty> | --rules <rule file>) --source {model,sim} [--motion <file>]
            --lookahead {1,2} --weight-form {fixed,filter,rank} [--weight w | --reject r | --tol t]
-           [--extra-candidates n]
+           [--extra-candidates n] [--split <label>]
 
 The body folder is a body folder of retry_loop.py. --all switches the penalty on in each development
 scene. --rules takes a rule file that exists, for example the rule file of a retry of a loop; its
 path is relative to the body folder. --source sim reads the true poses of the simulator (control C
-of jev/LABELS.md decision 19), and --source model needs --motion.
+of jev/LABELS.md decision 19), and --source model needs --motion. The counts split the failed scenes
+by a label of the written tests: the label of --split, else the penalties of each scene.
 
 The script writes results/eval_control_<name>.json and results/control_<name>.json, and with --all
 the rule file results/control_<name>_rules.json. It makes no record and changes no loop. A file
@@ -51,11 +52,12 @@ def rules_of(a, args: dict) -> tuple[str, dict]:
     return name, rules
 
 
-def compare(base: dict, labels: dict, active: dict, success: list) -> dict:
+def compare(base: dict, labels: dict, active: dict, success: list, split: str | None = None) -> dict:
     """Return the counts of the control: for each group of scenes with the penalty, how many changed their outcome.
 
     base is the baseline record, labels the labels of its failed scenes, active the penalties of each
-    scene key, and success the outcome of each scene of the evaluation, one list for each batch."""
+    scene key, and success the outcome of each scene of the evaluation, one list for each batch. A failed
+    scene is "with the label" when it has the label `split`, or with no `split` a label of its penalties."""
     groups = {name: {"scenes": 0, "changed": []} for name in GROUPS}
     off_changed = []
     for key, i in sorted(base["index"].items(), key=lambda item: pair(item[0])):
@@ -68,7 +70,7 @@ def compare(base: dict, labels: dict, active: dict, success: list) -> dict:
         if before:
             group = GROUPS[2]
         else:
-            group = GROUPS[0] if set(labels[i]) & set(active[key]) else GROUPS[1]
+            group = GROUPS[0] if set(labels[i]) & ({split} if split else set(active[key])) else GROUPS[1]
         groups[group]["scenes"] += 1
         if before != after:
             groups[group]["changed"].append(key)
@@ -102,12 +104,12 @@ def control(a) -> dict:
     result = check_evaluation(f"the control {a.name}", os.path.join(results, eval_name), os.path.join(a.folder, rules_name),
                               want, list(active))
     failed = [i for i in base["index"].values() if not base["success"][i]]
-    counts = compare(base, tests_source(TASK)(base_file, failed), active, result["per_batch_success"])
+    counts = compare(base, tests_source(TASK)(base_file, failed), active, result["per_batch_success"], a.split)
     if counts["off_changed"]:
         stop(f"{len(counts['off_changed'])} scenes with no penalty have another outcome than in the baseline (the first is "
              f"{counts['off_changed'][0]}). No count was written. The code, the device, or the batch size is not the one "
              "of the baseline: record the baseline again with this code.")
-    out = {"body": settings.get("QWM_BODY"), "rule": rule, "source": a.source, "rules": rules_name,
+    out = {"body": settings.get("QWM_BODY"), "rule": rule, "source": a.source, "rules": rules_name, "split": a.split,
            "eval_args": want, "counters": {name: int(sum(sum(batch[name]) for batch in result["per_batch_hook_counters"]))
                                            for name in ("active_steps", "changed_steps", "all_rejected")}, **counts}
     write_json(os.path.join(results, f"control_{a.name}.json"), out)
@@ -140,6 +142,8 @@ def main(argv=None) -> int:
     p.add_argument("--reject", type=float, default=None, help="the value of the form filter")
     p.add_argument("--tol", type=float, default=None, help="the value of the form rank")
     p.add_argument("--extra-candidates", type=int, default=None, help="the rules sample and mean: the count of extra candidates")
+    p.add_argument("--split", default=None, metavar="LABEL",
+                   help="split the failed scenes by this label of the written tests, and not by the penalties of each scene")
     a = p.parse_args(argv)
     try:
         out = control(a)
