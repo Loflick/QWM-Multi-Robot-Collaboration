@@ -13,11 +13,11 @@ import penalty_summary  # noqa: E402
 from penalty_summary import GROUPS, SummaryError  # noqa: E402
 
 
-def control(folder, name, with_label, other, solved, sizes=(4, 2, 10)):
+def control(folder, name, with_label, other, solved, sizes=(4, 2, 10), off=0, label="stuck"):
     os.makedirs(os.path.join(folder, "results"), exist_ok=True)
     groups = {group: {"scenes": size, "changed": changed} for group, size, changed in zip(GROUPS, sizes, (with_label, other, solved))}
     with open(os.path.join(folder, "results", f"control_{name}.json"), "w") as f:
-        json.dump({"groups": groups}, f)
+        json.dump({"groups": groups, "off": off, "label": label}, f)
 
 
 def test_the_outcomes_hold_one_row_for_each_scene_of_a_group(tmp_path):
@@ -40,6 +40,9 @@ def test_the_exchange_test_sees_a_penalty_that_fixes_more_and_not_one_that_fixes
     assert stat > 30 and p < 0.001
     assert penalty_summary.exchange_test(np.zeros((0, 4), dtype=bool)) == (0.0, 1.0)
     assert penalty_summary.exchange_test(np.ones((5, 4), dtype=bool), draws=1000) == (0.0, 1.0)  # no scene differs
+    one = np.zeros((40, 2), dtype=bool)
+    one[:, 0] = True  # the penalty fixes each scene and the one plain try none: no draw is as large, and p is above 0
+    assert penalty_summary.exchange_test(one, draws=1000) == (40.0, 1 / 1001)
 
 
 def test_main_prints_the_table_and_refuses_controls_that_do_not_fit(tmp_path, capsys):
@@ -53,6 +56,14 @@ def test_main_prints_the_table_and_refuses_controls_that_do_not_fit(tmp_path, ca
     assert "3 scenes that 0 plain tries fix, penalty 2; 1 scenes that 1 plain tries fix, penalty 1" in text
     control(folder, "wide", [], [], [], sizes=(5, 1, 10))
     assert penalty_summary.main([folder, "--penalty", "pen", "--plain", "wide"]) == 2
-    assert "have [4, 5] scenes in the group" in capsys.readouterr().err
-    with pytest.raises(SummaryError, match="Cannot read the control"):
-        penalty_summary.read_control(folder, "none")
+    assert "do not hold the same scenes in the group 'failed, with the label': the labels are ['stuck'], the sizes [4, 5]" in capsys.readouterr().err
+    control(folder, "other", ["0:1"], [], [], label="fumbles")  # the failed scenes are split by another label
+    control(folder, "many", ["0:5", "0:6", "0:7"], [], [])  # with pen, 6 changed scenes in a group of 4: other scenes
+    for name in ("other", "many"):
+        with pytest.raises(SummaryError, match="do not hold the same scenes"):
+            penalty_summary.outcomes(folder, ["pen", name])
+    control(folder, "part", ["0:1"], [], [], off=3)  # a control of a rule file, not of each scene
+    control(folder, "plainrules", ["0:1"], [], [], label=None)
+    for name in ("part", "plainrules", "none"):
+        with pytest.raises(SummaryError, match="No table was made"):
+            penalty_summary.read_control(folder, name)

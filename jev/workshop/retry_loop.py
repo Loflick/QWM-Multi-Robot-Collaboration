@@ -156,12 +156,12 @@ def write_json(path: str, data: dict) -> None:
 
 
 def write_rules(path: str, rules: dict) -> None:
-    """Write the rule file of a retry. Stop when a file is there that does not come from this chain."""
+    """Write the rule file of a retry or of a control. Stop when a file is there with another content."""
     if not os.path.exists(path):
         write_json(path, rules)
     elif load_json(path, ["active"], stop, AGAIN) != rules:
-        stop(f"The rule file {path} differs from the labels of the loop file. Nothing more ran. "
-             f"Remove the rule file, the evaluation, and the record of this retry, then {AGAIN}.")
+        stop(f"The rule file {path} on the disk is not the rule file of this run. Nothing more ran. "
+             f"Remove the rule file and each file that was made with it, then {AGAIN}. Or give another name.")
 
 
 def load_state(path: str, setting: dict, failed: list[str]) -> dict:

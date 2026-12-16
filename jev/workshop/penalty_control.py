@@ -12,8 +12,13 @@ of jev/LABELS.md decision 19), and --source model needs --motion. The counts spl
 by a label of the written tests: the label of --split, else the penalties of each scene.
 
 The script writes results/eval_control_<name>.json and results/control_<name>.json, and with --all
-the rule file results/control_<name>_rules.json. It makes no record and changes no loop. A file
-that exists is not made again. The evaluation needs the GPU. Run the script when no training runs.
+the rule file results/control_<name>_rules.json. It makes no record and changes no loop. An
+evaluation that exists does not run again; the counts are made again from it. The evaluation
+needs the GPU. Run the script when no training runs.
+
+The script stops when a scene with no penalty has another outcome than in the baseline. With --all
+no scene is without the penalty, so this check does not apply. Run a control with --rules with the
+same code on the same device beside it.
 jev/design/STUCK_PILOT.md section 6 says what each control answers.
 """
 import argparse
@@ -22,27 +27,28 @@ import re
 import sys
 
 # retry_loop puts the code of this checkout first on the path, before an installed copy.
-from retry_loop import (AGAIN, SET, VALUE_OF, LoopError, body_setting, check_evaluation, hook_flags, need_motion,
+from retry_loop import (AGAIN, SET, SOURCES, VALUE_OF, LoopError, body_setting, check_evaluation, hook_flags, need_motion,
                         pair, read_record, stop, tests_source, write_json, write_rules)
 
 from action_rules import run_rule  # noqa: E402
-from first_run_summary import load_json  # noqa: E402
+from penalty_summary import GROUPS  # noqa: E402
 
 import jev.workshop.hook as planner_hook  # noqa: E402
-from jev.workshop.motion import RULE_ARGS, TASK  # noqa: E402
-
-GROUPS = ("failed, with the label", "failed, with another label or none", "solved")
+from jev.workshop.motion import RULE_ARGS, TASK, Refusal  # noqa: E402
 
 
 def rules_of(a, args: dict) -> tuple[str, dict]:
     """Return the path of the rule file, relative to the body folder, and its content. --all writes the file."""
+    penalties = planner_hook.penalties_of(TASK)
     if a.all is None:
         path = os.path.join(a.folder, a.rules)
         if os.path.isabs(a.rules) or not os.path.isfile(path):
             stop(f"The rule file {a.rules} is not a file below the body folder {a.folder}. Nothing ran. Give its path "
                  "relative to the body folder.")
-        return a.rules, load_json(path, ["active"], stop, "give a rule file of the hook")
-    penalties = planner_hook.penalties_of(TASK)
+        try:
+            return a.rules, {"active": planner_hook.load_rules(path, penalties, args["batches"])}
+        except (OSError, ValueError, Refusal) as err:
+            stop(f"Cannot use the rule file {path}: {err} Nothing ran. Give a rule file of the hook.")
     if a.all not in penalties:
         stop(f"--all names {a.all}, and the penalties of the task {TASK} are {sorted(penalties)}. Nothing ran. "
              "Give one of them.")
@@ -81,6 +87,10 @@ def control(a) -> dict:
     if not re.fullmatch(r"[a-z0-9_]+", a.name):
         stop(f"The control name is {a.name!r}. Nothing ran. Use small letters, digits, and the underscore.")
     hook, python, settings, args, rule = body_setting(a)
+    labels = SOURCES["tests"][1]
+    if a.split is not None and a.split not in labels:
+        stop(f"--split names {a.split}, and the written tests have the labels {', '.join(labels)}. Nothing ran. "
+             "Give one of them.")
     if a.source == "model":
         need_motion(a)
     elif a.motion is not None:
@@ -109,7 +119,8 @@ def control(a) -> dict:
         stop(f"{len(counts['off_changed'])} scenes with no penalty have another outcome than in the baseline (the first is "
              f"{counts['off_changed'][0]}). No count was written. The code, the device, or the batch size is not the one "
              "of the baseline: record the baseline again with this code.")
-    out = {"body": settings.get("QWM_BODY"), "rule": rule, "source": a.source, "rules": rules_name, "split": a.split,
+    # label: the one label that splits the failed scenes of this control, when one exists.
+    out = {"body": settings.get("QWM_BODY"), "rule": rule, "source": a.source, "rules": rules_name, "label": a.split or a.all,
            "eval_args": want, "counters": {name: int(sum(sum(batch[name]) for batch in result["per_batch_hook_counters"]))
                                            for name in ("active_steps", "changed_steps", "all_rejected")}, **counts}
     write_json(os.path.join(results, f"control_{a.name}.json"), out)

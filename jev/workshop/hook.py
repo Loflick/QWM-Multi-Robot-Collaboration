@@ -74,8 +74,8 @@ def reroll_with(phase: float) -> Penalty:
 
     With the weight form rank and a tolerance of 0 the rule takes the candidate with the least cost. So a scene
     runs again with other draws and no guidance (jev/design/STUCK_PILOT.md section 6). The cost is a fixed
-    function of the predicted poses. It reads no random generator, so a run again gives the same result.
-    Another phase gives other draws."""
+    function of the predicted poses, and it reads no random generator. It changes with the last bit of a pose:
+    a run again gives the same picks only on the same device with the same batch. Another phase gives other draws."""
     def cost(view: SceneView, poses: Poses, valid: Valid) -> Tensor:
         last = poses[:, :, -1]
         mixed = torch.sin(last[..., 0] * 12.9898 + last[..., 1] * 78.233 + last[..., 2] * 37.719 + phase) * 43758.5453

@@ -93,6 +93,7 @@ def test_the_penalty_in_each_scene_counts_the_fixed_and_the_broken_scenes(folder
     assert groups["failed, with another label or none"] == {"scenes": 2, "changed": ["1:3"]}
     assert groups["solved"] == {"scenes": 5, "changed": ["1:0"]}
     assert out["off"] == 0 and out["counters"] == {"active_steps": 8, "changed_steps": 8, "all_rejected": 0}
+    assert out["label"] == "stuck"
     with open(os.path.join(folder, "results", "control_c_rules.json")) as f:
         assert len(json.load(f)["active"]) == ROWS * BATCHES
     with open(os.path.join(folder, "results", "control_c.json")) as f:
@@ -101,6 +102,8 @@ def test_the_penalty_in_each_scene_counts_the_fixed_and_the_broken_scenes(folder
     assert "solved: 5 scenes, 1 broken" in penalty_control.report(out)
     penalty_control.control(cli(folder))  # a run again makes no evaluation
     assert len(stand.commands) == 1
+    with pytest.raises(LoopError, match="is not the rule file of this run"):  # another penalty under the same name
+        penalty_control.control(cli(folder, all="reroll"))
 
 
 def test_a_control_penalty_splits_the_failed_scenes_by_the_named_label(folder, monkeypatch):
@@ -108,7 +111,7 @@ def test_a_control_penalty_splits_the_failed_scenes_by_the_named_label(folder, m
     out = penalty_control.control(cli(folder, all="reroll"))  # no scene has a label reroll
     assert out["groups"]["failed, with the label"]["scenes"] == 0 and out["groups"]["failed, with another label or none"]["scenes"] == 3
     out = penalty_control.control(cli(folder, name="d", all="reroll", split="stuck"))
-    assert out["groups"]["failed, with the label"] == {"scenes": 1, "changed": ["0:1"]} and out["split"] == "stuck"
+    assert out["groups"]["failed, with the label"] == {"scenes": 1, "changed": ["0:1"]} and out["label"] == "stuck"
     assert out["groups"]["failed, with another label or none"] == {"scenes": 2, "changed": ["1:3"]}
 
 
@@ -119,7 +122,7 @@ def test_a_rule_file_and_the_true_poses(folder, monkeypatch):
         json.dump({"active": [{"penalty": "stuck", "batch": 0, "row": 1}]}, f)
     out = penalty_control.control(cli(folder, all=None, rules="results/r.json", source="sim", motion=None))
     assert out["groups"]["failed, with the label"] == {"scenes": 1, "changed": ["0:1"]}
-    assert out["groups"]["solved"]["scenes"] == 0 and out["off"] == 7 and out["off_changed"] == []
+    assert out["groups"]["solved"]["scenes"] == 0 and out["off"] == 7 and out["off_changed"] == [] and out["label"] is None
     assert stand.commands[0][:3] == ["--hook", "--source", "sim"] and "--motion" not in stand.commands[0]
     assert not os.path.exists(os.path.join(folder, "results", "control_c_rules.json"))
 
@@ -142,9 +145,16 @@ def test_the_control_refuses_a_bad_argument(folder, monkeypatch, capsys):
         ({"all": "jams"}, "--all names jams"),
         ({"all": None, "rules": "results/none.json"}, "is not a file below the body folder"),
         ({"tol": None}, "The weight form rank needs --tol"),
+        ({"split": "stcuk"}, "--split names stcuk, and the written tests have the labels stuck, knocks_out, fumbles"),
     ]:
         with pytest.raises(LoopError, match=words):
             penalty_control.control(cli(folder, **changes))
+    for name, content in [("no_batch", {"active": [{"penalty": "stuck", "row": 1}]}), ("no_list", {"active": 5}),
+                          ("far", {"active": [{"penalty": "stuck", "batch": 9, "row": 1}]}), ("cut", None)]:
+        with open(os.path.join(folder, "results", name + ".json"), "w") as f:
+            f.write("{" if content is None else json.dumps(content))
+        with pytest.raises(LoopError, match="Cannot use the rule file"):
+            penalty_control.control(cli(folder, all=None, rules=f"results/{name}.json"))
     code = penalty_control.main([folder, "A b", "--all", "stuck", "--source", "sim", "--lookahead", "2", "--weight-form", "rank",
                                  "--tol", "0"])
     assert code == 2 and "penalty_control.py: The control name is" in capsys.readouterr().err

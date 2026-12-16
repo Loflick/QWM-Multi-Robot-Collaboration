@@ -242,7 +242,7 @@ def test_another_loop_a_second_run_and_bad_files_are_refused(tmp_path):
         world.run()
     (results / "loop_t_rules1.json").write_text(json.dumps({"active": []}))
     os.remove(results / "loop_t.json")
-    with pytest.raises(LoopError, match="differs from the labels of the loop file"):
+    with pytest.raises(LoopError, match="is not the rule file of this run"):
         world.run()
     other = World(str(tmp_path / "other"))
     with pytest.raises(LoopError, match="not the baseline record"):
