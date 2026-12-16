@@ -48,7 +48,7 @@ All files are in `<body folder>/results/`. `<name>` is the name of the loop.
 |---|---|---|
 | `loop_<name>.json` | `retry_loop.py` | The setting and the chain of each failed scene |
 | `loop_<name>_rules<r>.json` | `retry_loop.py` | The rule file of retry r, in the format of the hook |
-| `eval_loop_<name>_r<r>.json` | `scripts/evaluate.py` | The evaluation of retry r, with the hook counters |
+| `eval_loop_<name>_r<r>.json` | `scripts/evaluate.py` | The evaluation of retry r, with the hook counters and the sha256 of its rule file (`rules_sha256`) |
 | `scenes_loop_<name>_r<r>.npz` | `record_scenes.py --hook-run` | The record of retry r |
 
 A scene has the key `<batch>:<row>`. Its chain holds two lists:
@@ -89,20 +89,32 @@ flowchart TD
 The loop stops with a message when one of these fails. It takes no outcome of that retry.
 
 1. The evaluation holds the arguments of this loop: the scenes, the checkpoint, the action rule,
-   the hook arguments, and the rule file.
+   the hook arguments, and the path of the rule file. Its `rules_sha256` is the sha256 of the rule
+   file on the disk, and the loop has compared that file with the chain.
 2. The counter `active_steps` is above 0 in exactly the scenes of the rule file.
-3. Each scene with no active penalty has the outcome of the baseline.
-4. Each copy has the outcome and the length of the attempt before it.
+3. The record is a record of a run with the hook on the scenes of the baseline, and the outcome of
+   each scene in it is the outcome in the evaluation.
+4. Each scene with no active penalty has the outcome and the length of the baseline.
+5. Each copy has the outcome and the length of the attempt before it.
 
-Checks 3 and 4 test the identity property on the real run. A failure means that the code, the
+Checks 4 and 5 test the identity property on the real run. A failure means that the code, the
 device, or the batch size is not the one of the baseline.
+
+The setting of the loop holds the sha256 of the checkpoint and of the motion file. A loop that
+continues with another checkpoint or another motion file stops as "another loop".
+
+Limit. The loop does not check the code of a penalty. The entry of each retry holds the commit of
+the checkout that made its record. Do not change the code of a penalty while a loop is not
+complete.
 
 ## 7. Failure modes
 
 | Failure | What the loop does | What the user does |
 |---|---|---|
 | A stop in the middle | Each file is written under another name and then moved. The state file holds the finished steps | Run the same command again. A file that exists is not made again |
-| A second run of the same loop at the same time | The lock file `loop_<name>.lock` refuses it | Wait, or remove the lock when no loop runs |
+| A second run of the same loop at the same time | The lock file `loop_<name>.lock` refuses it and names the process of the first run | Wait, or remove the lock when that process does not run |
+| A value that the hook refuses (not finite, below 0, a gate above 0, a value of another weight form) | Stop before the first step | Give the value that the message names |
+| A loop file that is cut or changed by hand | Stop | Remove the loop file, then run again. The loop builds the chain from the files of the retries, after their checks |
 | Other arguments than the saved loop | Stop. Nothing runs | Give another loop name |
 | A label with no penalty | Stop before the first retry | Write the penalty of the task card |
 | A rule file on the disk that differs from the chain | Stop | Remove the files of that retry, then run again |
@@ -114,8 +126,15 @@ A run again is safe: an evaluation with the same seeds gives the same result.
 ## 8. Counts for the budget
 
 The state file holds for each retry: the scenes with an active penalty, the copies among them,
-the calls of the label source, and the steps of the active scenes. The hook counters of the
+the scenes that the retry fixed, the steps of the active scenes, and the commit of the checkout.
+`label_calls` holds the calls of the label source for each attempt. The hook counters of the
 evaluation hold the planner calls of each scene.
+
+`summary` holds the count of each state, the count of scenes that each retry fixed, and
+`first_labels`: for each label, the scenes that have it at attempt 0 and how they ended.
+
+A copy costs one more evaluation of its batch today, and it changes no outcome. A count of the
+compute of the method can leave the copies out: the entry of a retry names them.
 
 ## 9. State of the build (2026-12-16)
 
@@ -140,8 +159,24 @@ So the record of a retry works on the GPU, and the code of today repeats the bas
 loop refused the baseline records of Deliver, because they come from before the task seam and
 hold no task name.
 
-No retry with an active penalty has run on the GPU. Checks 2 to 4 of section 6 ran with the
+No retry with an active penalty has run on the GPU. Checks 2 to 5 of section 6 ran with the
 stand-in only.
+
+The review (2026-12-16). One reviewer tried to refute six claims about the code of commit
+cda40af. It could not break three: a loop that stops at each point continues to the same loop
+file and makes no file again; the chain of labels and penalties; and the record of a retry runs
+the hook of its evaluation. Its findings, each fixed and each with a test:
+
+| Finding | Fix |
+|---|---|
+| A record that another evaluation left on the disk passed as the record of a retry | Check 3: the loop compares each outcome of the record with the evaluation |
+| A motion file that was made again at the same path passed between two retries | The setting holds the sha256 of the motion file |
+| The evaluation was bound to the scenes of the rule file, and not to its penalties | `scripts/evaluate.py` writes `rules_sha256`, and check 1 compares it |
+| A missing checkpoint, and a baseline evaluation from older code with a missing argument, gave a traceback | The loop checks both before the first step and stops with a message |
+| A loop file that was changed by hand gave a traceback | The loop checks the form of the file and of each chain |
+| A value that is not finite passed the edge, and the next run named "another loop" | The loop refuses a value that is not finite or below 0, a gate above 0, and a value of another weight form |
+| The lock file did not name its process | It holds the process number, and the message shows it |
+| A scene with no penalty was compared in its outcome only | Check 4 compares the length also |
 
 Not built:
 

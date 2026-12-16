@@ -61,9 +61,11 @@ class World:
         solved = {key: NEEDS[key] <= on[key] for key in NEEDS}
         length = {key: 10 + len(on[key]) for key in KEYS}
         steps = [[len(on[f"{b}:{row}"]) for row in range(ROWS)] for b in range(BATCHES)]
-        result = {"args": {**EVAL_ARGS, "rules": rules_file}, "per_batch_hook_counters": [{"active_steps": s} for s in steps]}
+        result = {"args": {**EVAL_ARGS, "rules": rules_file}, "per_batch_hook_counters": [{"active_steps": s} for s in steps],
+                  "rules_sha256": retry_loop.sha256(os.path.join(self.folder, rules_file))}
         if change:
             change(result, solved, length)
+        result.setdefault("per_batch_success", [[int(solved.get(f"{b}:{row}", True)) for row in range(ROWS)] for b in range(BATCHES)])
         with open(os.path.join(self.folder, "results", eval_name + ".json"), "w") as f:
             json.dump(result, f)
         self.save(f"scenes_{eval_name[len('eval_'):]}.npz", solved, length)
@@ -115,6 +117,17 @@ def test_the_loop_labels_again_and_carries_each_penalty(tmp_path):
     assert "fixed 3, practice 1, no label 1" in retry_loop.report(state)
 
 
+def test_the_lock_names_the_process_of_the_run(tmp_path):
+    world, seen = World(str(tmp_path)), []
+
+    def looks(retry, rules_file, eval_name):
+        seen.append((tmp_path / "results" / "loop_t.lock").read_text())
+        world.attempt(retry, rules_file, eval_name)
+
+    world.run(looks)
+    assert seen == [str(os.getpid())] * 3
+
+
 def test_a_loop_that_stopped_continues_and_makes_no_file_again(tmp_path):
     whole = World(str(tmp_path / "whole")).run()
     world = World(str(tmp_path / "cut"))
@@ -150,11 +163,28 @@ def no_counters(result, solved, length):
     del result["per_batch_hook_counters"]
 
 
+def change_rules(result, solved, length):
+    result["rules_sha256"] = "0" * 64  # the evaluation ran with another content of the rule file
+
+
+def change_plain_length(result, solved, length):
+    length["0:0"] = 11  # a solved scene with no penalty ends at another step than in the baseline
+
+
+def other_evaluation(result, solved, length):
+    # The evaluation says that 0:2 failed, and the record that the stand-in writes next says that it is solved.
+    result["per_batch_success"] = [[1, 1, 0, 1], [0, 0, 1, 0]]
+    solved["0:2"] = True
+
+
 @pytest.mark.parametrize("change, words", [
     (change_plain, "1 scenes with no penalty have another outcome"),
     (change_args, "is not the evaluation of retry 1: tol is 0.5 and not 0.0"),
     (change_counters, "had a penalty on in 5 scenes, and the rule file of retry 1 names 4"),
-    (no_counters, "had a penalty on in 0 scenes"),
+    (no_counters, "has no counter active_steps of the hook"),
+    (change_rules, "it did not run with the rule file that is on the disk now"),
+    (change_plain_length, "1 scenes with no penalty have another outcome or length"),
+    (other_evaluation, r"does not show the evaluation of retry 1: 1 scenes have another outcome \(the first is 0:2\)"),
 ])
 def test_a_retry_that_does_not_show_the_loop_stops_it(tmp_path, change, words):
     world = World(str(tmp_path))
@@ -171,7 +201,8 @@ def test_a_copy_with_another_length_stops_the_loop(tmp_path):
         change = (lambda result, solved, length: length.update({"1:0": 99})) if retry == 2 else None
         world.attempt(retry, rules_file, eval_name, change)
 
-    with pytest.raises(LoopError, match="scene 1:0 has the penalties of the attempt before it and another outcome"):
+    with pytest.raises(LoopError, match=r"and 1 scenes with the penalties of the attempt before have another outcome or length "
+                                        r"than in that attempt \(the first is 1:0\)"):
         world.run(drifts)
 
 
@@ -192,10 +223,23 @@ def test_another_loop_a_second_run_and_bad_files_are_refused(tmp_path):
     with pytest.raises(LoopError, match="holds another loop: retries differs"):
         world.run(setting={**SETTING, "retries": 2})
     results = tmp_path / "results"
-    (results / "loop_t.lock").write_text("")
-    with pytest.raises(LoopError, match="lock file"):
+    (results / "loop_t.lock").write_text("123")
+    with pytest.raises(LoopError, match=r"lock file .* exists \(process 123\)"):
         world.run()
     (results / "loop_t.lock").unlink()
+    saved = json.loads((results / "loop_t.json").read_text())
+    for change, words in [(lambda s: s.pop("label_calls"), "has no label_calls"),
+                          (lambda s: s["scenes"]["0:1"].update(outcome=[True, True]), "does not have the form that the loop writes"),
+                          (lambda s: s["scenes"].update({"0:1": "fixed"}), "does not have the form that the loop writes"),
+                          (lambda s: s.update(retries={}), "does not have the form that the loop writes")]:
+        edited = json.loads(json.dumps(saved))
+        change(edited)
+        (results / "loop_t.json").write_text(json.dumps(edited))
+        with pytest.raises(LoopError, match=words):
+            world.run()
+    (results / "loop_t.json").write_text("{cut")
+    with pytest.raises(LoopError, match="Cannot read"):
+        world.run()
     (results / "loop_t_rules1.json").write_text(json.dumps({"active": []}))
     os.remove(results / "loop_t.json")
     with pytest.raises(LoopError, match="differs from the labels of the loop file"):
@@ -258,7 +302,7 @@ def test_prepare_gives_the_setting_of_the_loop(tmp_path, monkeypatch):
     setting, order, label_fn, attempt_fn = retry_loop.prepare(cli(body_folder(tmp_path)))
     assert order == ["stuck", "knocks_out", "fumbles"] and callable(label_fn) and callable(attempt_fn)
     assert setting["rule"] == "search_random" and setting["body"] == "car" and setting["first_seed"] == FIRST
-    assert len(setting["ckpt_sha256"]) == 64
+    assert len(setting["ckpt_sha256"]) == 64 and len(setting["motion_sha256"]) == 64
     want = {"hook": True, "source": "model", "motion": "results/motion.pt", "lookahead": 2, "weight_form": "rank",
             "tol": 0.0, "extra_candidates": None, "seed": FIRST, "ckpt": "ckpt.pt", "wm": "trained", "depth": 2}
     assert {key: setting["eval_args"][key] for key in want} == want
@@ -277,6 +321,9 @@ def test_prepare_refuses_a_bad_argument_or_folder(tmp_path, monkeypatch):
         ({"name": "A b"}, "The loop name is"),
         ({"retries": 0}, "--retries is 0"),
         ({"tol": None}, "The weight form rank needs --tol"),
+        ({"tol": float("nan")}, "needs --tol with a finite value of 0 or more, got nan"),
+        ({"tol": -0.1}, "needs --tol with a finite value of 0 or more, got -0.1"),
+        ({"weight": 3.0}, "The weight form rank does not read --weight"),
         ({"motion": "results/none.pt"}, "is not a file below the body folder"),
         ({"motion": os.path.join(folder, "results", "motion.pt")}, "is not a file below the body folder"),
         ({"extra_candidates": 8}, "--extra-candidates is for the rules sample and mean"),
@@ -296,6 +343,18 @@ def test_prepare_refuses_a_bad_argument_or_folder(tmp_path, monkeypatch):
         retry_loop.prepare(cli(body_folder(tmp_path / "report", {"seed": 1000})))
     with pytest.raises(LoopError, match="They name no rule"):
         retry_loop.prepare(cli(body_folder(tmp_path / "depth", {"depth": 1})))
+    with pytest.raises(LoopError, match="has a gate of 0.5, and the hook refuses a gate above 0"):
+        retry_loop.prepare(cli(body_folder(tmp_path / "gate", {"gate": 0.5})))
+    old = body_folder(tmp_path / "old")
+    args = json.loads((tmp_path / "old" / "car_s0" / "results" / "eval_development.json").read_text())["args"]
+    del args["lcb"]
+    (tmp_path / "old" / "car_s0" / "results" / "eval_development.json").write_text(json.dumps({"args": args}))
+    with pytest.raises(LoopError, match="it has no lcb"):
+        retry_loop.prepare(cli(old))
+    lost = body_folder(tmp_path / "lost")
+    os.remove(os.path.join(lost, "ckpt.pt"))
+    with pytest.raises(LoopError, match="The checkpoint ckpt.pt of .* is not in the body folder"):
+        retry_loop.prepare(cli(lost))
 
 
 def test_main_prints_the_cause_and_returns_2(tmp_path, monkeypatch, capsys):

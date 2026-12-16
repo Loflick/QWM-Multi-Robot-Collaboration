@@ -112,10 +112,17 @@ def main() -> None:
             args.gate, args.gate_fallback, args.gate_shuffle, args.lcb)
     else:
         policy, scfg = args.policy, None
-    make_hook = planner_hook(p, args, policy, dev) if args.hook else None
+    make_hook, rule_facts = None, {}
+    if args.hook:
+        from jev.workshop.motion import sha256
+
+        make_hook = planner_hook(p, args, policy, dev)
+        # Read before the run. The retry loop compares it with its rule file (jev/design/RETRY_LOOP.md section 6).
+        rule_facts = {"rules_sha256": sha256(args.rules)}
     res = evaluate(agent, lambda s: make_env(args.envs, s, False, args.team, dev), belief_cfg, policy, scfg,
                    args.batches, args.seed, make_hook)
     res["args"] = vars(args)
+    res.update(rule_facts)
     print({k: round(v, 4) for k, v in res.items() if isinstance(v, float)})
     if args.out:
         write_json(args.out, res)

@@ -12,11 +12,12 @@ until the count of retries. --motion is the motion file of readout.py, relative 
 folder. The hook arguments have no default (jev/design/PLANNER_HOOK.md section 10).
 The script writes results/loop_<name>.json and the files of each retry. A file that exists is not
 made again, so the same command continues a loop that stopped. A retry needs the GPU. Run the
-script when no training runs.
+script when no training runs. Do not change the code of a penalty while a loop is not complete.
 """
 import argparse
 import contextlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -25,17 +26,26 @@ import zipfile
 
 import numpy as np
 
-import deliver_labels
-from action_rules import RULES, run_rule
-from first_run_summary import SCENE_SETS, read_run_env
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)  # the code of this checkout, not an installed copy
+
+import deliver_labels  # noqa: E402
+from action_rules import RULES, run_rule  # noqa: E402
+from first_run_summary import SCENE_SETS, load_json, read_run_env  # noqa: E402
+
+import jev.workshop.hook as planner_hook  # noqa: E402
+from jev.workshop.motion import RULE_ARGS, TASK, sha256  # noqa: E402
+
 FORMAT = 1
 SET = "development"  # the scenes of the loop. A report scene is not used before the label list is frozen.
 VALUE_OF = {"fixed": "weight", "filter": "reject", "rank": "tol"}  # the argument that each weight form reads
 RECORD_KEYS = ("success", "length", "seed", "row", "first_seed")
+STATE_KEYS = ("format", "setting", "scenes", "label_calls", "retries")
 STATES = ("fixed", "practice", "no_label", "open")
+AGAIN = "run the same command again"
+NOT_THE_BASELINE = ("The code, the device, or the batch size is not the one of the baseline (jev/design/PLANNER_HOOK.md "
+                    "section 7). Record the baseline again with this code, then start a loop with another name.")
 
 
 class LoopError(Exception):
@@ -75,6 +85,15 @@ def status(scene: dict, retries: int) -> str:
     return "open"
 
 
+def chain_ok(scene: object) -> bool:
+    """True when a saved chain has the form that the loop writes: the labels of each attempt that has an outcome."""
+    if not isinstance(scene, dict) or not isinstance(scene.get("labels"), list) or not isinstance(scene.get("outcome"), list):
+        return False
+    labels, outcome = scene["labels"], scene["outcome"]
+    return (len(outcome) <= len(labels) <= len(outcome) + 1 and all(isinstance(v, bool) for v in outcome)
+            and all(isinstance(v, list) and all(isinstance(name, str) for name in v) for v in labels))
+
+
 def rule_entries(scenes: dict, keys: list[str], retry: int, order: list[str]) -> dict:
     """Return the rule file of a retry: one entry for each carried penalty of each scene of `keys`."""
     entries = []
@@ -85,7 +104,7 @@ def rule_entries(scenes: dict, keys: list[str], retry: int, order: list[str]) ->
 
 
 def summary(scenes: dict, retries: int, order: list[str]) -> dict:
-    """Return the counts of the loop: the scenes of each state, and the outcome for each first label."""
+    """Return the counts of the loop: the scenes of each state, and the outcome for each label of attempt 0."""
     states = {key: status(scene, retries) for key, scene in scenes.items()}
     fixed_at = [scene["outcome"].index(True) + 1 for scene in scenes.values() if any(scene["outcome"])]
     by_label = {}
@@ -108,8 +127,9 @@ def read_record(path: str) -> dict:
             record["hook"] = int(data["hook"]) if "hook" in data.files else 0
             # A record from before the task seam has no task name: it is a Deliver record (jev/design/KIT.md section 9).
             record["task"] = str(data["task"]) if "task" in data.files else "deliver"
+            record["commit"] = str(data["record_commit"]) if "record_commit" in data.files else ""
     except (OSError, ValueError, EOFError, zipfile.BadZipFile) as err:
-        stop(f"Cannot read the record {path}: {err}. Nothing more ran. Remove this file and make it again.")
+        stop(f"Cannot read the record {path}: {err}. Nothing more ran. Remove this file, then {AGAIN}.")
     if missing:
         stop(f"The record {path} has no keys {missing}. Nothing more ran. Make it with record_scenes.py of this commit.")
     first = int(record["first_seed"])
@@ -117,22 +137,19 @@ def read_record(path: str) -> dict:
     return record
 
 
-def read_json(path: str, what: str) -> dict:
-    try:
-        with open(path) as f:
-            data = json.load(f)
-    except (OSError, ValueError) as err:
-        stop(f"Cannot read {what} {path}: {err}. Nothing more ran. Remove this file, then run the same command again.")
-    if not isinstance(data, dict):
-        stop(f"{what} {path} holds no JSON object. Nothing more ran. Remove this file, then run the same command again.")
-    return data
+def differing(record: dict, other: dict, keys: list[str]) -> list[str]:
+    """Return the scenes of `keys` whose outcome or length in `record` is not the one in `other`."""
+    def facts(source, key):
+        return bool(source["success"][source["index"][key]]), int(source["length"][source["index"][key]])
+    return [key for key in keys if facts(record, key) != facts(other, key)]
 
 
 def write_json(path: str, data: dict) -> None:
     """Write under another name and then move, so a stopped run leaves no cut file."""
+    text = json.dumps(data, indent=1)
     part = f"{path}.tmp{os.getpid()}"
     with open(part, "w") as f:
-        json.dump(data, f, indent=1)
+        f.write(text)
     os.replace(part, path)
 
 
@@ -140,25 +157,29 @@ def write_rules(path: str, rules: dict) -> None:
     """Write the rule file of a retry. Stop when a file is there that does not come from this chain."""
     if not os.path.exists(path):
         write_json(path, rules)
-    elif read_json(path, "the rule file") != rules:
+    elif load_json(path, ["active"], stop, AGAIN) != rules:
         stop(f"The rule file {path} differs from the labels of the loop file. Nothing more ran. "
-             "Remove the rule file, the evaluation, and the record of this retry, then run the same command again.")
+             f"Remove the rule file, the evaluation, and the record of this retry, then {AGAIN}.")
 
 
 def load_state(path: str, setting: dict, failed: list[str]) -> dict:
-    """Return the saved loop, or a new one. Stop when the saved loop is another loop."""
+    """Return the saved loop, or a new one. Stop when the saved loop is another loop or has another form."""
     if not os.path.exists(path):
         return {"format": FORMAT, "setting": setting, "scenes": {key: {"labels": [], "outcome": []} for key in failed},
                 "label_calls": {}, "retries": []}
-    state = read_json(path, "the loop file")
-    held = state.get("setting") if isinstance(state.get("setting"), dict) else {}
+    # Without the loop file, a run again builds the chain from the files of the retries, after their checks.
+    state = load_json(path, STATE_KEYS, stop, AGAIN)
+    held = state["setting"] if isinstance(state["setting"], dict) else {}
     differ = sorted(key for key in set(setting) | set(held) if setting.get(key) != held.get(key))
-    if state.get("format") != FORMAT or differ:
+    if state["format"] != FORMAT or differ:
         stop(f"The loop file {path} holds another loop: {', '.join(differ) or 'the format'} differs. Nothing ran. "
              "Give another loop name for other arguments.")
-    if sorted(state.get("scenes", {})) != sorted(failed):
-        stop(f"The loop file {path} holds other failed scenes than the baseline record. Nothing ran. "
-             "Give another loop name.")
+    formed = (isinstance(state["scenes"], dict) and isinstance(state["label_calls"], dict) and isinstance(state["retries"], list)
+              and all(chain_ok(scene) for scene in state["scenes"].values()))
+    if not formed:
+        stop(f"The loop file {path} does not have the form that the loop writes. Nothing ran. Remove this file, then {AGAIN}.")
+    if sorted(state["scenes"]) != sorted(failed):
+        stop(f"The loop file {path} holds other failed scenes than the baseline record. Nothing ran. Give another loop name.")
     return state
 
 
@@ -166,11 +187,16 @@ def load_state(path: str, setting: dict, failed: list[str]) -> dict:
 def lock(path: str):
     """Refuse a second run of the same loop at the same time: two runs put two jobs on the GPU."""
     try:
-        handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        with open(path, "x") as f:
+            f.write(str(os.getpid()))
     except FileExistsError:
-        stop(f"The lock file {path} exists: another run of this loop is active, or one was killed. Nothing ran. "
-             "Wait for that run, or remove the lock file when no loop runs.")
-    os.close(handle)
+        try:
+            with open(path) as f:
+                owner = f.read().strip() or "unknown"
+        except OSError:
+            owner = "unknown"
+        stop(f"The lock file {path} exists (process {owner}): another run of this loop is active, or one was killed. "
+             "Nothing ran. Wait for that run, or remove the lock file when that process does not run.")
     try:
         yield
     finally:
@@ -202,39 +228,42 @@ def label_attempt(scenes: dict, keys: list[str], attempt: int, order: list[str],
     return len(ask)
 
 
-def check_retry(result: dict, record: dict, base: dict, before: dict, scenes: dict, active: list[str],
-                retry: int, order: list[str], want: dict, names: tuple[str, str]) -> None:
-    """Stop when the files of a retry do not show this retry (jev/design/RETRY_LOOP.md section 6)."""
-    result_file, record_file = names
-    again = "Remove the evaluation and the record of this retry, then run the same command again."
-    held = result.get("args", {})
+def check_evaluation(retry: int, result_file: str, rules_file: str, want: dict, active: list[str]) -> dict:
+    """Return the evaluation of a retry. Stop when it did not run with the arguments and the rule file of this retry."""
+    remove = f"Remove the evaluation and the record of this retry, then {AGAIN}."
+    result = load_json(result_file, ["args", "per_batch_success"], stop, AGAIN)
+    held = result["args"] if isinstance(result["args"], dict) else {}
     wrong = [f"{key} is {held.get(key)!r} and not {value!r}" for key, value in want.items() if held.get(key) != value]
+    if result.get("rules_sha256") != sha256(rules_file):
+        wrong.append("it did not run with the rule file that is on the disk now")
     if wrong:
-        stop(f"The evaluation {result_file} is not the evaluation of retry {retry}: {'; '.join(wrong)}. Nothing more ran. {again}")
-    if record["hook"] != 1 or int(record["first_seed"]) != int(base["first_seed"]) or sorted(record["index"]) != sorted(base["index"]):
-        stop(f"The record {record_file} is not a record of retry {retry} on the scenes of the baseline. Nothing more ran. {again}")
-    counters = result.get("per_batch_hook_counters") or []
+        stop(f"The evaluation {result_file} is not the evaluation of retry {retry}: {'; '.join(wrong)}. Nothing more ran. {remove} "
+             "When the new evaluation differs in the same way, the defaults of scripts/evaluate.py are not the ones of the "
+             "baseline: record the baseline again with this code, then start a loop with another name.")
     try:
+        counters = result["per_batch_hook_counters"]
         seen = {f"{b}:{row}" for b, batch in enumerate(counters) for row, steps in enumerate(batch["active_steps"]) if steps > 0}
     except (KeyError, TypeError):
-        stop(f"The evaluation {result_file} has no counter active_steps. Nothing more ran. {again}")
-    if seen != set(active):  # this binds the evaluation to the content of the rule file
+        stop(f"The evaluation {result_file} has no counter active_steps of the hook. Nothing more ran. {remove}")
+    if seen != set(active):
         stop(f"The evaluation {result_file} had a penalty on in {len(seen)} scenes, and the rule file of retry {retry} "
-             f"names {len(active)}; {len(seen ^ set(active))} scenes differ. Nothing more ran. {again}")
-    why = ("The code, the device, or the batch size is not the one of the baseline (jev/design/PLANNER_HOOK.md "
-           "section 7). Record the baseline again with this code, then start a loop with another name.")
-    on = set(active)
-    plain = [key for key in base["index"] if key not in on]
-    moved = [key for key in plain if bool(record["success"][record["index"][key]]) != bool(base["success"][base["index"][key]])]
-    if moved:
-        stop(f"In retry {retry}, {len(moved)} scenes with no penalty have another outcome than in the baseline "
-             f"(the first is {moved[0]}). Nothing more ran. {why}")
-    copies = [key for key in active if is_copy(scenes[key], retry, order)]
-    for key in copies:
-        now, then = record["index"][key], before["index"][key]
-        if bool(record["success"][now]) != bool(before["success"][then]) or int(record["length"][now]) != int(before["length"][then]):
-            stop(f"In retry {retry}, the scene {key} has the penalties of the attempt before it and another outcome "
-                 f"or length. Nothing more ran. {why}")
+             f"names {len(active)}; {len(seen ^ set(active))} scenes differ. Nothing more ran. {remove}")
+    return result
+
+
+def check_record(retry: int, record_file: str, record: dict, result: dict, base: dict) -> None:
+    """Stop when the record of a retry does not show its evaluation on the scenes of the baseline."""
+    remove = f"Remove the record of this retry, then {AGAIN}."
+    if record["hook"] != 1 or int(record["first_seed"]) != int(base["first_seed"]) or sorted(record["index"]) != sorted(base["index"]):
+        stop(f"The record {record_file} is not a record of retry {retry} on the scenes of the baseline. Nothing more ran. {remove}")
+    try:
+        shown = {f"{b}:{row}": bool(value) for b, batch in enumerate(result["per_batch_success"]) for row, value in enumerate(batch)}
+    except TypeError:
+        shown = {}
+    other = [key for key, i in record["index"].items() if shown.get(key) is not bool(record["success"][i])]
+    if other:
+        stop(f"The record {record_file} does not show the evaluation of retry {retry}: {len(other)} scenes have another "
+             f"outcome (the first is {other[0]}). Nothing more ran. {remove}")
 
 
 def run_loop(folder: str, name: str, setting: dict, order: list[str], label_fn, attempt_fn, log=print) -> dict:
@@ -272,23 +301,33 @@ def run_loop(folder: str, name: str, setting: dict, order: list[str], label_fn, 
             if not active:
                 continue  # no scene of this retry has a label
             rules_name, eval_name = f"loop_{name}_rules{retry}.json", f"eval_loop_{name}_r{retry}"
-            write_rules(os.path.join(results, rules_name), rule_entries(scenes, active, retry, order))
+            rules_file = os.path.join(results, rules_name)
+            write_rules(rules_file, rule_entries(scenes, active, retry, order))
             result_file = os.path.join(results, eval_name + ".json")
             record_file = os.path.join(results, f"scenes_loop_{name}_r{retry}.npz")
             if not (os.path.exists(result_file) and os.path.exists(record_file)):
                 log(f"retry {retry}: {len(active)} scenes with a penalty")
                 attempt_fn(retry, os.path.join("results", rules_name), eval_name)
-            record = record_of(retry)[1]
             want = {**setting["eval_args"], "rules": os.path.join("results", rules_name)}
-            check_retry(read_json(result_file, "the evaluation"), record, base, record_of(retry - 1)[1], scenes,
-                        active, retry, order, want, (result_file, record_file))
-            copies = sum(is_copy(scenes[key], retry, order) for key in active)
+            result = check_evaluation(retry, result_file, rules_file, want, active)
+            record = record_of(retry)[1]
+            check_record(retry, record_file, record, result, base)
+            # The identity on the real run: a scene repeats the attempt whose penalties it has.
+            on = set(active)
+            copies = [key for key in active if is_copy(scenes[key], retry, order)]
+            moved = differing(record, base, [key for key in base["index"] if key not in on])
+            drift = differing(record, record_of(retry - 1)[1], copies)
+            if moved or drift:
+                stop(f"In retry {retry}, {len(moved)} scenes with no penalty have another outcome or length than in the baseline, "
+                     f"and {len(drift)} scenes with the penalties of the attempt before have another outcome or length than "
+                     f"in that attempt (the first is {(moved + drift)[0]}). Nothing more ran. {NOT_THE_BASELINE}")
             for key in active:
                 scenes[key]["outcome"].append(bool(record["success"][record["index"][key]]))
-            state["retries"] = state["retries"][: retry - 1] + [{
-                "retry": retry, "active": len(active), "copies": copies,
+            state["retries"].append({
+                "retry": retry, "active": len(active), "copies": len(copies),
                 "fixed": sum(scenes[key]["outcome"][-1] for key in active),
-                "steps_of_active": int(sum(int(record["length"][record["index"][key]]) for key in active))}]
+                "steps_of_active": int(sum(int(record["length"][record["index"][key]]) for key in active)),
+                "commit": record["commit"]})
             write_json(state_file, state)
         state["summary"] = summary(scenes, retries, order)
         write_json(state_file, state)
@@ -324,8 +363,9 @@ def rule_of(args: dict) -> str:
 
 
 def hook_flags(hook: dict) -> list[str]:
+    value_key = VALUE_OF[hook["weight_form"]]
     flags = ["--hook", "--source", "model", "--motion", hook["motion"], "--lookahead", str(hook["lookahead"]),
-             "--weight-form", hook["weight_form"], "--" + VALUE_OF[hook["weight_form"]], str(hook[VALUE_OF[hook["weight_form"]]])]
+             "--weight-form", hook["weight_form"], "--" + value_key, str(hook[value_key])]
     if hook["extra_candidates"] is not None:
         flags += ["--extra-candidates", str(hook["extra_candidates"])]
     return flags
@@ -342,20 +382,51 @@ def real_attempt(folder: str, settings: dict, args: dict, rule: str, hook: dict,
             done = subprocess.run([python, os.path.join(HERE, "record_scenes.py"), folder, "--eval", eval_name, "--hook-run"])
             if done.returncode != 0:
                 stop(f"record_scenes.py failed for retry {retry} of {folder}. See its message above. "
-                     "Nothing more ran. Run the same command again after the fix.")
+                     f"Nothing more ran. After the fix, {AGAIN}.")
     return attempt
 
 
+def hook_values(a) -> dict:
+    """Return the hook arguments of the command line. Stop on a value that the hook refuses."""
+    value_key = VALUE_OF[a.weight_form]
+    value = getattr(a, value_key)
+    if value is None or not math.isfinite(value) or value < 0:
+        stop(f"The weight form {a.weight_form} needs --{value_key} with a finite value of 0 or more, got {value!r}. "
+             "Nothing ran. This value has no default.")
+    unused = [key for key in VALUE_OF.values() if key != value_key and getattr(a, key) is not None]
+    if unused:
+        stop(f"The weight form {a.weight_form} does not read --{', --'.join(unused)}. Nothing ran. Leave it out.")
+    return {"motion": a.motion, "lookahead": a.lookahead, "weight_form": a.weight_form, value_key: value,
+            "extra_candidates": a.extra_candidates}
+
+
+def baseline_args(folder: str) -> dict:
+    """Return the arguments of the baseline evaluation of the loop scenes. Stop when it is not such an evaluation."""
+    base_eval = os.path.join(folder, "results", f"eval_{SET}.json")
+    if not os.path.exists(base_eval):
+        stop(f"The file {base_eval} does not exist. Nothing ran. Make the {SET} scenes with rule_scenes.py first.")
+    args = load_json(base_eval, ["args"], stop, "make it again with rule_scenes.py")["args"]
+    first = SCENE_SETS[SET].start
+    lost = [key for key in ("ckpt", "envs", "batches", "seed", *RULE_ARGS) if not isinstance(args, dict) or key not in args]
+    if lost or args.get("hook") or args["seed"] != first:
+        stop(f"The file {base_eval} is not a baseline evaluation of the {SET} scenes (seed {first}, no hook, each argument "
+             f"of the action rule{'; it has no ' + ', '.join(lost) if lost else ''}). Nothing ran. Make it again with rule_scenes.py.")
+    if args["gate"] > 0:
+        stop(f"The baseline evaluation {base_eval} has a gate of {args['gate']}, and the hook refuses a gate above 0. Nothing ran.")
+    if not os.path.exists(os.path.join(folder, args["ckpt"])):
+        stop(f"The checkpoint {args['ckpt']} of {base_eval} is not in the body folder {folder}. Nothing ran. "
+             "Give the body folder that holds the checkpoint of the baseline.")
+    return args
+
+
 def prepare(a) -> tuple:
-    """Check the arguments and the body folder. Return what run_loop and real_attempt need."""
+    """Check the arguments and the body folder. Return what run_loop needs."""
     if not re.fullmatch(r"[a-z0-9_]+", a.name):
         stop(f"The loop name is {a.name!r}. Nothing ran. Use small letters, digits, and the underscore.")
     if a.retries < 1:
         stop(f"--retries is {a.retries}. Nothing ran. Give 1 or more.")
-    value_key = VALUE_OF[a.weight_form]
-    if getattr(a, value_key) is None:
-        stop(f"The weight form {a.weight_form} needs --{value_key}. Nothing ran. This value has no default.")
-    if os.path.isabs(a.motion) or not os.path.exists(os.path.join(a.folder, a.motion)):
+    hook = hook_values(a)
+    if os.path.isabs(a.motion) or not os.path.isfile(os.path.join(a.folder, a.motion)):
         stop(f"The motion file {a.motion} is not a file below the body folder {a.folder}. Nothing ran. Give its path "
              "relative to the body folder. Make it with readout.py <body folder> <out.json> --eval eval_development.")
     python = os.environ.get("QWM_PYTHON") or stop("Set QWM_PYTHON to the Python of the QWM environment. Nothing ran.")
@@ -363,36 +434,24 @@ def prepare(a) -> tuple:
     if not os.path.exists(env_file):
         stop(f"The file {env_file} does not exist. Nothing ran. Give a body folder of first_run.sh.")
     settings = read_run_env(env_file)
-    base_eval = os.path.join(a.folder, "results", f"eval_{SET}.json")
-    if not os.path.exists(base_eval):
-        stop(f"The file {base_eval} does not exist. Nothing ran. Make the {SET} scenes with rule_scenes.py first.")
-    args = read_json(base_eval, "the baseline evaluation").get("args")
-    first = SCENE_SETS[SET].start
-    if not isinstance(args, dict) or args.get("hook") or args.get("seed") != first:
-        stop(f"The file {base_eval} is not a baseline evaluation of the {SET} scenes (seed {first}, no hook). Nothing ran. "
-             "Make it with rule_scenes.py.")
+    args = baseline_args(a.folder)
     rule = rule_of(args)
     if rule not in ("sample", "mean") and a.extra_candidates is not None:
         stop(f"--extra-candidates is for the rules sample and mean, and this body acts with {rule}. Nothing ran. Leave it out.")
     if rule in ("sample", "mean") and a.extra_candidates is None:
         stop(f"This body acts with the rule {rule}, which needs --extra-candidates. Nothing ran. This value has no default.")
-
-    sys.path.insert(0, ROOT)
-    from jev.workshop.hook import penalties_of
-    from jev.workshop.motion import RULE_ARGS, TASK, sha256
-
     make_source, order = SOURCES[a.labels]
-    missing = [label for label in order if label not in penalties_of(TASK)]
+    penalties = planner_hook.penalties_of(TASK)
+    missing = [label for label in order if label not in penalties]
     if missing:
         stop(f"The labels {', '.join(missing)} have no penalty: penalties_of({TASK!r}) of jev/workshop/hook.py holds "
-             f"{sorted(penalties_of(TASK))}. Nothing ran. Write one penalty for each label of the task card first "
+             f"{sorted(penalties)}. Nothing ran. Write one penalty for each label of the task card first "
              "(jev/LABELS.md decision 10).")
-    hook = {"motion": a.motion, "lookahead": a.lookahead, "weight_form": a.weight_form, value_key: getattr(a, value_key),
-            "extra_candidates": a.extra_candidates}
-    eval_args = {"seed": first, "envs": args["envs"], "batches": args["batches"], "ckpt": args["ckpt"], "wm": "trained",
+    eval_args = {"seed": args["seed"], "envs": args["envs"], "batches": args["batches"], "ckpt": args["ckpt"], "wm": "trained",
                  **{key: args[key] for key in RULE_ARGS}, "hook": True, "source": "model", **hook}
-    setting = {"body": settings.get("QWM_BODY"), "task": TASK, "scene_set": SET, "first_seed": first, "rule": rule,
-               "ckpt_sha256": sha256(os.path.join(a.folder, args["ckpt"])), "labels": a.labels, "label_order": order,
+    setting = {"body": settings.get("QWM_BODY"), "task": TASK, "scene_set": SET, "first_seed": args["seed"], "rule": rule,
+               "ckpt_sha256": sha256(os.path.join(a.folder, args["ckpt"])),
+               "motion_sha256": sha256(os.path.join(a.folder, a.motion)), "labels": a.labels, "label_order": order,
                "retries": a.retries, "eval_args": eval_args}
     return setting, order, make_source(TASK), real_attempt(a.folder, settings, args, rule, hook, python)
 
