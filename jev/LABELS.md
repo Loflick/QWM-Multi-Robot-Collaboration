@@ -23,6 +23,9 @@ The pilot of decision 42 ran (section 14, `design/STUCK_PILOT.md`). One retry wi
 fixes 115 of the 142 failed development scenes with the label `stuck`. A plain second try with
 other random draws and no penalty fixes 107, 92, and 97 of them. So a fixed count needs a plain
 second try beside it, and the room for the loop on Deliver is small.
+Plain second tries ran on Route and Cook also (decision 43, `design/SECOND_TRY.md`). Of 73 failed scenes
+of Route none fails three plain tries, and of 150 of Cook 13 do. No task measured so far has room for a
+retry of the same scene. Fetch and Build are open.
 
 ## 1. Where this comes from
 
@@ -1036,7 +1039,8 @@ Open, for Munish and Logan (proposals of Claude, no decision):
 1. A plain second try as the comparison of each number of the loop. Section 5 does not have it.
 2. The room. The baseline of Deliver fails 250 of 10,240 development scenes, and 13 of the 250
    fail each of three plain tries. The gain of the penalty above a plain try is 16 scenes. The
-   share of failures that stay failed on a second try is not measured for Route, Cook, Fetch, and
-   Build.
+   share of failures that stay failed on a second try was not measured for the other tasks.
+   Decision 43 ordered it: `design/SECOND_TRY.md` has Route, Cook, and Deliver again. Fetch and
+   Build are open.
 3. The draft penalty: accept it, change it, or replace it (decision 10). It knows the wall map
    (question 8 of `design/PLANNER_HOOK.md` section 16 stays open).
