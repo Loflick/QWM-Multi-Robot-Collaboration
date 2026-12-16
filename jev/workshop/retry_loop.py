@@ -34,7 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 FORMAT = 1
 SET = "development"  # the scenes of the loop. A report scene is not used before the label list is frozen.
 VALUE_OF = {"fixed": "weight", "filter": "reject", "rank": "tol"}  # the argument that each weight form reads
-RECORD_KEYS = ("success", "length", "seed", "row", "first_seed", "task")
+RECORD_KEYS = ("success", "length", "seed", "row", "first_seed")
 STATES = ("fixed", "practice", "no_label", "open")
 
 
@@ -106,6 +106,8 @@ def read_record(path: str) -> dict:
             missing = [key for key in RECORD_KEYS if key not in data.files]
             record = {key: data[key] for key in RECORD_KEYS if key in data.files}
             record["hook"] = int(data["hook"]) if "hook" in data.files else 0
+            # A record from before the task seam has no task name: it is a Deliver record (jev/design/KIT.md section 9).
+            record["task"] = str(data["task"]) if "task" in data.files else "deliver"
     except (OSError, ValueError, EOFError, zipfile.BadZipFile) as err:
         stop(f"Cannot read the record {path}: {err}. Nothing more ran. Remove this file and make it again.")
     if missing:
@@ -243,7 +245,7 @@ def run_loop(folder: str, name: str, setting: dict, order: list[str], label_fn, 
     results = os.path.join(folder, "results")
     base_file = os.path.join(results, f"scenes_{SET}.npz")
     base = read_record(base_file)
-    if base["hook"] or int(base["first_seed"]) != setting["first_seed"] or str(base["task"]) != setting["task"]:
+    if base["hook"] or int(base["first_seed"]) != setting["first_seed"] or base["task"] != setting["task"]:
         stop(f"The record {base_file} is not the baseline record of the {SET} scenes of the task {setting['task']}. "
              "Nothing ran. Make it with rule_scenes.py.")
     failed = sorted((key for key, i in base["index"].items() if not base["success"][i]), key=pair)

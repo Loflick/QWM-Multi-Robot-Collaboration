@@ -42,10 +42,11 @@ class World:
         self.save("scenes_development.npz", {key: False for key in NEEDS}, {key: 10 for key in KEYS}, hook=None)
 
     def save(self, file, solved, length, hook=1):
-        extra = {} if hook is None else {"hook": hook}
+        # The baseline record is in the form of a record from before the task seam: no key hook and no key task.
+        extra = {} if hook is None else {"hook": hook, "task": "deliver"}
         np.savez(os.path.join(self.folder, "results", file), success=np.array([solved.get(key, True) for key in KEYS]),
                  length=np.array([length[key] for key in KEYS]), seed=np.repeat(np.arange(BATCHES) + FIRST, ROWS),
-                 row=np.tile(np.arange(ROWS), BATCHES), first_seed=FIRST, task="deliver", **extra)
+                 row=np.tile(np.arange(ROWS), BATCHES), first_seed=FIRST, **extra)
 
     def labels(self, path, indices):
         found = re.search(r"_r(\d+)\.npz$", path)
@@ -202,6 +203,8 @@ def test_another_loop_a_second_run_and_bad_files_are_refused(tmp_path):
     other = World(str(tmp_path / "other"))
     with pytest.raises(LoopError, match="not the baseline record"):
         other.run(setting={**SETTING, "first_seed": 5000})
+    with pytest.raises(LoopError, match="not the baseline record of the development scenes of the task cook"):
+        other.run(setting={**SETTING, "task": "cook"})
     (tmp_path / "other" / "results" / "scenes_development.npz").write_bytes(b"cut")
     with pytest.raises(LoopError, match="Cannot read the record"):
         other.run()
