@@ -73,11 +73,14 @@ def run_batch(agent: Agent, env, belief_cfg: BeliefConfig, policy: str,
 
 def evaluate(agent: Agent, make_env, belief_cfg: BeliefConfig, policy: str = "mean",
              search_cfg: SearchConfig | None = None, batches: int = 3, seed: int = 1000,
-             make_hook=None) -> dict:
+             make_hook=None, action_seed: int | None = None) -> dict:
     """Mean and standard error over batches. `make_env(seed)` builds a fresh env.
 
     `make_hook(batch, seed, env)` builds the planner hook of a batch. None is the baseline. The
     counters of the hook go to `per_batch_hook_counters`.
+
+    `seed` sets the scenes and the draws of the actions. `action_seed` gives the draws another seed, so
+    the robot tries the same scenes again (jev/design/SECOND_TRY.md). None keeps the draws of `seed`.
 
     The call leaves the global torch RNG as it found it. Without this, an evaluation inside a
     training set the RNG to the same state in each run, so two training seeds shared the noise of
@@ -91,7 +94,7 @@ def evaluate(agent: Agent, make_env, belief_cfg: BeliefConfig, policy: str = "me
             # The candidate samples of the search and the dropout draws use the torch RNG. Seeding
             # it per batch makes a cell repeatable across scripts. Before this seed the same cell
             # differed by up to four points between sweep groups (results.md section 13.9).
-            torch.manual_seed(seed + i)
+            torch.manual_seed((seed if action_seed is None else action_seed) + i)
             env = make_env(seed + i)
             hook = None if make_hook is None else make_hook(i, seed + i, env)
             rows.append(run_batch(agent, env, belief_cfg, policy, search_cfg, env.cfg.horizon, hook))

@@ -418,7 +418,7 @@ def baseline_args(folder: str) -> dict:
     args = load_json(base_eval, ["args"], stop, "make it again with rule_scenes.py")["args"]
     first = SCENE_SETS[SET].start
     lost = [key for key in ("ckpt", "envs", "batches", "seed", *RULE_ARGS) if not isinstance(args, dict) or key not in args]
-    if lost or args.get("hook") or args["seed"] != first:
+    if lost or args.get("hook") or args.get("action_seed") is not None or args["seed"] != first:
         stop(f"The file {base_eval} is not a baseline evaluation of the {SET} scenes (seed {first}, no hook, each argument "
              f"of the action rule{'; it has no ' + ', '.join(lost) if lost else ''}). Nothing ran. Make it again with rule_scenes.py.")
     if args["gate"] > 0:

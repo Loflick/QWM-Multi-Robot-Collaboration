@@ -151,6 +151,8 @@ def load_inputs(run, name, hook_run=False):
         stop(f"The file {env_file} does not name the workshop world and a body.")
     if saved["args"]["wm"] != "trained":
         stop("The saved evaluation used a random world model. This script does not record that control.")
+    if saved["args"].get("action_seed") is not None:
+        stop(f"The saved evaluation {eval_file} is a plain second try with its own action seed. This script does not record one.")
     if saved["args"].get("hook") and not hook_run:
         stop(f"The saved evaluation {eval_file} ran with the planner hook, so it is not a baseline. "
              "Give the result file of a run with no --hook, or give --hook-run to record a retry.")

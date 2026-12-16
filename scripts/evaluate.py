@@ -95,9 +95,13 @@ def main() -> None:
     p.add_argument("--gate-shuffle", action="store_true", help="control: permute r across rows")
     p.add_argument("--lcb", type=float, default=2.0, help="score is the ensemble mean minus this many std; 0 reproduces results.md sections 3 to 20")
     p.add_argument("--wm", choices=["trained", "random"], default="trained", help="control: random world model")
+    p.add_argument("--action-seed", type=int, default=None,
+                   help="another seed for the draws of the actions on the scenes of --seed: a plain second try")
     p.add_argument("--out", default="")
     add_hook_args(p)
     args = p.parse_args()
+    if args.hook and args.action_seed is not None:
+        p.error("--action-seed does not go with --hook: a retry has the draws of the failed attempt. Nothing ran. Leave one out.")
     dev = setup(args.seed)
     agent = Agent.load(args.ckpt, dev)
     belief_cfg = BeliefConfig(lag=args.lag, dropout=args.dropout, mask_messages=args.no_messages,
@@ -120,7 +124,7 @@ def main() -> None:
         # Read before the run. The retry loop compares it with its rule file (jev/design/RETRY_LOOP.md section 6).
         rule_facts = {"rules_sha256": sha256(args.rules)}
     res = evaluate(agent, lambda s: make_env(args.envs, s, False, args.team, dev), belief_cfg, policy, scfg,
-                   args.batches, args.seed, make_hook)
+                   args.batches, args.seed, make_hook, args.action_seed)
     res["args"] = vars(args)
     res.update(rule_facts)
     print({k: round(v, 4) for k, v in res.items() if isinstance(v, float)})

@@ -39,3 +39,40 @@ def test_an_evaluation_repeats_with_its_seed_and_differs_with_another():
     other = run_evaluation(agent, "sample", None, seed=2000)
     assert first["pos_error"] == again["pos_error"]
     assert first["pos_error"] != other["pos_error"]
+
+
+class Watched(WorkshopEnv):
+    """A world that keeps its state before the first step and the actions of each step."""
+
+    def step(self, actions):
+        if not hasattr(self, "actions"):
+            self.start, self.actions = self.snapshot(), []
+        self.actions.append(actions.clone())
+        return super().step(actions)
+
+
+def watch(agent, policy, action_seed):
+    worlds = []
+
+    def make_env(seed):
+        worlds.append(Watched(4, "omni", "cpu", SHORT, seed=seed))
+        return worlds[-1]
+
+    evaluate(agent, make_env, BeliefConfig(lag=1), policy, None, batches=2, seed=1000, action_seed=action_seed)
+    return [w.start for w in worlds], [torch.stack(w.actions) for w in worlds]
+
+
+def same(a, b):
+    return all(torch.equal(x[k], y[k]) if torch.is_tensor(x[k]) else x[k] == y[k] for x, y in zip(a, b, strict=True) for k in x)
+
+
+def test_an_action_seed_changes_the_actions_and_not_the_scenes():
+    torch.manual_seed(0)
+    agent = Agent(WorkshopEnv(4, "omni", "cpu", SHORT, seed=0).types, RLPDConfig(local_dim=28), "cpu")
+    scenes, actions = watch(agent, "sample", None)
+    for seed, repeats in ((1000, True), (11000, False)):
+        again, other = watch(agent, "sample", seed)
+        assert same(scenes, again)  # the snapshot holds the state of the generator of the scenes also
+        assert [torch.equal(a, b) for a, b in zip(actions, other, strict=True)] == [repeats] * 2
+    # The mean action makes no draw, so a try with it repeats the attempt.
+    assert all(torch.equal(a, b) for a, b in zip(watch(agent, "mean", None)[1], watch(agent, "mean", 11000)[1], strict=True))

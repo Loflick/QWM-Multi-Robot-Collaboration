@@ -62,11 +62,12 @@ def run_rule(folder, settings, rule, name, args, seed, python, stop=stop, extra=
     return path
 
 
-def check_result(path, folder, result, args, seed, rule, stop=stop):
+def check_result(path, folder, result, args, seed, rule, stop=stop, action_seed=None):
     """Stop when a result file is not the evaluation of this rule, on these scenes, with the
-    checkpoint of this run."""
+    checkpoint of this run. `action_seed` is set for a plain second try only (second_try.py)."""
     held = result["args"]
-    want = {"seed": seed, "envs": args["envs"], "batches": args["batches"], "ckpt": args["ckpt"], "wm": "trained", **RULES[rule][2]}
+    want = {"seed": seed, "envs": args["envs"], "batches": args["batches"], "ckpt": args["ckpt"], "wm": "trained",
+            "action_seed": action_seed, **RULES[rule][2]}
     wrong = [f"{key} is {held.get(key)!r} and not {value!r}" for key, value in want.items() if held.get(key) != value]
     if held.get("hook"):
         wrong.append("the run had the planner hook on, so it is not a baseline")
