@@ -54,7 +54,7 @@ loop are in `LABELS.md` section 9.
 | `workshop/rule_scenes.py` | The script that evaluates each body with its selected rule on another set of scenes and records each scene. It refuses the scenes of the rule selection and of the report |
 | `workshop/readout.py` | The script that trains read-outs of the pose of the robot and measures them on the states that the planner predicts, against the true states (`LABELS.md` decision 19) |
 | `workshop/notes_page.py`, `workshop/notes/` | The script that writes the page of clips for the notes of two persons (`LABELS.md` section 10.3, step 2), and the pages |
-| `workshop/deliver_labels.py`, `workshop/deliver_notes_check.py` | The draft written tests of the failure labels of the task Deliver on the state of the simulator, and the comparison of the notes of a person with these tests (`LABELS.md` section 11) |
+| `workshop/deliver_labels.py`, `workshop/deliver_notes_check.py` | The draft written tests of the failure labels of the task Deliver on the state of the simulator, and the comparison of the notes of two persons with each other and with these tests (`LABELS.md` sections 11 and 12) |
 | `workshop/record_scenes.py`, `workshop/failure_page.py`, `workshop/failures/` | The script that records each step of a saved evaluation, the script that draws the failed scenes, and the pages with the pictures (one folder for each body and run) |
 | `LITERATURE.md` | The synthesis: what the literature decides for the design, the baselines to compare against, the nearest prior work for each part of the claim, the points that are not verified, and the reading list |
 | `literature/part_A_class_and_calibration.md` | 44 entries: the System One class, open training recipes, robot uses, calibration of a continuous output |

@@ -1308,8 +1308,8 @@ with the golden test.
 ## 17. The baselines of Route, Cook, and Fetch (2026-12-14)
 
 Status: the plain baseline of decision 18 is done for Route and Cook on the first machine and for
-Fetch on the second machine. Build follows Fetch on the second machine, and no result of it is in
-the repository. No label and no loop is in these runs.
+Fetch on the second machine. Build followed Fetch on the second machine; its result arrived on
+2026-12-15 and is in section 17.6. No label and no loop is in these runs.
 
 ### 17.1 The runs
 
@@ -1420,3 +1420,40 @@ No page of clips exists for these tasks. `notes_page.py` draws the task Deliver 
 - A consequence for Munish and Logan to decide: point 1 of `LABELS.md` section 10.5 (the room for
   the claim) holds for each new task, and more than for Deliver. Decision 24 keeps the task
   Deliver as it is; it does not speak about the four other tasks.
+
+### 17.6 The baseline of Build (2026-12-15)
+
+The second machine ran the plain baseline of Build after Fetch (decision 37 of `LABELS.md`): commit
+`6541582` in its own checkout, with the task options
+`task=build,layout=frame,arena_half=5.0,horizon=400,num_pillars=2,edge_margin=1.3`, from 2026-12-14
+07:21 to 2026-12-15 05:09. That is 21 h 47 min, with no pause and no failed step. The settings line
+of its `run.env` files is equal to that of the other baselines apart from the task options. The
+files are in `workshop/results/build_plain_s0/`, with a report of the second machine (`REPORT.md`).
+The 15 hashes of the golden script in that checkout are equal to the hashes of the first machine.
+
+Each training stops as flat, and the mean of its last window is above 0, so decision 22 holds for
+each body. The columns are those of section 17.2.
+
+| Body | Stop | Training time | Best checkpoint | Mean action | Search with the critic |
+|---|---|---|---|---|---|
+| `omni` | step 27,000 | 194 min | step 27,000 (1.000) | 0.999 +- 0.001 | 1.000 +- 0.000 |
+| `diff` | step 28,000 | 202 min | step 26,500 (1.000) | 1.000 +- 0.000 | 0.958 +- 0.005 |
+| `car` | step 43,500 | 291 min | step 40,500 (0.992) | 0.884 +- 0.007 | 0.986 +- 0.003 |
+| `reach` | step 37,000 | 339 min | step 30,500 (0.996) | 0.974 +- 0.004 | 0.987 +- 0.002 |
+| `fork` | step 29,000 | 207 min | step 29,000 (1.000) | 0.978 +- 0.002 | 0.996 +- 0.001 |
+
+The search with the critic of `omni` solves 2,047 of 2,048 scenes (0.9995), and its mean action
+solves 2,046.
+
+What this baseline shows:
+
+- The room above the baseline is small on Build also. The better of the two measured rules solves
+  0.986 to 1.000 on the rule selection scenes.
+- The best rule changes with the body. The mean action of `diff` solves each of the 2,048 scenes,
+  and its search with the critic solves 0.958. For `car` the mean action solves 0.884 and the
+  search solves 0.986. The cause was not looked for.
+- The run took 2.7 times the estimate of 8 hours. The report says that one step of training took
+  1.7 to 2.8 times as long as in Fetch on that machine, and that a browser and other programs used
+  the GPU a little. The cause was not looked for.
+- The action rules and the development scenes of Build are not measured. The checkpoints are on
+  the second machine, so these steps run there, as for Fetch.

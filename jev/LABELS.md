@@ -9,6 +9,9 @@ decision on the simulator, both of 2026-12-12.
 Update of 2026-12-14: section 11 holds the notes of Logan on the Deliver clips, a draft of the label
 list with written tests, and the result of the labelling model on that draft. The list is not frozen.
 
+Update of 2026-12-15: the notes of Munish are in. Section 12 holds the two sets of notes together
+and three questions on the draft list. The Build baseline of the second machine is in (section 10.6).
+
 ## 1. Where this comes from
 
 E0b of `DESIGN.md` shows that a team that trains at a delay learns the delay itself, given enough
@@ -614,6 +617,13 @@ The state on 2026-12-14. `WORKSHOP.md` section 17 holds the numbers.
 
 The 15 hashes of the golden script on the GPU are equal on the two machines.
 
+The state on 2026-12-15. Only the rows that changed. `WORKSHOP.md` section 17.6 holds the numbers.
+
+| Task | Machine | State |
+|---|---|---|
+| Deliver | first | Both sets of notes are in (section 12). The draft list has three open questions (section 12.4) |
+| Build | second | The baseline training is done (commit `6541582`, results merged from `jev-logan` on 2026-12-15): 0.986 to 1.000 with the better of the two measured rules. The 15 hashes of its checkout are equal to those of the first machine. The action rules and the development scenes are not run; they run on the second machine, as for Fetch |
+
 The settings of the two new baselines are those of the Deliver baseline: seed 0, at most 144,000
 steps, the stop rule with a window of 12,000 steps and a gain of 0.01, a sampled action in the
 evaluation during the training, the checkpoint selection scenes 2000 and the rule selection scenes
@@ -664,8 +674,9 @@ group can repeat. A first test needs no label list: questions whose answer the s
 Status: a draft of Claude from one set of notes. It is not the list of decision 1: a person
 writes the list. Nothing here is frozen, and no report scene was used.
 
-**A person who still writes notes on the clips must not read sections 11.2 to 11.6 before the
-notes are done.** Step 2 of section 10.3 asks for two sets of notes that do not know each other.
+Update of 2026-12-15: both sets of notes are in. Section 12 holds the second set and the two sets
+together. On 2026-12-14 this section held a warning that a person who still writes notes must not
+read sections 11.2 to 11.6 first; section 12.1 says how far that held.
 
 ### 11.1 What arrived
 
@@ -677,11 +688,12 @@ notes are done.** Step 2 of section 10.3 asks for two sets of notes that do not 
   machine. Munish wrote on 2026-12-14: "Labels are in there." Claude read this as "the notes are in
   the repository" and went on with the one set that is there. If the notes of Munish exist, they
   go into the same folder as `notes_munish.md`, and this section is made again with both sets.
+  Update of 2026-12-15: the notes arrived on that day (section 12).
 
 ### 11.2 What the notes say (a reading of Claude)
 
 Claude read each note for four themes, from the words of the note only. The rule is at the top of
-`workshop/deliver_notes_check.py`, and `workshop/notes/deliver_door_s0/coded_logan.md` holds the
+`workshop/deliver_notes_check.py`, and `workshop/notes/deliver_door_s0/coded_notes.md` holds the
 reading of each clip. A note can hold more than one theme.
 
 | Theme | Words of Logan that count | Clips of 60 |
@@ -789,7 +801,7 @@ and Logan; section 10.7 holds the options, and none is ordered.
 
 1. The list is theirs to write (decision 1). The table of section 11.3 is a draft to accept, to
    change, or to replace. The names are free.
-2. The notes of Munish (section 11.1).
+2. The notes of Munish (section 11.1). Done on 2026-12-15: section 12.
 3. A fourth label for the scenes with no label. One candidate, not tested against a note: "the
    robot carries one crate for a long time and touches no obstacle". One grip of 100 steps or more
    occurs in 0.004 of the solved scenes and in 8 of the 25 scenes of `fork` with no label.
@@ -799,3 +811,114 @@ and Logan; section 10.7 holds the options, and none is ordered.
 6. The way of the labelling model after the result of section 11.5: the hosted model with other
    views or questions, facts of single frames with a written rule, or a model of the class that is
    trained on the exact labels (option B of section 10.7). None is ordered.
+
+## 12. The notes of Munish, and the two sets of notes together (2026-12-15)
+
+Status: a reading of Claude of two sets of notes. It is not the list of decision 1: a person
+writes the list. Nothing here is frozen, and no report scene was used. Section 11 stays as the
+record of 2026-12-14; this section adds the second set.
+
+### 12.1 What arrived
+
+- The notes of Munish: 60 rows, one for each clip of the page, in
+  `workshop/notes/deliver_door_s0/notes_munish.md`. Munish pasted them into the session on
+  2026-12-15. The rows are unchanged; Claude filled in the name and the date. 58 rows give a step.
+- A limit of the method. Step 2 of section 10.3 asks for two sets of notes that do not know each
+  other. The notes of Munish do not know the notes of Logan. But the report of Claude of 2026-12-14
+  showed the draft list of section 11.3, with the three names and their meanings, in the session
+  before Munish wrote his notes. So his notes can know the words `stuck`, `knocks_out`, and
+  `fumbles`. Section 12.3 checks his notes on a crate that leaves its goal against the simulator.
+
+### 12.2 The two readings side by side
+
+Claude read the notes of Munish with the rule of section 11.2. In his notes, "its position" and
+"the zone" are read as the goal, "knocks a crate out of the way" is read as a crate that leaves its
+goal, "loops" is read as circles, and "stuck" counts with no obstacle named. The reading of each
+clip for both persons is in `workshop/notes/deliver_door_s0/coded_notes.md`, and
+`workshop/deliver_notes_check.py` prints each number below.
+
+| Theme | Words of Munish that count | Logan | Munish | Both | Equal answers | Cohen's kappa |
+|---|---|---|---|---|---|---|
+| Stuck at an obstacle | "Actor gets stuck on pillar near blue", "Car gets stuck trying to through a wall directly" | 32 | 33 | 28 | 0.850 | 0.70 |
+| A crate leaves its goal again | "Used 3 to knock 1 and 2 out of their positions", "Gets 1 in, knocks it out with 2, never gets 1 back in" | 7 | 21 | 7 | 0.767 | 0.39 |
+| Confused near the crates and the goals | "It seems to just get confused or lost", "It just drags and loops around" | 29 | 10 | 8 | 0.617 | 0.22 |
+| The time only | "took too long to get 1 and 2 in. Ran out of steps" | 3 | 1 | 1 | 0.967 | 0.49 |
+| Confused, or a crate leaves its goal | | 31 | 29 | 23 | 0.767 | 0.53 |
+
+- The two persons agree on the theme "stuck". They do not share a second theme: "confused" is a
+  word of Logan (29 clips against 10), and Munish names a crate that leaves its goal three times as
+  often as Logan (21 clips against 7). Each of the 7 clips of Logan is among the 21 of Munish.
+- Three notes of Munish hold no theme: `omni-09` ("3 basically made it, it just didn't leave it in
+  the end correct positions"), `diff-07` ("struggles to get 3 to goal. 1 and 2 never make it."),
+  and `diff-08` ("Actually makes it goal").
+- A strict reading drops 6 readings of "stuck" and 6 readings of a crate that leaves its goal that
+  need an inference (for example "1 knocks 3 out of the way"). The kappa of the two persons is then
+  0.70 for "stuck" and 0.35 for a crate that leaves its goal. So the result does not hang on these
+  readings. Munish is the author and can correct a reading.
+
+### 12.3 The draft tests against each set of notes
+
+The 60 clips of the page. Each cell gives the count of the notes, the count of the tests, the
+count of both, and Cohen's kappa.
+
+| Compared | Notes of Logan | Notes of Munish |
+|---|---|---|
+| Stuck against `stuck` | 32, 30, 29, kappa 0.87 | 33, 30, 26, kappa 0.63 |
+| A crate leaves its goal against `knocks_out` | 7, 17, 7, kappa 0.50 | 21, 17, 13, kappa 0.54 |
+| The same against the first form of `knocks_out` (each exit of 10 steps or more) | 7, 29, 7, kappa 0.25 | 21, 29, 21, kappa 0.73 |
+| Confused against `fumbles` | 29, 21, 15, kappa 0.33 | 10, 21, 5, kappa 0.13 |
+| Confused or a crate leaves its goal, against `fumbles` or `knocks_out` | 31, 31, 26, kappa 0.67 | 29, 31, 21, kappa 0.40 |
+
+What this shows:
+
+- `stuck`. The numbers of the test were set on the notes of Logan, so 0.87 is too high (section
+  11.4). The notes of Munish did not set them, and they give 0.63 on the same clips (0.70 with the
+  strict reading). In the 51 clips where the two persons give the same answer, the test gives that
+  answer in 48: in 26 of 28 clips with "stuck" and in 22 of 23 clips without. In `reach-03` and
+  `reach-06` both persons say "stuck" and the test says no. In `omni-08` the test says `stuck` and
+  no person does.
+- `knocks_out`. In each of the 21 clips where Munish names a crate that leaves its goal, the
+  simulator shows a crate that lay in its bay and left it for 10 steps or more. So his notes name
+  events that occur, and the words of the draft did not put them there. The two persons count
+  different things. Logan names 7 clips, and in each the crate is outside its bay at the end.
+  Munish also names an exit that the robot repairs (8 clips), for example `car-07`: "2 gets into
+  the zone, 1 knocks it out. then moves back in." His notes agree with the first form of the test
+  (kappa 0.73) more than with the form of section 11.3 (0.54). Section 11.3 dropped the first form
+  because it holds in 0.24 of the solved scenes.
+- "Confused" and `fumbles`. The test `fumbles` holds in 21 of the 60 clips. The notes of Logan
+  have the theme "confused" in 15 of them. The notes of Munish have "confused" in 5, a crate that
+  leaves its goal in 6, and "stuck" in 9. So the free notes give no shared name for what `fumbles`
+  tests.
+- The step. Munish gives a step in 58 rows. In the 51 clips with a step and a label of the tests,
+  his step is later than the first fault of the tests in 0.82 of the clips. The median difference
+  is 19 steps (about 5 s), and 0.69 of the clips are within 30 steps.
+- A scene that looks solved. In `diff-08` and `fork-07` each crate is in its bay at the end, and
+  the robot still holds crate 2, which enters its bay at the last step. Munish writes "Actually
+  makes it goal" and "Did good just accidentoally moved 3"; Logan writes "Gets all three to goals"
+  and "Makes it, almost perfectly puts 2 in goal but needed a few more steps". 6 of the 250 failed
+  development scenes end in this way: the held crate enters its bay in the last 3 steps.
+- The clips with no label of the tests: 7 of the 60, and 6 of them are of `fork`. Two of them have
+  the same account from both persons. `fork-01`: "Seems to get lost trying to get to 1 after placing
+  2 and 3." and "Takes too long to find 1 , doesnt make it in time". `fork-02`: "Loops around too
+  long with 1." and "Takes too long to circle around the goal for 1". The second is the candidate
+  of point 3 of section 11.6.
+
+The limits are those of section 11.4, and one more: the two persons watched the same 60 clips, so
+this is not a test on fresh clips. The agreement sample of step 5 is that test.
+
+### 12.4 Open, for Munish and Logan
+
+The list is theirs to write (decision 1). The two sets of notes leave three questions on the draft
+of section 11.3:
+
+1. `knocks_out`: does the label mean a delivered crate that is outside its bay at the end (the
+   form of the draft, and what Logan names), or each time the robot moves a delivered crate out
+   (what Munish names)? The first cannot occur in a solved scene. The second is easier to see in a
+   clip, and it occurs in a quarter of the solved scenes.
+2. `fumbles`: the two persons do not name it in the same clips. Keep it with its definition and
+   let step 5 test it, give it another definition (Munish: "loops around"; Logan: "confused"), or
+   drop it.
+3. A fourth label (section 11.6, point 3), or no fourth label and the fall back to plain training.
+
+After the answers: step 5 (both persons label fresh clips of the agreement scenes with the
+definitions), step 6 (freeze), and then the penalty of each label.

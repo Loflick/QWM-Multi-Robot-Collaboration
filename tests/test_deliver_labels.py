@@ -136,6 +136,19 @@ def test_agreement_and_the_coded_notes():
     observed, kappa = deliver_notes_check.agreement([True, True, False, False], [True, False, False, False])
     assert observed == pytest.approx(0.75) and kappa == pytest.approx(0.5)
     codes = {deliver_notes_check.S, deliver_notes_check.K, deliver_notes_check.C, deliver_notes_check.T}
-    assert set(deliver_notes_check.CODED) == set(deliver_notes_check.BODIES)
-    for clips in deliver_notes_check.CODED.values():
-        assert len(clips) == 12 and all(clip and set(clip) <= codes for clip in clips)
+    first, second = deliver_notes_check.PERSONS
+    for person in (first, second):
+        assert set(deliver_notes_check.CODED[person]) == set(deliver_notes_check.BODIES)
+        for clips in deliver_notes_check.CODED[person].values():
+            assert len(clips) == deliver_notes_check.CLIPS and all(set(clip) <= codes for clip in clips)
+    assert deliver_notes_check.line("x", [True, False], [True, True]).startswith("x: first 1, second 2, both 1,")
+
+
+def test_the_notes_table_and_a_missing_run_folder(tmp_path, capsys):
+    first, second = deliver_notes_check.PERSONS
+    text = deliver_notes_check.table([("omni-01", {first: ["stuck"], second: []}, {"fumbles": 172, "stuck": 31})])
+    assert "| omni-01 | stuck | no theme | stuck 31, fumbles 172 |" in text
+    assert deliver_notes_check.main([]) == 2
+    capsys.readouterr()
+    assert deliver_notes_check.main([str(tmp_path)]) == 2
+    assert "deliver_notes_check.py:" in capsys.readouterr().err
