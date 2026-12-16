@@ -13,7 +13,8 @@ Update of 2026-12-15: the notes of Munish are in. Section 12 holds the two sets 
 and three questions on the draft list. The Build baseline of the second machine is in (section 10.6).
 
 Update of 2026-12-16: section 13 holds the label round with a second hosted model,
-`gemini-decision-2` of Google (decision 40).
+`gemini-decision-2` of Google (decision 40). Munish then took this model as the labelling model
+(decision 41).
 The agreement scenes of Deliver (seeds 5000 to 5007) are recorded for step 5 (section 11.6,
 point 4). No person and no model sees them before the list is accepted.
 
@@ -84,6 +85,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 38 | The next test of the labelling model waits for the label list | The trail picture (the path of the robot drawn into one frame, `jev/design/JEV_PROBE.md`) and the label question are scored in one round, when the label list exists. The trail view is built; no request with it is sent before. | "You can score the trail test but I think we should just wait for the labels and do it in one swoop." (2026-12-13, the answer of Munish to the offer of Claude to run the trail test at once.) |
 | 39 | The steps after the baseline of Fetch and Build run on the second machine | Munish sent the message for these steps to Logan: the action rule of each body (`action_rules.py`) and the development scenes (`rule_scenes.py`) for Fetch (commit cb8ba6a) and for Build (commit 6541582), each in its own checkout, with no code change. The rules file and each `eval_development.json` go to `jev-logan` under `jev/workshop/results/fetch_plain_s0/` and `build_plain_s0/`. The checkpoints and the records of the scenes stay on that machine. | "I sent him that message." (2026-12-15. The message is in the report of Claude of the same day.) |
 | 40 | A second labelling model is tested | The model `gemini-decision-2` of Google (the Decisions API, released on 2026-12-15) gets the label round of decision 38 in place of the hosted Jev model: the same clips, the same questions, and the same scores. It is a model of the same class (yes or no and choice questions with a probability, and no written answer), so decision 35 holds. Decision 36 is not withdrawn: which model is the labeller after the test is open. | "this is an api key for gemini decision 2. I want to test this in place of Jev." (2026-12-15. The key is not in the repository. The result is in section 13.) |
+| 41 | The labelling model is `gemini-decision-2` | The model `gemini-decision-2` of Google is the labelling model, in place of the hosted Jev model of decision 36. It is a model of the Jev class, so decision 35 holds. | "Let's go with decision 2." (2026-12-16. The answer to the line of Claude of the same day: "Which hosted model goes on as the labeller. My lean is `gemini-decision-2`, with one yes or no question per label." Claude reads "decision 2" as the name of the model. The form of the question, one yes or no question for each label, is the lean of Claude; Munish did not name it in his own words.) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -824,6 +826,8 @@ and Logan; section 10.7 holds the options, and none is ordered.
 6. The way of the labelling model after the result of section 11.5: the hosted model with other
    views or questions, facts of single frames with a written rule, or a model of the class that is
    trained on the exact labels (option B of section 10.7). None is ordered.
+   Update of 2026-12-16: the hosted model is `gemini-decision-2` (decision 41, section 13). How
+   its answers become one label for a retry is not written yet.
 
 ## 12. The notes of Munish, and the two sets of notes together (2026-12-15)
 
@@ -962,7 +966,7 @@ stay the upper bound.
 Open, for Munish and Logan:
 
 1. Which hosted model goes on as the labeller (decision 36 names the Jev model; decision 40 is a
-   test).
+   test). Decided on 2026-12-16: `gemini-decision-2` (decision 41).
 2. The terms of the key. On the tier at no cost, the maker uses the inputs to improve its
    products. The requests hold pictures of the simulator and question text only.
 3. The model takes video. A clip as video in place of frames is not tested.
