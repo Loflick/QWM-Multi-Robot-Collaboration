@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Protocol
 
 import torch
@@ -17,7 +17,7 @@ from torch import Tensor
 
 from jev.workshop.motion import MotionModel, Refusal
 from qwm.search import SearchConfig, chunk_rows
-from qwm.workshop import WorkshopEnv
+from qwm.workshop import Body, WorkshopEnv
 
 HOOK_SEED_OFFSET = 7_919  # the generator of the extra candidates: batch seed + this value
 FORMS = ("fixed", "filter", "rank")
@@ -35,9 +35,12 @@ class SceneView:
     arena_half: float   # m
     walls: Tensor       # [W, 4] boxes x0, y0, x1, y1 in m, constants of the layout
     gates: Tensor       # [G, 4] boxes in m, constants of the layout; empty when the world has none
+    body: Body          # the body of the robot: a penalty needs its radius and how it holds a crate
+    crate_radius: float   # m
+    pillar_radius: float  # m
 
     def take(self, rows: Tensor) -> "SceneView":
-        return SceneView(self.pose[rows], self.held[rows], self.local[rows], self.arena_half, self.walls, self.gates)
+        return replace(self, pose=self.pose[rows], held=self.held[rows], local=self.local[rows])
 
 
 Poses = Tensor   # [E, n, k, 3] x, y in m, heading in rad, after step 1..k
@@ -57,7 +60,8 @@ def scene_view(env, local: Tensor) -> SceneView:
     gates = getattr(env, "gates", None)
     if gates is None:
         gates = torch.zeros(0, 4, device=local.device)
-    return SceneView(to_metres(local[:, 0:4], half), local[:, 4] > 0.5, local, half, env.walls, gates)
+    return SceneView(to_metres(local[:, 0:4], half), local[:, 4] > 0.5, local, half, env.walls, gates,
+                     env.body, float(env.cfg.crate_radius), float(env.cfg.pillar_radius))
 
 
 def rel_metres(view: SceneView, col: int) -> Tensor:
@@ -66,7 +70,11 @@ def rel_metres(view: SceneView, col: int) -> Tensor:
 
 
 def penalties_of(task: str) -> dict[str, Penalty]:
-    """The penalties of a task card. No task card exists yet."""
+    """The penalties of a task: one for each label that has one (jev/LABELS.md decision 10)."""
+    if task == "deliver":
+        from jev.workshop import deliver_penalties  # here: that module imports this one
+
+        return dict(deliver_penalties.PENALTIES)
     return {}
 
 

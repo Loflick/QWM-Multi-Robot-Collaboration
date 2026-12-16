@@ -3,13 +3,15 @@
 Usage: QWM_PYTHON=<python of the QWM environment> retry_loop.py <body folder> <loop name>
            --motion <file> --lookahead {1,2} --weight-form {fixed,filter,rank}
            [--weight w | --reject r | --tol t] [--extra-candidates n] [--retries 3] [--labels tests]
+           [--only <label> ...]
 
 The body folder is one body folder of first_run.sh that holds the development scenes of
 rule_scenes.py: results/eval_development.json and results/scenes_development.npz. The script labels
 each failed scene and evaluates the scenes again with the penalties of the labels (the planner
 hook, the same seeds). It records that retry, labels each scene that failed again, and goes on
 until the count of retries. --motion is the motion file of readout.py, relative to the body
-folder. The hook arguments have no default (jev/design/PLANNER_HOOK.md section 10).
+folder. The hook arguments have no default (jev/design/PLANNER_HOOK.md section 10). --only limits
+the loop to a part of the label list, for a pilot with the penalties that exist.
 The script writes results/loop_<name>.json and the files of each retry. A file that exists is not
 made again, so the same command continues a loop that stopped. A retry needs the GPU. Run the
 script when no training runs. Do not change the code of a penalty while a loop is not complete.
@@ -354,6 +356,13 @@ def tests_source(task: str):
 SOURCES = {"tests": (tests_source, [name for name in deliver_labels.LABELS if name != "none"])}
 
 
+def part_of(source, part: list[str]):
+    """Return a label source that gives the labels of `part` only. A scene with no label of the part has no label."""
+    def labels(path, indices):
+        return {i: [label for label in found if label in part] for i, found in source(path, indices).items()}
+    return labels
+
+
 def rule_of(args: dict) -> str:
     for rule, (_, _, held) in RULES.items():
         if all(args.get(key) == value for key, value in held.items()):
@@ -441,6 +450,14 @@ def prepare(a) -> tuple:
     if rule in ("sample", "mean") and a.extra_candidates is None:
         stop(f"This body acts with the rule {rule}, which needs --extra-candidates. Nothing ran. This value has no default.")
     make_source, order = SOURCES[a.labels]
+    label_fn = make_source(TASK)
+    if a.only:
+        unknown = [label for label in a.only if label not in order]
+        if unknown:
+            stop(f"--only names {', '.join(unknown)}, and the label source {a.labels} has {', '.join(order)}. Nothing ran. "
+                 "Give labels of that list.")
+        order = [label for label in order if label in a.only]
+        label_fn = part_of(label_fn, order)
     penalties = planner_hook.penalties_of(TASK)
     missing = [label for label in order if label not in penalties]
     if missing:
@@ -453,7 +470,7 @@ def prepare(a) -> tuple:
                "ckpt_sha256": sha256(os.path.join(a.folder, args["ckpt"])),
                "motion_sha256": sha256(os.path.join(a.folder, a.motion)), "labels": a.labels, "label_order": order,
                "retries": a.retries, "eval_args": eval_args}
-    return setting, order, make_source(TASK), real_attempt(a.folder, settings, args, rule, hook, python)
+    return setting, order, label_fn, real_attempt(a.folder, settings, args, rule, hook, python)
 
 
 def report(state: dict) -> str:
@@ -480,6 +497,8 @@ def main(argv=None) -> int:
     p.add_argument("--extra-candidates", type=int, default=None, help="the rules sample and mean: the count of extra candidates")
     p.add_argument("--retries", type=int, default=3, help="the retries of a scene before it becomes practice data (decision 3)")
     p.add_argument("--labels", choices=sorted(SOURCES), default="tests", help="the label source")
+    p.add_argument("--only", nargs="+", default=None, metavar="LABEL",
+                   help="use this part of the label list; a scene with no label of the part has no label")
     a = p.parse_args(argv)
     try:
         setting, order, label_fn, attempt_fn = prepare(a)

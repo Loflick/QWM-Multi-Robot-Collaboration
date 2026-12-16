@@ -290,7 +290,7 @@ def body_folder(tmp_path, args=None):
 
 def cli(folder, **changes):
     values = {"folder": folder, "name": "t", "motion": "results/motion.pt", "lookahead": 2, "weight_form": "rank",
-              "weight": None, "reject": None, "tol": 0.0, "extra_candidates": None, "retries": 3, "labels": "tests"}
+              "weight": None, "reject": None, "tol": 0.0, "extra_candidates": None, "retries": 3, "labels": "tests", "only": None}
     return types.SimpleNamespace(**{**values, **changes})
 
 
@@ -307,6 +307,24 @@ def test_prepare_gives_the_setting_of_the_loop(tmp_path, monkeypatch):
             "tol": 0.0, "extra_candidates": None, "seed": FIRST, "ckpt": "ckpt.pt", "wm": "trained", "depth": 2}
     assert {key: setting["eval_args"][key] for key in want} == want
     assert json.loads(json.dumps(setting)) == setting  # the loop file gives the same setting back
+
+
+def test_prepare_limits_the_loop_to_a_part_of_the_list(tmp_path, monkeypatch):
+    import jev.workshop.hook as hook
+
+    folder = body_folder(tmp_path)
+    monkeypatch.setenv("QWM_PYTHON", "python")
+    monkeypatch.setattr(hook, "penalties_of", lambda task: {"stuck": None})
+    monkeypatch.setattr(retry_loop.deliver_labels, "load_record", lambda path: {})
+    found = {1: {"fumbles": 3, "stuck": 9}, 2: {"knocks_out": 4}, 3: {}}
+    monkeypatch.setattr(retry_loop.deliver_labels, "label_scene", lambda record, scene: found[scene])
+    setting, order, label_fn, _ = retry_loop.prepare(cli(folder, only=["stuck"]))
+    assert order == ["stuck"] and setting["label_order"] == ["stuck"]
+    assert label_fn("x.npz", [1, 2, 3]) == {1: ["stuck"], 2: [], 3: []}  # a scene with no label of the part has no label
+    with pytest.raises(LoopError, match="--only names jams, and the label source tests has stuck, knocks_out, fumbles"):
+        retry_loop.prepare(cli(folder, only=["stuck", "jams"]))
+    with pytest.raises(LoopError, match="The labels knocks_out have no penalty"):
+        retry_loop.prepare(cli(folder, only=["stuck", "knocks_out"]))
 
 
 def test_prepare_refuses_a_bad_argument_or_folder(tmp_path, monkeypatch):

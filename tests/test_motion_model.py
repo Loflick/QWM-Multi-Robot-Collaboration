@@ -8,6 +8,7 @@ import torch
 from jev.workshop.hook import MotionSource, SceneView, to_metres
 from jev.workshop.motion import IN_DIM, MotionModel, Refusal, save
 from qwm.nets import mlp
+from qwm.workshop import BODIES
 
 E, N = 6, 4
 EXPECT = {"body": "car", "task": "deliver", "QWM_WS_OPTS": "layout=door", "sha256": "abc", "arena_half": 4.5,
@@ -55,7 +56,8 @@ def test_the_batched_call_of_source_b_equals_one_call_for_each_step():
     model = MotionModel(net())
     b0, start, a0, _ = inputs()
     local = torch.cat((start, torch.zeros(E, 24)), dim=-1)
-    view = SceneView(to_metres(start, 4.5), torch.zeros(E, dtype=torch.bool), local, 4.5, torch.zeros(0, 4), torch.zeros(0, 4))
+    view = SceneView(to_metres(start, 4.5), torch.zeros(E, dtype=torch.bool), local, 4.5, torch.zeros(0, 4), torch.zeros(0, 4),
+                     BODIES["car"], 0.3, 0.3)
     actions = torch.rand(E, N, 3) * 2 - 1
     poses, valid = MotionSource(model).poses(view, b0, actions.unsqueeze(2).expand(E, N, 2, 3))
     wide = lambda t: t[:, None].expand(E, N, t.shape[-1])  # noqa: E731

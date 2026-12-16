@@ -17,6 +17,7 @@ below from the seven reports, and each file was then adapted to them.
 | `CAMERA.md` | The fixed camera: a renderer for many scenes at once, and the options for the open camera question |
 | `PLANNER_HOOK.md` | How a penalty reads the motion model in each action rule, and the identity property |
 | `RETRY_LOOP.md` | The fast loop for one body (2026-12-16): label a failed scene, retry it with the penalties of its labels, label a failed retry again |
+| `STUCK_PILOT.md` | The pilot of 2026-12-16: a draft penalty for the label `stuck`, the first loop with a real penalty on the development scenes, and its controls |
 
 Each file ends with its open questions for the user. A number in a file is marked as measured or
 as an estimate. The measurements of the design agents ran on the CPU with temporary scripts that
