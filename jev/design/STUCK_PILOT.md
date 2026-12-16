@@ -51,8 +51,8 @@ The part that touches is the held crate in 40 of the 142 scenes (`omni` 9, `diff
 `jev/workshop/deliver_penalties.py`, the function `stuck`. The cost is in metres. It is the sum of
 two terms.
 
-1. The door term. It is on when the goal of the robot is beyond one face of the wall and the
-   centre of the robot is not yet beyond that face. The goal is the goal of the observation: the
+1. The door term. It is on when the goal of the robot is beyond one face of the wall. It goes off
+   when the centre of the robot is beyond that face. The goal is the goal of the observation: the
    bay of the held crate, else the target crate. The cost is the distance from the predicted place
    of the robot, after the last step of the look-ahead, to the door point. The door point is in
    the middle of the door, beyond the face by the radius of the body plus the margin.
@@ -81,9 +81,13 @@ Limits of the draft:
 - A towed crate (`car`) has no gap term: it follows the body and does not turn with it.
 - The door term knows one wall with one door (the layout `door`). With no wall it is 0. It
   refuses another wall count.
-- The penalty picks among the candidates of the action rule: the mean action and 8 policy samples
-  of the search, or the sampled action and the extra candidates. It cannot give an action that the
-  policy does not propose.
+- The penalty picks among the candidates of the action rule. The search has the mean action and
+  8 policy samples. The rule `sample` has the sampled action and the extra candidates. The penalty
+  cannot give an action that the policy does not propose.
+- The door term can pull the body into a door jamb. A reviewer gave an `omni` body 72 moves from
+  each of some places near the door, with the true poses. At 3 places the move with the least cost
+  puts the body up to 0.08 m into the jamb. The gap term and the door term have the same slope, so
+  the gap term does not always win.
 
 ## 4. Changes of the code
 
@@ -137,12 +141,14 @@ names, and compares each scene with the baseline. It makes no record and changes
    `reroll_2` and `reroll_3` give two more tries with other draws.
    - It answers the main question: how many failed scenes does a second try fix with no label
      and no penalty? A retry with a penalty counts only above this number.
-   - The reason. The retry of the loop has the draws of the failed attempt (decision 33). But the
-     first action that the penalty changes moves the robot to another place, and from that step
-     the same draws give other actions. So the rest of the retry is a new try.
+   - A reading of Claude for the reason, not measured. The retry of the loop has the draws of the
+     failed attempt (decision 33). The first action that the penalty changes moves the robot to
+     another place, and from that step the same draws give other actions. So the rest of the
+     retry can be a new try. The step at which a retry leaves its failed attempt, and how far it
+     goes from it, are not measured.
 
 The first build of the pilot had no control 3. Control 1 showed that the penalty fixes failed
-scenes without the label as often as scenes with it, and control 3 was added to explain that.
+scenes without the label as often as scenes with it. Claude added control 3 to explain that.
 
 ## 7. Failure modes
 
@@ -152,7 +158,9 @@ scenes without the label as often as scenes with it, and control 3 was added to 
 | An observation row with a count of pillar columns that is not even | `stuck` raises `ValueError`. The run stops | Use the penalty with the task Deliver only |
 | A cost that is not finite | The hook stops the run and names the scene and the step (`PLANNER_HOOK.md` section 12) | Correct the penalty |
 | `--only` with a label that the source does not have | The loop stops before the first step and names the labels of the source | Give a label of the list |
-| A control run whose baseline scenes differ from the saved baseline | `penalty_control.py` stops and names the count | Run the baseline record again with this code |
+| A control run whose scenes with no penalty differ from the saved baseline | `penalty_control.py` stops and names the count. A control with `--all` has no scene with no penalty, so it has no such check | Run the baseline record again with this code. Beside a control with `--all`, run a control with `--rules` with the same code on the same device |
+| A rule file with a wrong form, or a `--split` label that the written tests do not have | `penalty_control.py` stops before the evaluation and names the cause | Give a rule file of the hook, or a label of the list |
+| Controls that do not hold the same scenes | `penalty_summary.py` stops and names the labels and the sizes | Run each control with `--all` and the same `--split` label |
 
 Each run of the pilot writes new files into a copy of a body folder. A run again is safe: an
 evaluation with the same seeds gives the same result.
@@ -171,8 +179,9 @@ evaluation with the same seeds gives the same result.
 
 The RTX 5090 of the first machine. Copies of the five baseline folders in `runs/stuck_pilot/`.
 The loops ran with the code of commit 99d5778, the controls with the code of commits 681fe85 to
-2703e65. The penalty and the hook settings did not change between them. Each number below comes
-from `penalty_summary.py` or from the loop files.
+2703e65. The penalty and the hook settings did not change between them. After the review
+(section 9.6) the count file of each control was made again from its saved evaluation with the
+code of commit a858fad. Each number below comes from `penalty_summary.py` or from the loop files.
 
 ### 9.1 The loop
 
@@ -195,6 +204,11 @@ One retry, the motion model as source, exact labels of the written test `stuck`.
   loop cannot use the 6: their penalties do not exist.
 - Control 1 gives each scene of the loop the outcome of the loop, for each body. So a penalty in
   one scene does not change another scene on the GPU.
+- The check of the baseline for the controls. A control with the penalty in each scene has no
+  scene with no penalty, so it cannot show that the code and the device still give the baseline.
+  A control with the rule file of the loop ran for each body with the code of commit a858fad. It
+  fixes the scenes of the loop, and each scene with no penalty has the outcome of the baseline.
+  The evaluations of 9.2 ran on the same day on the same device, with code between the two.
 
 ### 9.2 The penalty against a plain second try
 
@@ -231,19 +245,29 @@ What this shows:
    228, 261, and 259, so a plain try is a fair copy of the baseline. A failure of the baseline is
    mostly not a property of the scene: 13 of the 250 failed scenes fail each of the three plain
    tries (10 of them with `stuck`).
-2. The penalty adds to that where the label holds. It fixes 0.81 of the failed scenes with
-   `stuck`, 16 scenes more than the mean of the plain tries (p 0.003). In the 43 scenes that at
-   most 1 of the 3 plain tries fixes, the penalty fixes 29.
-3. The penalty adds nothing where the label does not hold: 84 fixed scenes against 88, 86, and
-   93 (p 0.26). So the gain follows the label. This is what the idea of `LABELS.md` section 2
-   predicts.
+2. The penalty fixes more failed scenes with `stuck` than a plain try: 115 against a mean of 98.7
+   (p 0.003). The size of the gain is not well known.
+   - The penalty column is one run, and a plain try gives 92 to 107 from run to run.
+   - Against plain try 1, 2, and 3 alone, a test of the pairs gives p 0.27, 0.0008, and 0.010.
+   - `diff` and `reach` give 11.7 of the 16.3 scenes, and `fork` gives 0. Without `diff` the gain
+     is 12.0 scenes.
+3. With and without the label. For a failed scene with `stuck`, the penalty fixes it 0.115 more
+   often than a plain try. For a failed scene without `stuck` it fixes it 0.046 less often (84
+   fixed scenes against 88, 86, and 93; p 0.26). The two differ (p 0.004, with the label of each
+   scene changed at random inside its body). So the data agree with a gain that follows the
+   label, as the idea of `LABELS.md` section 2 predicts. They do not show it for each body:
+   - For `omni` the gain for a scene is 0.11 with the label and 0.11 without. For `car` it is
+     0.11 and 0.06.
+   - For `diff` it is 0.36 and 0.05, for `reach` 0.13 and -0.05, and for `fork` 0.00 and -0.15.
+     On `fork` the penalty fixes fewer scenes without the label than a plain try (28 against 36,
+     32, and 33; p 0.02).
 4. The penalty harms `fork` when it is on with no need. It breaks 154 of 1,982 solved scenes of
    `fork`, and a plain try breaks 47 to 71. For the four other bodies the penalty breaks 120
    solved scenes and a plain try 124 to 142. So the draft is not a rule for each scene, and the
    failure and its label must say where it is on.
-5. The first report of this pilot compared the penalty with plain try 1 only (115 against 107,
-   p 0.27 with a test of the pairs). Try 1 is the best of the three. The table above is the
-   result.
+5. The order of the looks. The first analysis had plain try 1 only: 115 against 107, p 0.27
+   with a test of the pairs. Tries 2 and 3 were added after that look, to measure the spread of
+   a plain try. Try 1 is the best of the three. No p value is corrected for the second look.
 
 ### 9.3 The true poses (control 2)
 
@@ -274,4 +298,52 @@ the runs need about 40 minutes of the GPU.
   run: no second penalty exists.
 - A plain try takes a candidate by a fixed function of its predicted pose. It is a stand-in for
   new random draws, and the count of failed scenes after it (228 to 261) is the check of that.
+  The function changes with the last bit of a pose. Another device or another batch gives other
+  picks, so a plain try is a valid draw that cannot be made again exactly on another machine.
 - The p values are not corrected for the five bodies. The test of all bodies is the main one.
+- The penalty run and a plain try differ in more than the guidance. A penalty run keeps the
+  draws of the failed attempt until its first changed action; it has another action in 0.29 to
+  0.53 of its steps. A plain try has another action in 0.89 of its steps. The effect of this on
+  the comparison is not measured.
+- A control cost that is smooth and has nothing to do with the task did not run. So the pilot
+  cannot tell a gain of the pull to the door from a gain of any smooth cost.
+- The control file of `car` for the penalty in each scene is from the commit before the key
+  `split`. Its groups are the same.
+
+### 9.6 The review
+
+Two reviewers checked the pilot after the first write-up. Neither saw the report of the other.
+Both had the order to refute.
+
+The first reviewer checked the experiment. What held: a plain try gives the action distribution
+of the baseline rule (the rule `sample` and the search with the random scorer); the test of
+section 9.2 is valid, and an exact count gives the same p values; each number of sections 9.1 to
+9.3 matches the files. What changed in this file:
+
+| Finding | Change |
+|---|---|
+| "In the 43 scenes that at most 1 of the 3 plain tries fixes, the penalty fixes 29" selects the scenes by the outcome of the controls. With no gain the expected count is already 19 of 34 | The sentence is removed |
+| "The penalty adds nothing where the label does not hold" rests on a p value of 0.26, which shows no difference and does not show that none exists | Point 3 of section 9.2 gives a test of the difference (p 0.004) and the gain for each body. `fork`, `reach`, and `diff` drive it; for `omni` and `car` the gain is about equal with and without the label |
+| The result depends on the plain try: p 0.27, 0.0008, and 0.010 against tries 1, 2, and 3. The second look is not corrected | Points 2 and 5 of section 9.2 say so |
+| `diff` and `reach` give 11.7 of the 16.3 scenes | Point 2 says so |
+| "The rest of the retry is a new try" is not measured | Section 6 marks it as a reading |
+| A penalty run keeps the draws of the failed attempt until its first changed action, and a plain try does not | Section 9.5 |
+
+The second reviewer checked the code. What held: the penalty reads the observation row, the wall
+boxes, the sizes, and the poses only, and its columns are the columns of Deliver; the free gap,
+the gripped crate, and the door term agree with the true state of the world over 5 bodies, 48
+scenes, and 120 steps; `--only` lets no label with no penalty into a retry. Its findings:
+
+| Finding | Fix |
+|---|---|
+| A control with `--all` has no scene with no penalty, so its check of the baseline cannot fail | Section 9.1: a control with the rule file of the loop ran for each body. The table of section 7 says so |
+| A plain try changes with the last bit of a pose | Section 9.5 and the text of `reroll_with` say so |
+| A `--split` label with a wrong spelling gave a table with an empty group and no message | The control stops and names the labels |
+| A rule file with a wrong form gave a traceback | The control reads it with the check of the hook and stops with a message |
+| The summary paired controls by the size of a group only | The control file holds its label. The summary refuses controls with another label, another size, a penalty that is off in a scene, or more changed scenes than a group holds |
+| The door term can pull the body into a door jamb | Section 3, limits of the draft. The penalty is not changed |
+| A p value could be 0 | The measured order counts as one draw |
+| A message of the loop spoke of a loop file in a control; the usage text said that no file is made again | Both texts are corrected |
+
+Not changed: `part_of` in `retry_loop.py` has one caller and stays a function, because the other
+form is a function that is defined again inside a branch.

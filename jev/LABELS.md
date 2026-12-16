@@ -1017,9 +1017,12 @@ a draft of Claude, and the list is not frozen (decision 30).
   (`car`), 44 of 57 (`reach`), and 20 of 29 (`fork`). The checks of the loop pass on a retry with
   a real penalty.
 - A plain second try. The same scenes with other random draws and no penalty: 107, 92, and 97
-  of the 142 scenes are fixed. The penalty fixes 16 scenes more than the mean of these (p 0.003).
-  In the 108 failed scenes without `stuck`, the penalty fixes 84 and a plain try 88, 86, and 93.
-  So the gain of the penalty follows the label, and it is small beside the gain of a second try.
+  of the 142 scenes are fixed. The penalty fixes 16 scenes more than the mean of these (p 0.003;
+  against the three tries alone p 0.27, 0.0008, and 0.010). In the 108 failed scenes without
+  `stuck`, the penalty fixes 84 and a plain try 88, 86, and 93. So the gain of the penalty is
+  small beside the gain of a second try. The data agree with a gain that follows the label
+  (p 0.004 for the difference), and they do not show it for each body: for `omni` and `car` the
+  gain is about equal with and without the label.
 - Why "the same draws" (decision 33) does not prevent this. The retry has the draws of the failed
   attempt. The first action that the penalty changes moves the robot, and from that step the same
   draws give other actions. The rest of the retry is a new try.
