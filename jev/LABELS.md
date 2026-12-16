@@ -14,6 +14,8 @@ and three questions on the draft list. The Build baseline of the second machine 
 
 Update of 2026-12-16: section 13 holds the label round with a second hosted model,
 `gemini-decision-2` of Google (decision 40).
+The agreement scenes of Deliver (seeds 5000 to 5007) are recorded for step 5 (section 11.6,
+point 4). No person and no model sees them before the list is accepted.
 
 ## 1. Where this comes from
 
@@ -812,6 +814,12 @@ and Logan; section 10.7 holds the options, and none is ordered.
    occurs in 0.004 of the solved scenes and in 8 of the 25 scenes of `fork` with no label.
 4. Step 5 needs a page of clips of the agreement scenes (seeds 5000 to 5007) with the definitions
    and a form with the labels. It is not made yet.
+   Update of 2026-12-16: the scenes are recorded with the pinned code of Deliver (commit `224ed82`)
+   and the selected rule of each body. The files are `eval_agreement.json` and
+   `scenes_agreement.npz` in the result folder of each body. The share of solved scenes is 0.9878
+   (`omni`), 0.9844 (`diff`), 0.9844 (`car`), 0.9619 (`reach`), and 0.9648 (`fork`). This gives 25,
+   32, 32, 78, and 72 failed scenes, 239 in total. The records stay closed until the list is
+   accepted: no clip is drawn, no test runs on them, and no model gets them.
 5. The penalty of each label (decision 10) follows the list. None is written.
 6. The way of the labelling model after the result of section 11.5: the hosted model with other
    views or questions, facts of single frames with a written rule, or a model of the class that is
