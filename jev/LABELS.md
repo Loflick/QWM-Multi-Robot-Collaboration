@@ -965,7 +965,7 @@ and the reading of each note of both persons is in
 | 1 | [`reach-10`](workshop/notes/deliver_door_s0/reach_10.gif) | A crate is pushed out of its bay and is outside at the end: both forms of `knocks_out` hold |
 | 1 | [`car-07`](workshop/notes/deliver_door_s0/car_07.gif) | A crate leaves its bay and the robot repairs it: only the form "each exit" holds |
 | 1 | [`omni-12`](workshop/notes/deliver_door_s0/omni_12.gif) | Crate 1 leaves its bay at step 39 and is in its bay again at the end |
-| 2 | [`omni-09`](workshop/notes/deliver_door_s0/omni_09.gif) | The test `fumbles` holds from step 113; Logan writes "confused", Munish gives no theme |
+| 2 | [`omni-09`](workshop/notes/deliver_door_s0/omni_09.gif) | The test `fumbles` holds from step 113. The note of Logan has the theme "confused" in the reading of Claude; the note of Munish has no theme |
 | 2 | [`car-08`](workshop/notes/deliver_door_s0/car_08.gif) | One long grip: the test `fumbles` does not hold |
 | 3 | [`fork-01`](workshop/notes/deliver_door_s0/fork_01.gif), [`fork-02`](workshop/notes/deliver_door_s0/fork_02.gif) | No label of the draft holds, and both persons give the same account |
 
