@@ -230,16 +230,17 @@ def label_attempt(scenes: dict, keys: list[str], attempt: int, order: list[str],
     return len(ask)
 
 
-def check_evaluation(retry: int, result_file: str, rules_file: str, want: dict, active: list[str]) -> dict:
-    """Return the evaluation of a retry. Stop when it did not run with the arguments and the rule file of this retry."""
-    remove = f"Remove the evaluation and the record of this retry, then {AGAIN}."
+def check_evaluation(what: str, result_file: str, rules_file: str, want: dict, active: list[str]) -> dict:
+    """Return the evaluation of `what` ("retry 1", or a control). Stop when it did not run with these arguments and
+    this rule file, or when its penalty was on in other scenes than `active`."""
+    remove = f"Remove the evaluation and the record of {what}, then {AGAIN}."
     result = load_json(result_file, ["args", "per_batch_success"], stop, AGAIN)
     held = result["args"] if isinstance(result["args"], dict) else {}
     wrong = [f"{key} is {held.get(key)!r} and not {value!r}" for key, value in want.items() if held.get(key) != value]
     if result.get("rules_sha256") != sha256(rules_file):
         wrong.append("it did not run with the rule file that is on the disk now")
     if wrong:
-        stop(f"The evaluation {result_file} is not the evaluation of retry {retry}: {'; '.join(wrong)}. Nothing more ran. {remove} "
+        stop(f"The evaluation {result_file} is not the evaluation of {what}: {'; '.join(wrong)}. Nothing more ran. {remove} "
              "When the new evaluation differs in the same way, the defaults of scripts/evaluate.py are not the ones of the "
              "baseline: record the baseline again with this code, then start a loop with another name.")
     try:
@@ -248,7 +249,7 @@ def check_evaluation(retry: int, result_file: str, rules_file: str, want: dict, 
     except (KeyError, TypeError):
         stop(f"The evaluation {result_file} has no counter active_steps of the hook. Nothing more ran. {remove}")
     if seen != set(active):
-        stop(f"The evaluation {result_file} had a penalty on in {len(seen)} scenes, and the rule file of retry {retry} "
+        stop(f"The evaluation {result_file} had a penalty on in {len(seen)} scenes, and the rule file of {what} "
              f"names {len(active)}; {len(seen ^ set(active))} scenes differ. Nothing more ran. {remove}")
     return result
 
@@ -311,7 +312,7 @@ def run_loop(folder: str, name: str, setting: dict, order: list[str], label_fn, 
                 log(f"retry {retry}: {len(active)} scenes with a penalty")
                 attempt_fn(retry, os.path.join("results", rules_name), eval_name)
             want = {**setting["eval_args"], "rules": os.path.join("results", rules_name)}
-            result = check_evaluation(retry, result_file, rules_file, want, active)
+            result = check_evaluation(f"retry {retry}", result_file, rules_file, want, active)
             record = record_of(retry)[1]
             check_record(retry, record_file, record, result, base)
             # The identity on the real run: a scene repeats the attempt whose penalties it has.
@@ -371,10 +372,10 @@ def rule_of(args: dict) -> str:
          f"{args.get('scorer')!r}. They name no rule of {', '.join(RULES)}. Nothing ran.")
 
 
-def hook_flags(hook: dict) -> list[str]:
+def hook_flags(hook: dict, source: str = "model") -> list[str]:
     value_key = VALUE_OF[hook["weight_form"]]
-    flags = ["--hook", "--source", "model", "--motion", hook["motion"], "--lookahead", str(hook["lookahead"]),
-             "--weight-form", hook["weight_form"], "--" + value_key, str(hook[value_key])]
+    flags = ["--hook", "--source", source, *(["--motion", hook["motion"]] if source == "model" else []),
+             "--lookahead", str(hook["lookahead"]), "--weight-form", hook["weight_form"], "--" + value_key, str(hook[value_key])]
     if hook["extra_candidates"] is not None:
         flags += ["--extra-candidates", str(hook["extra_candidates"])]
     return flags
@@ -428,16 +429,19 @@ def baseline_args(folder: str) -> dict:
     return args
 
 
-def prepare(a) -> tuple:
-    """Check the arguments and the body folder. Return what run_loop needs."""
-    if not re.fullmatch(r"[a-z0-9_]+", a.name):
-        stop(f"The loop name is {a.name!r}. Nothing ran. Use small letters, digits, and the underscore.")
-    if a.retries < 1:
-        stop(f"--retries is {a.retries}. Nothing ran. Give 1 or more.")
-    hook = hook_values(a)
+def need_motion(a) -> None:
+    """Stop when --motion is not a file below the body folder."""
+    if a.motion is None:
+        stop("The source model needs --motion. Nothing ran. Give the motion file, relative to the body folder.")
     if os.path.isabs(a.motion) or not os.path.isfile(os.path.join(a.folder, a.motion)):
         stop(f"The motion file {a.motion} is not a file below the body folder {a.folder}. Nothing ran. Give its path "
              "relative to the body folder. Make it with readout.py <body folder> <out.json> --eval eval_development.")
+
+
+def body_setting(a) -> tuple:
+    """Check the hook values and the body folder. Return the hook values, the Python, the settings of the run,
+    the arguments of the baseline evaluation, and the action rule."""
+    hook = hook_values(a)
     python = os.environ.get("QWM_PYTHON") or stop("Set QWM_PYTHON to the Python of the QWM environment. Nothing ran.")
     env_file = os.path.join(a.folder, "run.env")
     if not os.path.exists(env_file):
@@ -449,6 +453,17 @@ def prepare(a) -> tuple:
         stop(f"--extra-candidates is for the rules sample and mean, and this body acts with {rule}. Nothing ran. Leave it out.")
     if rule in ("sample", "mean") and a.extra_candidates is None:
         stop(f"This body acts with the rule {rule}, which needs --extra-candidates. Nothing ran. This value has no default.")
+    return hook, python, settings, args, rule
+
+
+def prepare(a) -> tuple:
+    """Check the arguments and the body folder. Return what run_loop needs."""
+    if not re.fullmatch(r"[a-z0-9_]+", a.name):
+        stop(f"The loop name is {a.name!r}. Nothing ran. Use small letters, digits, and the underscore.")
+    if a.retries < 1:
+        stop(f"--retries is {a.retries}. Nothing ran. Give 1 or more.")
+    hook, python, settings, args, rule = body_setting(a)
+    need_motion(a)
     make_source, order = SOURCES[a.labels]
     label_fn = make_source(TASK)
     if a.only:

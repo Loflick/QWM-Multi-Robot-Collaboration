@@ -345,7 +345,7 @@ def test_prepare_refuses_a_bad_argument_or_folder(tmp_path, monkeypatch):
         ({"motion": "results/none.pt"}, "is not a file below the body folder"),
         ({"motion": os.path.join(folder, "results", "motion.pt")}, "is not a file below the body folder"),
         ({"extra_candidates": 8}, "--extra-candidates is for the rules sample and mean"),
-        ({"folder": str(tmp_path / "none"), "motion": "x"}, "is not a file below the body folder"),
+        ({"folder": str(tmp_path / "none"), "motion": "x"}, "run.env does not exist"),
     ]:
         with pytest.raises(LoopError, match=words):
             retry_loop.prepare(cli(**{"folder": folder, **changes}))
