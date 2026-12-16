@@ -124,6 +124,25 @@ evaluation hold the planner calls of each scene.
   hook. Without the flag the script records a baseline only, as before.
 - `tests/test_retry_loop.py`: the chain logic with a stand-in for the evaluation.
 
+The GPU check (2026-12-16, the RTX 5090 of the first machine, the code of commit 5fade97, copies
+of the baseline folders of `car` and `diff`). The check ran `readout.py --eval eval_development`
+for the motion file, then one retry with an empty rule file through the code of the loop: the
+evaluation with the hook (the motion model as source, 2 steps of look-ahead, the weight form
+`rank` with a tolerance of 0; 8 extra candidates for `diff`), and its record with `--hook-run`.
+
+| Body | Rule | Scenes of 2,048 with another outcome than the baseline evaluation | Record of the retry against the baseline record |
+|---|---|---|---|
+| `car` | `search_random` | 0 | 0 outcomes and 0 lengths differ |
+| `diff` | `sample` | 0 | 0 outcomes and 0 lengths differ |
+
+So the record of a retry works on the GPU, and the code of today repeats the baseline of commit
+224ed82 scene by scene for these two bodies. The check also found one defect, which is fixed: the
+loop refused the baseline records of Deliver, because they come from before the task seam and
+hold no task name.
+
+No retry with an active penalty has run on the GPU. Checks 2 to 4 of section 6 ran with the
+stand-in only.
+
 Not built:
 
 - The penalties. `penalties_of("deliver")` is empty until the label list is accepted.
