@@ -1,6 +1,6 @@
 """Run one evaluation of a workshop run again and keep each scene, step by step.
 
-Usage: record_scenes.py <run folder of one body> [--eval eval_depth2] [--allow-diff]
+Usage: record_scenes.py <run folder of one body> [--eval eval_depth2] [--allow-diff] [--hook-run]
 The run folder is one body folder of first_run.sh, for example <WS_OUT>/car_s0. The script reads
 the settings from run.env and the arguments from the saved evaluation results/<eval>.json, so the
 record uses the scenes, the checkpoint, and the action rule of that evaluation. It writes
@@ -12,6 +12,10 @@ the state of each frame (with the kit parts of the task and each task tensor as 
 outcome of each scene (success, failed, final_<name>), and the task, the gates, and the mover radius.
 The script stops and writes no record when a scene has another outcome than in the saved evaluation,
 unless --allow-diff is given.
+Without --hook-run the script records a baseline: it refuses a saved evaluation that ran with the
+planner hook. With --hook-run it records a retry (jev/design/RETRY_LOOP.md): the saved evaluation
+must have the hook on with the motion model as source, and the record runs the same hook. Such a
+record holds hook = 1.
 """
 import argparse
 import dataclasses
@@ -131,8 +135,10 @@ def stop(message):
     sys.exit(f"record_scenes.py: {message} No record is written.")
 
 
-def load_inputs(run, name):
-    """Return the settings, the saved evaluation, and the checkpoint path. Stop when one is missing."""
+def load_inputs(run, name, hook_run=False):
+    """Return the settings, the saved evaluation, and the checkpoint path. Stop when one is missing.
+
+    hook_run says which kind of evaluation the caller records: a retry with the planner hook, or a baseline."""
     if not name.startswith("eval_") or os.sep in name or name.endswith(".json"):
         stop(f"--eval takes the name of a result file with no folder and no ending, for example eval_depth2. Got {name!r}.")
     env_file = os.path.join(run, "run.env")
@@ -145,13 +151,32 @@ def load_inputs(run, name):
         stop(f"The file {env_file} does not name the workshop world and a body.")
     if saved["args"]["wm"] != "trained":
         stop("The saved evaluation used a random world model. This script does not record that control.")
-    if saved["args"].get("hook"):
-        stop(f"The saved evaluation {eval_file} ran with the planner hook. This script records a baseline only. "
-             "Give the result file of a run with no --hook.")
+    if saved["args"].get("hook") and not hook_run:
+        stop(f"The saved evaluation {eval_file} ran with the planner hook, so it is not a baseline. "
+             "Give the result file of a run with no --hook, or give --hook-run to record a retry.")
+    if hook_run and not saved["args"].get("hook"):
+        stop(f"The saved evaluation {eval_file} ran with no planner hook, and --hook-run records a retry. "
+             "Give the result file of a run with --hook, or leave --hook-run out.")
+    if hook_run and saved["args"].get("source") != "model":
+        stop(f"The saved evaluation {eval_file} used the pose source {saved['args'].get('source')!r}. Source C refuses "
+             "the world of a record, so this script records a retry with --source model only.")
     ckpt = os.path.join(run, saved["args"]["ckpt"])
     if not os.path.exists(ckpt):
         stop(f"The checkpoint {ckpt} does not exist. Train this body again with first_run.sh.")
     return settings, saved, ckpt
+
+
+def retry_hook(parser, args, run, ckpt, policy, dev):
+    """Return make_hook(batch, seed, env) of a saved evaluation with the hook.
+
+    The evaluation ran in the body folder, so its paths are relative to that folder."""
+    from evaluate import planner_hook  # scripts/evaluate.py: one definition of how the arguments make a hook
+
+    paths = {"ckpt": ckpt, "motion": os.path.join(run, args["motion"]), "rules": os.path.join(run, args["rules"])}
+    try:
+        return planner_hook(parser, argparse.Namespace(**{**args, **paths}), policy, dev)
+    except (OSError, ValueError) as err:  # Refusal is a ValueError; a missing or cut file is an OSError
+        stop(f"The hook of the saved evaluation did not start: {err}")
 
 
 def git(*args):
@@ -183,8 +208,10 @@ def main():
     p.add_argument("--eval", default="eval_depth2", help="the saved evaluation in results/, with no ending")
     p.add_argument("--allow-diff", action="store_true",
                    help="write the record also when a scene has another outcome than in the saved evaluation")
+    p.add_argument("--hook-run", action="store_true",
+                   help="record a retry: the saved evaluation ran with the planner hook and --source model")
     cli = p.parse_args()
-    settings, saved, ckpt = load_inputs(cli.run, cli.eval)
+    settings, saved, ckpt = load_inputs(cli.run, cli.eval, cli.hook_run)
     present = check_code(settings)
     # common.py reads QWM_SIM at import, so the settings of the run go into the environment first.
     for key in ("QWM_SIM", "QWM_BODY", "QWM_WS_OPTS"):
@@ -212,13 +239,15 @@ def main():
     cfg = WorkshopConfig()
     cfg = dataclasses.replace(cfg, **parse_opts(cfg, settings.get("QWM_WS_OPTS", "")))
     body = settings["QWM_BODY"]
+    make_hook = retry_hook(p, args, cli.run, ckpt, policy, dev) if cli.hook_run else None
 
     parts = {}
     for i in range(args["batches"]):
         seed = args["seed"] + i
         torch.manual_seed(seed)  # as qwm.evaluate.evaluate does
         env = RecordingEnv(clamp_envs(args["envs"], False), body=body, device=dev, cfg=cfg, seed=seed)
-        result = run_batch(agent, env, belief_cfg, policy, scfg, cfg.horizon)
+        hook = None if make_hook is None else make_hook(i, seed, env)
+        result = run_batch(agent, env, belief_cfg, policy, scfg, cfg.horizon, hook)
         success = torch.tensor(result["per_env_success"], dtype=torch.bool)
         for key, value in collect(env, success, seed).items():
             parts.setdefault(key, []).append(value)
@@ -238,7 +267,7 @@ def main():
     part = out[: -len(".npz")] + f".tmp{os.getpid()}.npz"
     np.savez_compressed(
         part, **data, **world_keys(env), saved_success=before, walls=env.walls.cpu().numpy(), body=body, depth=args["depth"],
-        policy=args["policy"], scorer=args["scorer"], first_seed=args["seed"],
+        policy=args["policy"], scorer=args["scorer"], first_seed=args["seed"], hook=int(cli.hook_run),
         opts=settings.get("QWM_WS_OPTS", ""), commit=settings.get("commit", ""), record_commit=present, train_seed=settings.get("SEED", ""),
         arena_half=cfg.arena_half, crate_radius=cfg.crate_radius, bay_tol=cfg.bay_tol,
         pillar_radius=cfg.pillar_radius, tow_link=cfg.tow_link, dt=cfg.dt,

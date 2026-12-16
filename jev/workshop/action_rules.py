@@ -41,17 +41,18 @@ def stop(message):
     sys.exit(f"action_rules.py: {message} No summary is written.")
 
 
-def run_rule(folder, settings, rule, name, args, seed, python, stop=stop):
+def run_rule(folder, settings, rule, name, args, seed, python, stop=stop, extra=()):
     """Evaluate the body of `folder` with one rule on the scenes from `seed`. Return the result path.
 
     `args` holds the checkpoint and the size of a saved evaluation. An evaluation whose result file
-    exists does not run again."""
+    exists does not run again. `extra` holds more arguments of scripts/evaluate.py, for a retry with
+    the planner hook."""
     path = os.path.join(folder, "results", name)
     if os.path.exists(path):
         return path
     log = os.path.join(folder, "results", "logs", name.replace(".json", ".log"))
     command = [python, os.path.join(ROOT, "scripts", "evaluate.py"), "--ckpt", args["ckpt"], "--envs", str(args["envs"]),
-               "--batches", str(args["batches"]), "--seed", str(seed), "--out", os.path.join("results", name), *RULES[rule][1]]
+               "--batches", str(args["batches"]), "--seed", str(seed), "--out", os.path.join("results", name), *RULES[rule][1], *extra]
     env = {**os.environ, "PYTHONPATH": ROOT, **{k: settings.get(k, "") for k in ("QWM_SIM", "QWM_BODY", "QWM_WS_OPTS")}}
     print(f"{os.path.basename(folder)}: evaluate with the rule {rule} on the scenes from seed {seed}", flush=True)
     with open(log, "w") as out:
