@@ -487,6 +487,9 @@ jev/workshop/record_scenes.py, class RecordingEnv:
 - failure_page.py and notes_page.py stay tools of Deliver. load_record stops with a message for a
   record whose task (key "task", absent means deliver) is not deliver. A page of clips from the
   camera is a later step.
+- Update of 2026-12-16: with `--hook-run` the tool records an evaluation that ran with the planner
+  hook (a retry, RETRY_LOOP.md). Such a record holds hook = 1. A baseline record holds hook = 0,
+  and a record from before this date has no key hook.
 
 ## 10. Task selection and errors at the edge
 

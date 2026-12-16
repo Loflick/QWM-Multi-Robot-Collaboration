@@ -15,6 +15,8 @@ and three questions on the draft list. The Build baseline of the second machine 
 Update of 2026-12-16: section 13 holds the label round with a second hosted model,
 `gemini-decision-2` of Google (decision 40). Munish then took this model as the labelling model
 (decision 41).
+The code of the fast loop is built (`design/RETRY_LOOP.md`). It needs no label list. It runs no
+retry on a real body before a label has a penalty.
 The agreement scenes of Deliver (seeds 5000 to 5007) are recorded for step 5 (section 11.6,
 point 4). No person and no model sees them before the list is accepted.
 
@@ -384,6 +386,14 @@ In the order in which the build needs them:
     a fixed end? (Found by the review; its effect is not measured.)
 
 What the code does not have yet for these. Each is build work that follows a decision above.
+
+Update of 2026-12-16: the list below is the state of 2026-12-12. Since then the camera draws many
+scenes at once (`design/CAMERA.md`), the record holds the action, the planner has a place for a
+penalty (`design/PLANNER_HOOK.md`), and the fast loop has its code (`design/RETRY_LOOP.md`:
+`workshop/retry_loop.py` labels a failed scene, retries it with the penalties of its labels and
+the same draws, and labels a failed retry again). Still missing: the penalty of each label, the
+labelling model as the label source of the loop, the data path for practice, and a start of a
+scene from a state inside it.
 
 - A renderer of the workshop world for many scenes at once. `jev/workshop/failure_page.py` draws one
   scene at a time for a person. `perception/render.py` draws the old team scene.
