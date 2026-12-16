@@ -159,6 +159,10 @@ So the record of a retry works on the GPU, and the code of today repeats the bas
 loop refused the baseline records of Deliver, because they come from before the task seam and
 hold no task name.
 
+After the review fixes the check ran again with the code of commit 82eb1df, through the checks of
+the loop on the real files: checks 1 to 3 pass for both bodies, and 0 of 2,048 scenes differ from
+the baseline in outcome or length.
+
 No retry with an active penalty has run on the GPU. Checks 2 to 5 of section 6 ran with the
 stand-in only.
 
