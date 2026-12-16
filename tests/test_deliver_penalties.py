@@ -7,7 +7,7 @@ import torch
 
 from jev.workshop import deliver_labels
 from jev.workshop.deliver_penalties import MARGIN_M, door_term, free_gap, held_crate, pillars_of, stuck
-from jev.workshop.hook import SceneView, SimSource, penalties_of, reroll, scene_view
+from jev.workshop.hook import CONTROLS, SceneView, SimSource, penalties_of, scene_view
 from qwm.workshop import BODIES, WorkshopConfig, WorkshopEnv, rotate
 
 DOOR = dataclasses.replace(WorkshopConfig(), layout="door", num_pillars=2, arena_half=5.0)
@@ -150,12 +150,13 @@ def test_the_penalty_picks_the_move_along_the_wall_to_the_door_with_the_true_pos
 
 
 def test_the_task_deliver_has_the_penalty_stuck_and_each_task_has_the_controls():
-    assert penalties_of("deliver") == {"stuck": stuck, "reroll": reroll}
-    assert penalties_of("cook") == {"reroll": reroll}
+    assert penalties_of("deliver") == {"stuck": stuck, **CONTROLS} and sorted(CONTROLS) == ["reroll", "reroll_2", "reroll_3"]
+    assert penalties_of("cook") == CONTROLS
     assert isinstance(view_of(world()), SceneView)
 
 
 def test_the_control_reroll_takes_each_candidate_about_as_often_and_reads_no_generator():
+    reroll = CONTROLS["reroll"]
     poses = torch.rand(4000, 9, 2, 3, generator=torch.Generator().manual_seed(0)) * 6 - 3
     state = torch.get_rng_state()
     cost = reroll(None, poses, None)
@@ -165,3 +166,5 @@ def test_the_control_reroll_takes_each_candidate_about_as_often_and_reads_no_gen
     assert picks.min() > 350 and picks.max() < 540  # 444 for each candidate with an even pick
     near = poses[:, :1] + torch.rand(4000, 9, 2, 3, generator=torch.Generator().manual_seed(1)) * 0.02  # candidates 2 cm apart
     assert torch.bincount(reroll(None, near, None).argmin(dim=1), minlength=9).min() > 350
+    other = CONTROLS["reroll_2"](None, poses, None).argmin(dim=1)  # another phase gives other picks
+    assert 300 < (other == cost.argmin(dim=1)).sum() < 600  # 444 equal picks by chance
