@@ -3,6 +3,10 @@
 Status: Route, Cook, and Deliver are measured (section 6). Sections 1 to 5 were written before the first
 run (commit `10df557`). Fetch and Build run on the second machine and are not measured yet.
 
+The claim changed after these runs (`LABELS.md` decision 44: the speed of the training). The robots here
+had ended their training, so the result does not speak about the new claim. The run of section 7 is on
+hold.
+
 ## 1. The question
 
 The pilot on Deliver shows that a plain second try solves most failed scenes (`STUCK_PILOT.md`

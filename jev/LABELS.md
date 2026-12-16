@@ -26,6 +26,9 @@ second try beside it, and the room for the loop on Deliver is small.
 Plain second tries ran on Route and Cook also (decision 43, `design/SECOND_TRY.md`). Of 73 failed scenes
 of Route none fails three plain tries, and of 150 of Cook 13 do. No task measured so far has room for a
 retry of the same scene. Fetch and Build are open.
+Munish then changed the claim to the speed of the training (decision 44). The design is
+`design/FASTER_TRAINING.md`. The numbers of the pilot and of the plain second tries are of robots whose
+training ended, so they do not speak about this claim.
 
 ## 1. Where this comes from
 
@@ -65,7 +68,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 9 | A person in the loop | A person selects the label when the labeller is unsure, from the list only. | "Yes to that, but only from the label list." |
 | 10 | The penalty of a label | Written once for the task, in terms of the task objects. | "Once for the task." |
 | 11 | The life of a rule | Off after the retry. A rule file with evidence decides what stays. | "Off after retry"; "I like this rule file." |
-| 12 | The claim | The robot ends at a higher success than training alone gives. | "3" (of three sentences that Claude offered) |
+| 12 | The claim | The robot ends at a higher success than training alone gives. **Replaced by decision 44 on 2026-12-16.** | "3" (of three sentences that Claude offered) |
 | 13 | The scope | A full grid of 5 long tasks and 5 robots. | "5 long horizon tasks with 5 different robots. Moving things, navigating spaces, cooking/building things?"; "full grid with five robots that can each do every task" |
 | 14 | The camera of the labeller | Fixed, on the scene. | "Fixed camera on scene" |
 | 15 | What the robot plans with | Its own learned model, not a copy of the simulator. | "So we should do the robot's owned learned guess answers then right?" |
@@ -97,6 +100,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 41 | The labelling model is `gemini-decision-2` | The model `gemini-decision-2` of Google is the labelling model, in place of the hosted Jev model of decision 36. It is a model of the Jev class, so decision 35 holds. | "Let's go with decision 2." (2026-12-16. The answer to the line of Claude of the same day: "Which hosted model goes on as the labeller. My lean is `gemini-decision-2`, with one yes or no question per label." Claude reads "decision 2" as the name of the model. The form of the question, one yes or no question for each label, is the lean of Claude; Munish did not name it in his own words.) |
 | 42 | A pilot of the loop starts before the list is final; Logan audits the open questions | The fast loop runs as a pilot on development scenes with the label `stuck` and a draft penalty of Claude (the proposal of Claude of 2026-12-16). The experiments wait. Logan audits the three questions of section 12.4 and decides them. The reading "start the loop" as the go for that pilot is of Claude. | "Give me the link to the questions. I'll let logan audit and decide. Start the loop now, we can wait a little on experiments." (2026-12-16) |
 | 43 | The share of failures that stay failed on a plain second try is measured for the other tasks | Route and Cook run on the first machine, and Fetch and Build on the second machine, with no label and no penalty (`jev/design/SECOND_TRY.md`). Munish holds back the other proposal of the same list: a plain second try is not yet the comparison of each loop number, so section 5 stays as it is. | "Do 2. Don't do one 1 yet." (2026-12-16, the answer to the decisions 1 and 2 in the report of Claude on the pilot) |
+| 44 | The claim is the speed of the training | The robot reaches the same success with less training when labels are in use. This replaces decision 12. Labels act during the training, and the runs on robots whose training ended do not test the claim. | "The whole point of the labels is to expedite the training process though." and, to the question if this claim replaces decision 12: "So yes I agree they can train to "completion" but how quickly is the goal." (2026-12-16) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -156,6 +160,9 @@ Proposals of Claude (not decided):
 - The labeller of a task trains on four robots and is tested on the fifth. This tests decision 6.
 
 ## 5. What the claim needs (proposal of Claude)
+
+This section was written for decision 12. Decision 44 replaced that claim, and
+`design/FASTER_TRAINING.md` sections 4 and 5 hold the comparison and the measure for the new one.
 
 The claim is decision 12. E0b is the warning: a gap that a longer training removes is not a result.
 
