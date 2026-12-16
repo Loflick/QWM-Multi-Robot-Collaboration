@@ -100,8 +100,10 @@ def parse_opts(obj, text: str) -> dict:
     return out
 
 
-def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, device: str = "cuda"):
-    """Build the task on the simulator named by the QWM_SIM environment variable (2d, mjlab, or workshop)."""
+def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, device: str = "cuda", world=None):
+    """Build the task on the simulator named by the QWM_SIM environment variable (2d, mjlab, or workshop).
+
+    `world` is a subclass of WorkshopEnv to build in its place, for the workshop only."""
     n = clamp_envs(num_envs, training)
     if SIM == "workshop":
         from qwm.workshop import WorkshopConfig, WorkshopEnv
@@ -120,7 +122,9 @@ def make_env(num_envs: int, seed: int, training: bool, team: str | None = None, 
             raise ValueError("QWM_ENV_OPTS has no effect on the workshop world. Use QWM_WS_OPTS, or remove it.")
         ws = WorkshopConfig()
         ws = dataclasses.replace(ws, **parse_opts(ws, os.environ.get("QWM_WS_OPTS", "")))
-        return WorkshopEnv(n, body=body, device=device, cfg=ws, seed=seed)
+        return (world or WorkshopEnv)(n, body=body, device=device, cfg=ws, seed=seed)
+    if world is not None:
+        raise ValueError(f"The world {world.__name__} needs QWM_SIM=workshop, got {SIM}. Nothing ran.")
     if SIM == "mjlab" and env_config().num_movers:
         raise ValueError("The mover option exists on the 2D simulators only. Set QWM_SIM=2d, or remove num_movers.")
     if SIM == "mjlab" and env_config().object_record:

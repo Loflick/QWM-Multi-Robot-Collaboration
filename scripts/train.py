@@ -55,6 +55,10 @@ def main() -> None:
     p.add_argument("--out", default="belief")
     p.add_argument("--message-record", action="store_true",
                    help="the message carries the object record, moved forward by its age; needs QWM_ENV_OPTS=object_record=true")
+    p.add_argument("--practice", choices=["none", "retry", "label"], default="none",
+                   help="a failed scene comes back to its row: with no change (retry), or with the penalties of its labels "
+                        "(label); see jev/design/FASTER_TRAINING.md")
+    p.add_argument("--retries", type=int, default=3, help="with --practice: the retries of one failed scene")
     p.add_argument("--smoke", action="store_true")
     args = p.parse_args()
     if args.smoke:
@@ -70,8 +74,17 @@ def main() -> None:
         p.error(f"--stop-min must be 0 or more and below 1, got {args.stop_min}.")
     if args.stop_gain <= 0:
         p.error(f"--stop-gain must be above 0, got {args.stop_gain}.")
+    if args.practice != "none" and args.collect_depth >= 0:
+        p.error("--practice works with sampled actions, not with --collect-depth. Nothing ran. Leave one out.")
     dev = setup(args.seed)
-    env = make_env(args.envs, args.seed, training=True, team=args.team, device=dev)
+    practice = None
+    if args.practice == "none":
+        env = make_env(args.envs, args.seed, training=True, team=args.team, device=dev)
+    else:
+        from jev.workshop.practice import Practice, RetryWorld
+
+        env = make_env(args.envs, args.seed, training=True, team=args.team, device=dev, world=RetryWorld)
+        practice = Practice(args.practice, args.retries, env)
     types = env.types
     # The full observation is stored only for the centralized run. The ring holds at most 4096
     # rows per env, about one million transitions at 256 envs, as the design states.
@@ -92,6 +105,8 @@ def main() -> None:
                          "collect it with the same QWM_ENV_OPTS")
     belief_cfg = BeliefConfig(lag=args.lag)
     runner = Runner(env, online, belief_cfg, agent.nets, args.obs)
+    if practice is not None:
+        practice.attach(agent.nets, online, belief_cfg, args.seed)
     collect_search = SearchConfig(depth=args.collect_depth) if args.collect_depth >= 0 else None
     log_path = f"results/train_{args.out}.jsonl"
     os.makedirs("results", exist_ok=True)
@@ -105,18 +120,21 @@ def main() -> None:
     metrics: dict[str, float] = {}
     for step in range(args.steps):
         policy = "search" if collect_search is not None and step > GUARD else "sample"
-        out = runner.step(policy, search_cfg=collect_search)
+        out = runner.step(policy, search_cfg=collect_search, hook=None if practice is None else practice.hook)
         ep_success += int(out["info"]["success"].sum())
         ep_count += int((out["terminated"] | out["truncated"]).sum())
         if step > GUARD:
             for _ in range(args.utd):
                 metrics = agent.update(offline, online)
+        if practice is not None:
+            practice.after_step()
         if (step + 1) % args.eval_every == 0 or step + 1 == args.steps:
             ev = evaluate(agent, lambda s: make_env(args.eval_envs, s, False, args.team, dev),
                           belief_cfg, args.eval_policy, None, batches=2, seed=args.eval_seed)
             row = {"step": step + 1, "transitions": (step + 1) * env.num_envs,
                    "train_success": ep_success / max(ep_count, 1), "eval_success": ev["success"],
-                   "eval_length": ev["length_on_success"], "wall_min": (time.time() - t0) / 60, **metrics}
+                   "eval_length": ev["length_on_success"], "wall_min": (time.time() - t0) / 60, **metrics,
+                   **({} if practice is None else practice.report())}
             ep_success, ep_count = 0, 0
             log.write(json.dumps(row) + "\n")
             log.flush()

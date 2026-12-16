@@ -1,7 +1,6 @@
 # Labels that shorten the training (2026-12-16)
 
-Status: design. Nothing is built and nothing ran. Section 8 holds the one decision that the build
-waits for.
+Status: built, and the pilot runs (sections 8 and 9). Sections 1 to 7 were written before the build.
 
 ## 1. The question
 
@@ -101,8 +100,27 @@ A runs again with the new code.
 - How much the steps to 0.90 change from seed to seed is not known. Three seeds show a large effect
   only. The pilot decides if more seeds and bodies are worth the time. It is not a result for the paper.
 
-## 8. Open for Munish
+## 8. The build (2026-12-16)
 
-Decision 3 says that a failure becomes training data after three failed retries with the label. In
-this method each attempt is training data at once, and the corrected attempts are the ones that
-matter. The proposal of Claude: replace decision 3 with step 5 of section 3.
+Munish gave the go and replaced decision 3 (`LABELS.md` decision 45).
+
+- `jev/workshop/practice.py`: the world with retries, the motion model that trains along, and the counts.
+  `scripts/train.py --practice {none,retry,label}` uses it. The arms A, B, and C are these three values.
+- `jev/workshop/practice_runs.sh` runs the trainings, and `jev/workshop/practice_summary.py` gives the
+  measures of section 5.
+- The exact written tests label the failures. Only `stuck` has a penalty. The other labels are counted.
+
+Checks before the pilot, on the GPU with `reach` on Deliver and seed 0:
+
+- `--practice none` gives the log of the plain baseline digit for digit in its first 1,000 steps. So the
+  saved baseline of seed 0 is arm A of seed 0.
+- The motion model is below its limits (0.05 m and 0.08 m) before step 1,000 and has an error of 0.026 m
+  and 0.038 m at step 2,000. Another body needs its own check.
+- Arm C takes about 8% more time for each step than arm A.
+- In the first 2,000 steps only 1 to 5 of about 256 to 512 failures in 500 steps have the label `stuck`.
+  So the penalty acts late in the training. If `stuck` stays rare, arm C is almost arm B, and the pilot
+  cannot show a gain of the label. The log counts this.
+
+## 9. Results
+
+The pilot runs.
