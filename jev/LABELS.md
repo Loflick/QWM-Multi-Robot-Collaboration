@@ -12,6 +12,9 @@ list with written tests, and the result of the labelling model on that draft. Th
 Update of 2026-12-15: the notes of Munish are in. Section 12 holds the two sets of notes together
 and three questions on the draft list. The Build baseline of the second machine is in (section 10.6).
 
+Update of 2026-12-16: section 13 holds the label round with a second hosted model,
+`gemini-decision-2` of Google (decision 40).
+
 ## 1. Where this comes from
 
 E0b of `DESIGN.md` shows that a team that trains at a delay learns the delay itself, given enough
@@ -78,6 +81,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 37 | The Build baseline runs on the second machine | Munish sent the run message for the plain baseline of Build to Logan. Commit 6541582, the settings of the Deliver baseline, results to `jev-logan` under `jev/workshop/results/build_plain_s0/`. The run starts after the Fetch run on that machine. | "Sent to him. Still waiting on that first batch plus labels." (2026-12-13. The first batch is the Fetch results of Logan. The labels are the clip notes of Munish and Logan.) |
 | 38 | The next test of the labelling model waits for the label list | The trail picture (the path of the robot drawn into one frame, `jev/design/JEV_PROBE.md`) and the label question are scored in one round, when the label list exists. The trail view is built; no request with it is sent before. | "You can score the trail test but I think we should just wait for the labels and do it in one swoop." (2026-12-13, the answer of Munish to the offer of Claude to run the trail test at once.) |
 | 39 | The steps after the baseline of Fetch and Build run on the second machine | Munish sent the message for these steps to Logan: the action rule of each body (`action_rules.py`) and the development scenes (`rule_scenes.py`) for Fetch (commit cb8ba6a) and for Build (commit 6541582), each in its own checkout, with no code change. The rules file and each `eval_development.json` go to `jev-logan` under `jev/workshop/results/fetch_plain_s0/` and `build_plain_s0/`. The checkpoints and the records of the scenes stay on that machine. | "I sent him that message." (2026-12-15. The message is in the report of Claude of the same day.) |
+| 40 | A second labelling model is tested | The model `gemini-decision-2` of Google (the Decisions API, released on 2026-12-15) gets the label round of decision 38 in place of the hosted Jev model: the same clips, the same questions, and the same scores. It is a model of the same class (yes or no and choice questions with a probability, and no written answer), so decision 35 holds. Decision 36 is not withdrawn: which model is the labeller after the test is open. | "this is an api key for gemini decision 2. I want to test this in place of Jev." (2026-12-15. The key is not in the repository. The result is in section 13.) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -923,3 +927,34 @@ of section 11.3:
 
 After the answers: step 5 (both persons label fresh clips of the agreement scenes with the
 definitions), step 6 (freeze), and then the penalty of each label.
+
+## 13. A second labelling model: `gemini-decision-2` (2026-12-16)
+
+Decision 40. `jev/design/JEV_PROBE.md`, section "The label round with `gemini-decision-2`", holds
+the method and each table. The clips, the questions, and the true answers are those of section
+11.5: the 250 failed development scenes of the five bodies, and the draft tests of section 11.3.
+The model is `gemini-decision-2` of Google as it comes, released on 2026-12-15.
+
+- The label as a Choice, with 8 frames: right in 0.640 of the clips (the Jev model 0.484; a guess
+  of `stuck` for each clip 0.548). On the same clips the difference to the Jev model is 0.156, with
+  a 95 percent interval of 0.084 to 0.232. The balanced accuracy is 0.482.
+- One yes or no question for each label, with 8 frames: AUC 0.93 for `stuck`, 0.86 for
+  `knocks_out`, 0.71 for `fumbles` (the Jev model: 0.87, 0.76, 0.68). The gain is clear for `stuck`
+  and `knocks_out`, and not for `fumbles`.
+- The model picks "none of these" in 27 clips, and 14 of them have no label. The Jev model picked
+  it in 1 clip.
+- 16 frames give no clear gain over 8 frames. The trail picture is the worst view again.
+- Cost: $0.90 for 1,000 requests at the price of the paid tier. A request takes about 1 s.
+
+So `gemini-decision-2` is the better of the two hosted models on this round. As it comes it is
+still not the labeller by a Choice: it is wrong in more than a third of the clips, and most errors
+are in `knocks_out`, `fumbles`, and the clips with no label. The exact labels of the written tests
+stay the upper bound.
+
+Open, for Munish and Logan:
+
+1. Which hosted model goes on as the labeller (decision 36 names the Jev model; decision 40 is a
+   test).
+2. The terms of the key. On the tier at no cost, the maker uses the inputs to improve its
+   products. The requests hold pictures of the simulator and question text only.
+3. The model takes video. A clip as video in place of frames is not tested.

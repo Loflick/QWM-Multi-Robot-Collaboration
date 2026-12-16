@@ -469,3 +469,46 @@ def test_failure_request_takes_the_failed_scenes_only(work, server):
 def test_failure_set_refuses_another_view(work, server, capsys, extra):
     assert probe(work, server, "--send", "--set", "failure", *extra) == 2
     assert server.requests == [] and "Nothing was drawn or sent" in capsys.readouterr().err
+
+
+def test_decision_request_shape_and_saved_form():
+    pngs = [b"first picture", b"second picture"]
+    qs = {"label": {"type": "choice", "instructions": "What?", "criteria": {"a": "A.", "b": "B."}},
+          "is_a": {"type": "noul", "instructions": "Is it A?", "criteria": {"true": "Yes.", "false": "No."}},
+          "bare": {"type": "noul", "instructions": "Is it?"}}
+    body = jev_probe.build_request("gemini-decision-2", pngs, [2.5, 0.0], qs, " Note.", "gemini", "low")
+    assert set(body) == {"model", "input", "questions"} and body["model"] == "gemini-decision-2"
+    kinds = [b["type"] for b in body["input"]]
+    assert kinds == ["text", "text", "image", "text", "image"]
+    assert body["input"][0]["text"].endswith("The last frame is now. Note.")
+    assert body["input"][1]["text"] == "\nFrame 1 of 2, 2.5 seconds ago:" and body["input"][3]["text"] == "\nFrame 2 of 2, 0 seconds ago:"
+    image = body["input"][2]
+    assert base64.b64decode(image["data"]) == pngs[0] and image["mime_type"] == "image/png" and image["resolution"] == "low"
+    assert body["questions"]["is_a"]["criteria"] == {"true_description": "Yes.", "false_description": "No."}
+    assert body["questions"]["label"] == qs["label"] and body["questions"]["bare"] == qs["bare"]
+    assert qs["is_a"]["criteria"] == {"true": "Yes.", "false": "No."}  # the questions of the caller stay as they are
+    plain = jev_probe.build_request("gemini-decision-2", pngs, [2.5, 0.0], qs, "", "gemini")
+    assert "resolution" not in plain["input"][2]
+    saved = jev_probe.without_images(body)
+    assert all(b["data"].startswith("sha256:") for b in saved["input"] if b["type"] == "image")
+    assert body["input"][2]["data"] == image["data"] and "first picture" not in json.dumps(saved)
+
+
+def test_decision_service_headers_cost_and_checks():
+    service = jev_probe.SERVICES["gemini"]
+    head = jev_probe.headers("secret", "gemini")
+    assert head["x-goog-api-key"] == "secret" and "Authorization" not in head
+    assert "Authorization" in jev_probe.headers("secret")
+    tokens, usd = jev_probe.call_cost({"usage": {"total_input_tokens": 2_000_000, "total_output_tokens": 0}}, service.usd_per_input_token)
+    assert tokens == 2_000_000 and usd == pytest.approx(0.2)
+    assert jev_probe.call_cost({"usage": {"input_tokens": 1_000_000}})[1] == pytest.approx(0.042)
+    assert jev_probe.call_cost({"error": {"code": "safety"}}, service.usd_per_input_token) == (0, 0.0)
+    assert service.key_var in jev_probe.check_text(service, 401) and jev_probe.KEY_VAR in jev_probe.check_text(jev_probe.SERVICES["typesafe"], 401)
+    answer = {"type": "choice", "choice": "a", "probabilities": {"a": 0.7, "b": 0.3}, "confidence": 0.7}
+    assert jev_probe.score_answer("choice", answer, "b") == {"pick": "a", "conf": 0.7, "p_true": 0.3, "correct": False}
+    assert jev_probe.score_answer("noul", {"type": "noul", "noul": 1.0, "confidence": 1.0}, "yes")["correct"]
+
+
+def test_resolution_needs_the_decision_service(tmp_path, capsys):
+    code = jev_probe.main(["--record", str(tmp_path / "none.npz"), "--out", str(tmp_path / "out"), "--resolution", "low"])
+    assert code == 2 and "Nothing was drawn or sent" in capsys.readouterr().err

@@ -1,6 +1,8 @@
-"""Ask the hosted Jev model of TypeSafe questions about our camera pictures. Design: jev/design/JEV_PROBE.md.
+"""Ask a hosted decision model questions about our camera pictures. Design: jev/design/JEV_PROBE.md.
 
 Usage: PYTHONPATH=. python jev/workshop/jev_probe.py --record <deliver record npz> --out <folder> [--dry-run | --send]
+The service is the Jev model of TypeSafe, or with --service gemini the Decisions API of Google.
+Use one output folder for one service.
 """
 
 from __future__ import annotations
@@ -36,6 +38,28 @@ USER_AGENT = "jev-probe/1"
 KEY_VAR = "TYPESAFE_API_KEY"
 MIN_PIXELS, MAX_PIXELS = 280, 1568  # images page: each side 280 to 1568 px
 RETRY_STATUS = (429, 529)
+
+
+@dataclasses.dataclass(frozen=True)
+class Service:
+    """One hosted decision model: where the request goes, which key it needs, and what a token costs."""
+
+    name: str
+    url: str
+    model: str
+    key_var: str
+    usd_per_input_token: float
+    retry_status: tuple[int, ...]
+
+
+SERVICES = {
+    "typesafe": Service("typesafe", URL, MODEL, KEY_VAR, USD_PER_INPUT_TOKEN, RETRY_STATUS),
+    # Decisions API, model page of 2026-12-15: $0.10 for a million input tokens on the paid tier, no output tokens.
+    "gemini": Service("gemini", "https://generativelanguage.googleapis.com/v1beta/decisions", "gemini-decision-2",
+                      "GEMINI_API_KEY", 0.10 / 1e6, (429, 500, 503)),
+}
+RESOLUTIONS = ("low", "medium", "high", "ultra_high")  # image blocks of the Decisions API
+STATE_TEXT = "Top-down camera frames of one robot, oldest first. The last frame is now."
 MAX_RETRIES = 5
 MOVE_M = 0.5
 DRY_RUN_CLIPS = 3
@@ -385,23 +409,58 @@ def encode_assets(pngs: list[bytes]) -> tuple[list[str], dict[str, dict]]:
     return refs, assets
 
 
-def build_request(model: str, pngs: list[bytes], seconds_ago: list[float], qs: dict[str, dict], note: str = "") -> dict:
+def decision_request(model: str, pngs: list[bytes], seconds_ago: list[float], qs: dict[str, dict], note: str, resolution: str | None) -> dict:
+    """Return the JSON body for the Decisions API: one text block, then a time line and an image block for each frame."""
+    blocks: list[dict] = [{"type": "text", "text": STATE_TEXT + note}]
+    for k, (png, seconds) in enumerate(zip(pngs, seconds_ago)):
+        # The API joins text blocks with no separator, so each time line starts with a new line.
+        blocks.append({"type": "text", "text": f"\nFrame {k + 1} of {len(pngs)}, {seconds:g} seconds ago:"})
+        image = {"type": "image", "data": base64.b64encode(png).decode("ascii"), "mime_type": "image/png"}
+        blocks.append({**image, "resolution": resolution} if resolution else image)
+    names = {"true": "true_description", "false": "false_description"}
+    questions = {q: ({**spec, "criteria": {names[k]: v for k, v in spec["criteria"].items()}}
+                     if spec["type"] == "noul" and "criteria" in spec else spec) for q, spec in qs.items()}
+    return {"model": model, "input": blocks, "questions": questions}
+
+
+def build_request(model: str, pngs: list[bytes], seconds_ago: list[float], qs: dict[str, dict], note: str = "",
+                  service: str = "typesafe", resolution: str | None = None) -> dict:
     """Return the JSON body. Open part O1: the shape of `state` is our choice."""
+    if service == "gemini":
+        return decision_request(model, pngs, seconds_ago, qs, note, resolution)
     refs, assets = encode_assets(pngs)
-    state = {"description": "Top-down camera frames of one robot, oldest first. The last frame is now." + note,
+    state = {"description": STATE_TEXT + note,
              "frames": [{"seconds_ago": s, "frame": ref} for s, ref in zip(seconds_ago, refs)]}
     return {"model": model, "state": state, "questions": qs, "assets": assets}
 
 
+def image_hash(data_base64: str) -> str:
+    return "sha256:" + hashlib.sha256(base64.b64decode(data_base64)).hexdigest()
+
+
 def without_images(body: dict) -> dict:
-    assets = {ref: {**a, "data_base64": "sha256:" + hashlib.sha256(base64.b64decode(a["data_base64"])).hexdigest()}
-              for ref, a in body["assets"].items()}
-    return {**body, "assets": assets}
+    """Return the body with a hash in place of each picture, for the saved file."""
+    if "assets" in body:
+        return {**body, "assets": {ref: {**a, "data_base64": image_hash(a["data_base64"])} for ref, a in body["assets"].items()}}
+    return {**body, "input": [{**b, "data": image_hash(b["data"])} if b["type"] == "image" else b for b in body["input"]]}
 
 
-def headers(key: str) -> dict[str, str]:
+def headers(key: str, service: str = "typesafe") -> dict[str, str]:
+    if service == "gemini":
+        return {"x-goog-api-key": key, "Content-Type": "application/json", "User-Agent": USER_AGENT}
     return {"Authorization": f"Bearer {key}", "TypeSafe-Danger-Zone-Images": "true",
             "Content-Type": "application/json", "User-Agent": USER_AGENT}
+
+
+def check_text(service: Service, status: int) -> str:
+    """Return what the user checks after a refused request."""
+    if service.name == "typesafe":
+        checks = CHECKS
+    else:
+        checks = {400: "Check the request shape in decision_request, the image format, and the limits of the API.",
+                  401: f"Check that {service.key_var} holds a valid key.",
+                  403: f"Check that the key in {service.key_var} may use the model {service.model}."}
+    return checks.get(status, "Check the status page of the vendor, then run the same command again.")
 
 
 # ---- sending ---------------------------------------------------------------------------------
@@ -439,10 +498,11 @@ class Budget:
         self.largest_usd = max(self.largest_usd, usd)
 
 
-def send_with_retry(url: str, body: dict, key: str, timeout: float, retry_wait: float, budget: Budget) -> tuple[int, bytes, float, int]:
+def send_with_retry(url: str, body: dict, key: str, timeout: float, retry_wait: float, budget: Budget,
+                    service: Service = SERVICES["typesafe"]) -> tuple[int, bytes, float, int]:
     """Return (status, body, latency in s, attempts) of the first answer that is not a retry status."""
     data = json.dumps(body).encode("utf-8")
-    head = headers(key)
+    head = headers(key, service.name)
     for attempt in range(MAX_RETRIES + 1):
         budget.take_call()
         start = time.perf_counter()
@@ -452,23 +512,23 @@ def send_with_retry(url: str, body: dict, key: str, timeout: float, retry_wait: 
         except TimeoutError:
             status, raw, reason = None, b"", f"a timeout after {timeout} s"
         latency = time.perf_counter() - start
-        if status is not None and status not in RETRY_STATUS:
+        if status is not None and status not in service.retry_status:
             if status >= 400:
                 text = raw[:500].decode("utf-8", errors="replace")
-                check = CHECKS.get(status, "Check the status page of the vendor, then run the same command again.")
-                raise ProbeError(f"The API answered {status}: {text}. The run stopped; done clips are saved. {check}")
+                raise ProbeError(f"The API answered {status}: {text}. The run stopped; done clips are saved. {check_text(service, status)}")
             return status, raw, latency, attempt + 1
         if attempt < MAX_RETRIES:
             time.sleep(retry_wait * 2**attempt)
     raise ProbeError(f"The API gave {reason} {MAX_RETRIES + 1} times. The run stopped; done clips are saved. Wait some minutes, then run the same command again.")
 
 
-def call_cost(response: object) -> tuple[int, float]:
+def call_cost(response: object, usd_per_token: float = USD_PER_INPUT_TOKEN) -> tuple[int, float]:
     """Return (input tokens, USD) from a response. Open part O3: no token count is known before the call."""
     usage = response.get("usage") if isinstance(response, dict) else None
-    tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
+    # TypeSafe names the count input_tokens, and the Decisions API names it total_input_tokens.
+    tokens = usage.get("input_tokens", usage.get("total_input_tokens")) if isinstance(usage, dict) else None
     tokens = int(tokens) if isinstance(tokens, (int, float)) else 0
-    return tokens, tokens * USD_PER_INPUT_TOKEN
+    return tokens, tokens * usd_per_token
 
 
 # ---- files -----------------------------------------------------------------------------------
@@ -487,9 +547,9 @@ def clip_files(out: Path) -> list[Path]:
     return sorted(out.glob("*/clip*.json"))  # dry-run files are one folder deeper
 
 
-def spent_usd(out: Path) -> tuple[float, float]:
+def spent_usd(out: Path, usd_per_token: float = USD_PER_INPUT_TOKEN) -> tuple[float, float]:
     """Return the spend of all saved clips and the cost of the largest one."""
-    costs = [call_cost(json.loads(p.read_text(encoding="utf-8")).get("response"))[1] for p in clip_files(out)]
+    costs = [call_cost(json.loads(p.read_text(encoding="utf-8")).get("response"), usd_per_token)[1] for p in clip_files(out)]
     return sum(costs), max(costs, default=0.0)
 
 
@@ -536,16 +596,22 @@ def auc(p_first: np.ndarray, is_first: np.ndarray) -> float | None:
 
 def report(out: Path) -> dict:
     by_q: dict[tuple[str, str], dict] = {}
-    tokens, latency, models, settings = [], [], set(), {}
+    tokens, latency, models, settings, cost = [], [], set(), {}, 0.0
     for path in clip_files(out):
         saved = json.loads(path.read_text(encoding="utf-8"))
         setting, resp = saved["setting_name"], saved.get("response")
         settings[setting] = settings.get(setting, 0) + 1
-        tokens.append(call_cost(resp)[0])
+        made_with = saved.get("setting") or {}
+        service = SERVICES[made_with.get("service", "typesafe")]  # a file from before the second service has no name
+        count, usd = call_cost(resp, service.usd_per_input_token)
+        tokens.append(count)
+        cost += usd
         latency.append(saved["latency_s"])
         answers = resp.get("answers") if isinstance(resp, dict) else None
-        if isinstance(resp, dict) and isinstance(resp.get("model"), str):
-            models.add(resp["model"])
+        # The Decisions API does not name the model in its answer, so the setting of the request gives it.
+        model = resp.get("model") if isinstance(resp, dict) and isinstance(resp.get("model"), str) else made_with.get("model")
+        if model:
+            models.add(model)
         for q, truth in saved["truth"].items():
             row = by_q.setdefault((setting, q), {"conf": [], "correct": [], "p_true": [], "truth": [], "bad": 0, "two": True})
             kind = saved["request"]["questions"][q]["type"]
@@ -575,7 +641,7 @@ def report(out: Path) -> dict:
                      "mean_p_true": float(np.mean(r["p_true"])) if n else None})
     lat = np.asarray(latency, dtype=np.float64)
     return {"clips": settings, "scores": rows, "input_tokens": tokens, "total_input_tokens": int(sum(tokens)),
-            "cost_usd": sum(tokens) * USD_PER_INPUT_TOKEN,
+            "cost_usd": cost,
             "latency_s": {"median": float(np.median(lat)), "p95": float(np.percentile(lat, 95))} if len(lat) else None,
             "models": sorted(models)}
 
@@ -603,7 +669,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--out", required=True)
     p.add_argument("--clips", type=int, default=40)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--frames", type=int, choices=(1, 4, 8), default=1)
+    p.add_argument("--frames", type=int, choices=(1, 4, 8, 16), default=1)
     p.add_argument("--mode", choices=("end", "spread"), default="end")
     p.add_argument("--every", type=int, default=10)
     p.add_argument("--pixels", type=int, default=MIN_PIXELS)
@@ -613,8 +679,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--marks", choices=("plain", "loud"), default="plain")
     p.add_argument("--set", dest="qset", choices=("marks", "places", "failure"), default="marks")
     p.add_argument("--trail", action="store_true")
-    p.add_argument("--model", default=MODEL)
-    p.add_argument("--url", default=URL)
+    p.add_argument("--service", choices=tuple(SERVICES), default="typesafe")
+    p.add_argument("--model", default=None, help="default: the model of the service")
+    p.add_argument("--url", default=None, help="default: the address of the service")
+    p.add_argument("--resolution", choices=RESOLUTIONS, default=None, help="--service gemini only: the resolution of each image block")
     p.add_argument("--send", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--report-only", action="store_true")
@@ -645,13 +713,15 @@ def prepare(record: dict, spec: SceneSpec, scene: int, a: argparse.Namespace) ->
             del truth["all_delivered"]
     qs = {k: every[k] for k in truth}
     note = f" Each frame shows a square of {a.crop_m:g} m round the robot; the floor is {floor_m:g} m wide." if a.view == "crop" else ""
-    body = build_request(a.model, pngs, seconds, qs, note)
+    body = build_request(a.model, pngs, seconds, qs, note, a.service, a.resolution)
     facts = {"scene": scene, "success": bool(record["success"][scene]), "index": index, "truth": truth}
     return body, pngs, facts
 
 
 def run(a: argparse.Namespace, key: str) -> int:
     out = Path(a.out)
+    service = SERVICES[a.service]
+    a.model, a.url = a.model or service.model, a.url or service.url
     if a.report_only:
         rep = report(out)
         write_text(out / "report.json", json.dumps(rep, indent=1), key)
@@ -661,6 +731,8 @@ def run(a: argparse.Namespace, key: str) -> int:
         raise ProbeError(f"--pixels must be {MIN_PIXELS} to {MAX_PIXELS}, got {a.pixels}. The API refuses other sizes; nothing was drawn or sent. Pass --pixels 280.", 2)
     if a.every < 1:
         raise ProbeError(f"--every must be 1 or more, got {a.every}. Nothing was sent. Pass a positive step count.", 2)
+    if a.resolution and a.service != "gemini":
+        raise ProbeError("--resolution is a field of the Decisions API. Nothing was drawn or sent. Add --service gemini or leave out --resolution.", 2)
     record = load_record(a.record)
     spec = SceneSpec.from_record(record)
     if a.view == "crop":
@@ -678,8 +750,9 @@ def run(a: argparse.Namespace, key: str) -> int:
     else:
         scenes = choose_clips(np.asarray(record["success"], dtype=bool), a.clips, a.seed)
     name = (f"f{a.frames}_{a.mode}_e{a.every}_p{a.pixels}" + (f"_crop{a.crop_m:g}" if a.view == "crop" else "")
-            + ("_half" if a.cut == "half" else "") + ("_loud" if a.marks == "loud" else "") + {"marks": "", "places": "_places", "failure": "_failure"}[a.qset] + ("_trail" if a.trail else ""))
-    setting = {"frames": a.frames, "mode": a.mode, "every": a.every, "pixels": a.pixels, "model": a.model,
+            + ("_half" if a.cut == "half" else "") + ("_loud" if a.marks == "loud" else "") + {"marks": "", "places": "_places", "failure": "_failure"}[a.qset] + ("_trail" if a.trail else "")
+            + (f"_r{a.resolution}" if a.resolution else ""))
+    setting = {"service": a.service, "resolution": a.resolution, "frames": a.frames, "mode": a.mode, "every": a.every, "pixels": a.pixels, "model": a.model,
                "view": a.view, "crop_m": a.crop_m if a.view == "crop" else None, "marks": a.marks, "set": a.qset, "cut": a.cut, "trail": a.trail}
     todo = [s for s in scenes if not (out / name / f"clip{s:05d}.json").exists()]
     if a.dry_run:
@@ -692,22 +765,22 @@ def run(a: argparse.Namespace, key: str) -> int:
         print(f"Dry run: wrote {min(DRY_RUN_CLIPS, len(scenes))} requests and their pictures to {out / 'dry_run' / name}. Nothing was sent.")
         return 0
     if not a.send or not key:
-        need = [x for x, ok in (("the flag --send", a.send), (f"the variable {KEY_VAR}", bool(key))) if not ok]
+        need = [x for x, ok in (("the flag --send", a.send), (f"the variable {service.key_var}", bool(key))) if not ok]
         print(f"Would send {len(todo)} of {len(scenes)} clips of {name} to {a.url}. Nothing was sent. Add {' and '.join(need)} to send.")
         return 2
-    budget = Budget(a.max_calls, a.max_usd, *spent_usd(out))
+    budget = Budget(a.max_calls, a.max_usd, *spent_usd(out, service.usd_per_input_token))
     for scene in todo:
         body, _, facts = prepare(record, spec, scene, a)
         if not body["questions"]:  # the API refuses a request with no question (422)
             print(f"clip {scene}: no question has a clear answer in this clip. Nothing was sent for it.")
             continue
-        status, raw, latency, attempts = send_with_retry(a.url, body, key, a.timeout, a.retry_wait, budget)
+        status, raw, latency, attempts = send_with_retry(a.url, body, key, a.timeout, a.retry_wait, budget, service)
         try:
             response: object = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             response = {"unparsed": raw[:2000].decode("utf-8", errors="replace")}
             print(f"clip {scene}: the answer is not JSON. The file keeps the first 2000 characters; the report counts it as a bad answer.")
-        budget.add(call_cost(response)[1])
+        budget.add(call_cost(response, service.usd_per_input_token)[1])
         saved = {"setting_name": name, "setting": setting, **facts, "request": without_images(body), "response": response,
                  "status": status, "latency_s": latency, "attempts": attempts, "sent_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         write_text(out / name / f"clip{scene:05d}.json", json.dumps(saved, indent=1), key)
@@ -720,7 +793,7 @@ def run(a: argparse.Namespace, key: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
-    key = os.environ.get(KEY_VAR, "").strip()
+    key = os.environ.get(SERVICES[a.service].key_var, "").strip()
     try:
         return run(a, key)
     except ProbeError as err:

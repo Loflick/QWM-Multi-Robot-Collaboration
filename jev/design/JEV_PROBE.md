@@ -73,6 +73,7 @@ follow-up tests two repairs. Each flag keeps its first value as the default.
 | `--cut` | `end`, `half` | `half` ends the clip at half of the scene. At the end of a scene the robot holds a crate in 12 of 100 clips; at half it holds one more often |
 | `--set` | `marks`, `places`, `failure` | `marks` is the table above. `places` is the table below. `failure` asks for the failure label of a failed scene (section "The label round"); it takes the failed scenes only and refuses `--view crop`, `--cut half`, and `--marks loud` |
 | `--trail` | off, on | Draws the path of the robot since frame 0 as a purple line, with a purple ring at its start. The two path questions then ask about the drawn path, and one frame is enough for them |
+| `--service` | `typesafe`, `gemini` | The hosted model that gets the request. `typesafe` is the Jev model, with the key in `TYPESAFE_API_KEY`. `gemini` is `gemini-decision-2` through the Decisions API of Google, with the key in `GEMINI_API_KEY` (section "The label round with `gemini-decision-2`"). Use one output folder for one service. `--resolution` sets the resolution of each image block and is for `gemini` only |
 
 The square frame of `--marks loud` uses the rule of the true answer (`Deliver.in_bay`). So the
 count of crates in bays becomes a count of frames: this tests if the model reads a status sign,
@@ -421,3 +422,126 @@ are spread evenly and are not chosen near the fault; the order of the options wa
 Not tested: the label from facts of single frames and a written rule. The model reads "the robot
 touches a wall, a pillar, or the edge" in one frame with an AUC of 0.98 to 0.99 (follow-up), and
 the test of `stuck` is a count of such contacts over time.
+
+## The label round with `gemini-decision-2` (2026-12-16)
+
+Decision 40 of `LABELS.md`: Munish gave a key for the model `gemini-decision-2` of Google and
+asked for a test "in place of Jev". This section holds that test: the label round of 2026-12-14
+again, with the same clips, the same questions, and the same scores. The label list is still the
+draft of `LABELS.md` section 11.3.
+
+### The model and its API
+
+Agents read the pages of the maker on 2026-12-15. A quotation is from those pages.
+
+- `gemini-decision-2` is a decision model for the Decisions API of Google, released on 2026-12-15.
+  It answers yes or no (`noul`), choice, and score questions about text, images, video, audio, and
+  PDF input. It returns a probability for each answer and no written text. So it is a model of the
+  same class as the Jev model.
+- The address is `POST https://generativelanguage.googleapis.com/v1beta/decisions`, with the key
+  in the header `x-goog-api-key`. The maker says: "This API is in Beta."
+- A request holds `model`, `input` (a list of text, image, and video blocks), and `questions` (a
+  map from a key to a question with `type`, `instructions`, and `criteria`). An image block holds
+  the picture as base64 text, its type, and an optional `resolution`.
+- Limits: 262,144 tokens for one request, 1 to 1,000 questions, 2 to 255 options of a choice.
+- Cost: $0.10 for a million input tokens on the paid tier, and no output tokens. A tier at no cost
+  exists. For that tier the pricing table says "Yes" in the row "Used to improve our products", and
+  "No" for the paid tier. The tier of the key of this test is not known here.
+- The options of a choice: "Before evaluation, the API sorts option keys alphabetically in UTF-8
+  byte order." And: "Choice questions always distribute probability across your options, even when
+  none fits." The maker advises against a key such as "none_of_the_above".
+- Not read: the rate limits, the terms on the use of the answers, and the retirement of a version.
+
+### What was sent
+
+- The same 250 clips at 560 pixels and the same three views as on 2026-12-14: 4 frames, 8 frames,
+  and the last frame with the trail. One more view: 16 frames spread over the attempt. The Jev
+  model did not get the view with 16 frames.
+- The same four questions with the same words and criteria (`--set failure`).
+- The request differs in its form. Each frame is an image block, and a text line stands before it
+  ("Frame 3 of 4, 25 seconds ago:") in place of the time field of the Jev request. The criteria of
+  a yes or no question have the names `true_description` and `false_description`. The API sorts
+  the options, so their order is `fumbles`, `knocks_out`, `none`, `stuck`; the Jev model got
+  `stuck` first.
+- `jev_probe.py --service gemini` builds and sends the request. `failure_score.py` computes each
+  number of both rounds; with two rounds it gives the paired differences.
+- 1,000 requests, and none was refused. Two requests needed a second try. One picture of 560
+  pixels costs 1,089 tokens at the default resolution. The three views of 2026-12-14 cost 4.33
+  million tokens ($0.43 at the price of the paid tier), and the view with 16 frames costs 4.66
+  million tokens ($0.47). The median time of a request is 0.88 s, and 1.38 s with 16 frames.
+
+### The label as a Choice
+
+The true label is `stuck` in 137 clips, `knocks_out` in 40, `fumbles` in 31, and none in 42. A
+guess of `stuck` for each clip is right in 0.548.
+
+| View | Accuracy | Accuracy of Jev | Balanced accuracy (95 percent interval) | Balanced accuracy of Jev | The Choice is "none" |
+|---|---|---|---|---|---|
+| 16 frames | 0.640 | not sent | 0.443 (0.384 to 0.510) | not sent | 14 clips, 11 of them with no label |
+| 8 frames | 0.640 | 0.484 | 0.482 (0.418 to 0.552) | 0.443 | 27 clips, 14 of them with no label |
+| 4 frames | 0.568 | 0.408 | 0.439 (0.378 to 0.504) | 0.357 | 73 clips, 23 of them with no label |
+| 1 frame with the trail | 0.316 | 0.344 | 0.335 (0.297 to 0.372) | 0.359 | 39 clips, 4 of them with no label |
+
+The Choice with 8 frames against the true label (rows are the truth):
+
+| Truth | `stuck` | `knocks_out` | `fumbles` | none | Clips |
+|---|---|---|---|---|---|
+| `stuck` | 121 | 2 | 11 | 3 | 137 |
+| `knocks_out` | 6 | 13 | 15 | 6 | 40 |
+| `fumbles` | 12 | 3 | 12 | 4 | 31 |
+| none | 5 | 9 | 14 | 14 | 42 |
+
+### Each label as a yes or no question
+
+Each cell: the balanced accuracy at the cut 0.5, then the AUC.
+
+| Label | 16 frames | 8 frames | 4 frames | 1 frame with the trail | Jev, 8 frames |
+|---|---|---|---|---|---|
+| `stuck` | 0.862 / 0.952 | 0.836 / 0.934 | 0.746 / 0.851 | 0.620 / 0.687 | 0.757 / 0.873 |
+| `knocks_out` | 0.744 / 0.850 | 0.782 / 0.862 | 0.745 / 0.835 | 0.540 / 0.734 | 0.691 / 0.755 |
+| `fumbles` | 0.683 / 0.742 | 0.644 / 0.711 | 0.529 / 0.577 | 0.682 / 0.751 | 0.603 / 0.677 |
+
+The 95 percent intervals of the AUC with 8 frames: `stuck` 0.902 to 0.959, `knocks_out` 0.811 to
+0.908, `fumbles` 0.637 to 0.782. With a cut fitted on the other clips, the balanced accuracy with
+8 frames is 0.829 for `stuck`, 0.792 for `knocks_out`, and 0.476 for `fumbles`; with 16 frames it
+is 0.887, 0.793, and 0.689. With 8 frames, the label with the highest yes probability is a label
+of the scene in 0.870 of the 208 clips that have a label (Jev 0.736, a guess of `stuck` 0.683).
+
+### The two models on the same clips
+
+The value of `gemini-decision-2` minus the value of the Jev model, with the 95 percent interval
+over resamples of the 250 clips.
+
+| Value | 8 frames | 4 frames | 1 frame with the trail |
+|---|---|---|---|
+| Accuracy of the Choice | +0.156 (+0.084 to +0.232) | +0.160 (+0.092 to +0.224) | -0.028 (-0.108 to +0.052) |
+| AUC of `stuck` | +0.061 (+0.033 to +0.090) | +0.048 (+0.012 to +0.085) | +0.053 (-0.008 to +0.114) |
+| AUC of `knocks_out` | +0.107 (+0.034 to +0.179) | +0.109 (+0.030 to +0.191) | +0.019 (-0.068 to +0.107) |
+| AUC of `fumbles` | +0.035 (-0.036 to +0.106) | -0.035 (-0.110 to +0.049) | +0.062 (-0.016 to +0.141) |
+
+### What this round shows
+
+- With frames, `gemini-decision-2` is better than the Jev model on these clips. The Choice is right
+  in 0.16 more of the clips, and the AUC is higher for `stuck` and for `knocks_out`. For `fumbles`
+  the two models do not differ clearly.
+- The Choice with 8 frames is right in 0.640 of the clips, above the guess of `stuck` (0.548). It
+  is still wrong in more than a third of the clips. The errors are in the three small classes: it
+  is right in 13 of 40 clips of `knocks_out`, 12 of 31 of `fumbles`, and 14 of 42 with no label.
+- The model uses "none": 27 clips with 8 frames, and 14 of them have no label. The Jev model used
+  it in 1 clip.
+- One yes or no question for each label is the better form here also. `stuck` has an AUC of 0.93
+  and `knocks_out` of 0.86. `fumbles` (0.71) is the weak label for both models; the two persons do
+  not share a name for it either (`LABELS.md` section 12.3).
+- 16 frames give no clear gain over 8 frames. The Choice has the same accuracy, `stuck` and
+  `fumbles` rise by 0.02 to 0.03 in the AUC, and `knocks_out` falls by 0.01. The cost is double.
+- The trail is the worst view for the label again.
+
+Limits: those of the round of 2026-12-14 (a draft list; true answers from draft tests whose
+numbers were set on 60 of these clips; one wording; one task; frames spread evenly). And for the
+comparison: the order of the options differs between the two services, and the maker of the Jev
+model says that the first option gets more weight, so a part of the difference in the Choice can
+come from the order. The form of the request differs. The model came out one day before the test
+and its API is in Beta, so it can change. The resolution was the default.
+
+Not tested: video input, the `resolution` setting, a second wording, and the facts of single
+frames with a written rule.
