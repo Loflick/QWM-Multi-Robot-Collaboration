@@ -19,6 +19,10 @@ The code of the fast loop is built (`design/RETRY_LOOP.md`). It needs no label l
 retry on a real body before a label has a penalty.
 The agreement scenes of Deliver (seeds 5000 to 5007) are recorded for step 5 (section 11.6,
 point 4). No person and no model sees them before the list is accepted.
+The pilot of decision 42 ran (section 14, `design/STUCK_PILOT.md`). One retry with a draft penalty
+fixes 115 of the 142 failed development scenes with the label `stuck`. A plain second try with
+other random draws and no penalty fixes 107, 92, and 97 of them. So a fixed count needs a plain
+second try beside it, and the room for the loop on Deliver is small.
 
 ## 1. Where this comes from
 
@@ -88,6 +92,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 39 | The steps after the baseline of Fetch and Build run on the second machine | Munish sent the message for these steps to Logan: the action rule of each body (`action_rules.py`) and the development scenes (`rule_scenes.py`) for Fetch (commit cb8ba6a) and for Build (commit 6541582), each in its own checkout, with no code change. The rules file and each `eval_development.json` go to `jev-logan` under `jev/workshop/results/fetch_plain_s0/` and `build_plain_s0/`. The checkpoints and the records of the scenes stay on that machine. | "I sent him that message." (2026-12-15. The message is in the report of Claude of the same day.) |
 | 40 | A second labelling model is tested | The model `gemini-decision-2` of Google (the Decisions API, released on 2026-12-15) gets the label round of decision 38 in place of the hosted Jev model: the same clips, the same questions, and the same scores. It is a model of the same class (yes or no and choice questions with a probability, and no written answer), so decision 35 holds. Decision 36 is not withdrawn: which model is the labeller after the test is open. | "this is an api key for gemini decision 2. I want to test this in place of Jev." (2026-12-15. The key is not in the repository. The result is in section 13.) |
 | 41 | The labelling model is `gemini-decision-2` | The model `gemini-decision-2` of Google is the labelling model, in place of the hosted Jev model of decision 36. It is a model of the Jev class, so decision 35 holds. | "Let's go with decision 2." (2026-12-16. The answer to the line of Claude of the same day: "Which hosted model goes on as the labeller. My lean is `gemini-decision-2`, with one yes or no question per label." Claude reads "decision 2" as the name of the model. The form of the question, one yes or no question for each label, is the lean of Claude; Munish did not name it in his own words.) |
+| 42 | A pilot of the loop starts before the list is final; Logan audits the open questions | The fast loop runs as a pilot on development scenes with the label `stuck` and a draft penalty of Claude (the proposal of Claude of 2026-12-16). The experiments wait. Logan audits the three questions of section 12.4 and decides them. The reading "start the loop" as the go for that pilot is of Claude. | "Give me the link to the questions. I'll let logan audit and decide. Start the loop now, we can wait a little on experiments." (2026-12-16) |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not
@@ -980,3 +985,37 @@ Open, for Munish and Logan:
 2. The terms of the key. On the tier at no cost, the maker uses the inputs to improve its
    products. The requests hold pictures of the simulator and question text only.
 3. The model takes video. A clip as video in place of frames is not tested.
+
+## 14. The pilot of the loop with a draft penalty for `stuck` (2026-12-16)
+
+`design/STUCK_PILOT.md` holds the design, each table, and the limits. This section is the short
+record. Nothing here is a result of the paper: the scenes are development scenes, the penalty is
+a draft of Claude, and the list is not frozen (decision 30).
+
+- Where the robot is stuck. In 104 of the 142 failed development scenes with `stuck`, the robot
+  is at the wall and its target is behind the wall. So the draft penalty has a pull to the door
+  and a cost for a free gap below 0.2 m.
+- The loop. One retry with the penalty, the motion model as source, and the exact labels of the
+  written test fixes 115 of the 142 scenes: 18 of 22 (`omni`), 12 of 12 (`diff`), 21 of 22
+  (`car`), 44 of 57 (`reach`), and 20 of 29 (`fork`). The checks of the loop pass on a retry with
+  a real penalty.
+- A plain second try. The same scenes with other random draws and no penalty: 107, 92, and 97
+  of the 142 scenes are fixed. The penalty fixes 16 scenes more than the mean of these (p 0.003).
+  In the 108 failed scenes without `stuck`, the penalty fixes 84 and a plain try 88, 86, and 93.
+  So the gain of the penalty follows the label, and it is small beside the gain of a second try.
+- Why "the same draws" (decision 33) does not prevent this. The retry has the draws of the failed
+  attempt. The first action that the penalty changes moves the robot, and from that step the same
+  draws give other actions. The rest of the retry is a new try.
+- The penalty in each scene breaks 154 of the 1,982 solved scenes of `fork`. A plain try breaks
+  47 to 71 of them. For the four other bodies the penalty breaks 120 solved scenes and a plain try
+  124 to 142. So the penalty is not a rule for each scene.
+
+Open, for Munish and Logan (proposals of Claude, no decision):
+
+1. A plain second try as the comparison of each number of the loop. Section 5 does not have it.
+2. The room. The baseline of Deliver fails 250 of 10,240 development scenes, and 13 of the 250
+   fail each of three plain tries. The gain of the penalty above a plain try is 16 scenes. The
+   share of failures that stay failed on a second try is not measured for Route, Cook, Fetch, and
+   Build.
+3. The draft penalty: accept it, change it, or replace it (decision 10). It knows the wall map
+   (question 8 of `design/PLANNER_HOOK.md` section 16 stays open).

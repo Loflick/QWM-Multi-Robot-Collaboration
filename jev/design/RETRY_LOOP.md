@@ -1,7 +1,8 @@
 # Retry loop: the fast loop for one body
 
-Status on 2026-12-16: built, with tests on the CPU. No penalty of a label exists yet, so no retry
-with a real penalty has run. Section 9 holds the state of the checks.
+Status on 2026-12-16: built, with tests on the CPU. The first retries with a real penalty ran in
+the pilot of `STUCK_PILOT.md`: one label, one retry, five bodies. Section 9 holds the state of the
+checks.
 
 ## 1. Purpose and the decisions that bind it
 
@@ -28,7 +29,8 @@ into a rule file or kept the chain of attempts of a scene.
 - The pose source is the motion model (B of decision 19). Source C refuses the world of a record,
   so a retry with source C cannot be recorded. The loop refuses it.
 - The label source is a function. This build has one source: the written tests of
-  `deliver_labels.py`. The labelling model (`gemini-decision-2`, decision 41) is a second source
+  `deliver_labels.py`. `--only` takes a part of its list; a scene with no label of the part has
+  the state `no_label`. The labelling model (`gemini-decision-2`, decision 41) is a second source
   of a later build.
 - The loop writes new files into `results/` of the body folder. It changes no file that exists.
 
@@ -116,7 +118,7 @@ complete.
 | A value that the hook refuses (not finite, below 0, a gate above 0, a value of another weight form) | Stop before the first step | Give the value that the message names |
 | A loop file that is cut or changed by hand | Stop | Remove the loop file, then run again. The loop builds the chain from the files of the retries, after their checks |
 | Other arguments than the saved loop | Stop. Nothing runs | Give another loop name |
-| A label with no penalty | Stop before the first retry | Write the penalty of the task card |
+| A label with no penalty | Stop before the first retry | Write the penalty of the task card, or give the labels that have a penalty with `--only` |
 | A rule file on the disk that differs from the chain | Stop | Remove the files of that retry, then run again |
 | The evaluation or the record fails | Stop with the log file | Read the log. Run again |
 | A check of section 6 fails | Stop | Run the baseline record again with this code, then a new loop |
@@ -163,8 +165,10 @@ After the review fixes the check ran again with the code of commit 82eb1df, thro
 the loop on the real files: checks 1 to 3 pass for both bodies, and 0 of 2,048 scenes differ from
 the baseline in outcome or length.
 
-No retry with an active penalty has run on the GPU. Checks 2 to 5 of section 6 ran with the
-stand-in only.
+At that time no retry with an active penalty had run on the GPU, and checks 2 to 5 of section 6
+had run with the stand-in only. The pilot of `STUCK_PILOT.md` (the same day, commit 99d5778) ran
+one retry with the draft penalty `stuck` for each of the five bodies. Checks 1 to 4 passed on each
+real retry. Check 5 did not apply: with one label and one retry, no retry is a copy.
 
 The review (2026-12-16). One reviewer tried to refute six claims about the code of commit
 cda40af. It could not break three: a loop that stops at each point continues to the same loop
@@ -184,7 +188,9 @@ the hook of its evaluation. Its findings, each fixed and each with a test:
 
 Not built:
 
-- The penalties. `penalties_of("deliver")` is empty until the label list is accepted.
+- The penalties of the task card. `penalties_of("deliver")` holds a draft penalty for `stuck`
+  (`STUCK_PILOT.md`). The argument `--only` limits a loop to the labels that have a penalty.
+- A loop with plain tries only, as the comparison of the whole method (`STUCK_PILOT.md` section 9.4).
 - The labelling model as a label source.
 - A control with new draws and no label (a proposal of Claude in decision 33).
 - The slow loop.
