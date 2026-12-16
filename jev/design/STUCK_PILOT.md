@@ -1,6 +1,11 @@
 # Pilot: a draft penalty for `stuck`, and the first loop with a real penalty
 
-Status on 2026-12-16: design. Section 9 holds the state of the build and the results.
+Status on 2026-12-16: built, and the pilot ran. Section 9 holds the results.
+
+The result in three lines. One retry with the draft penalty fixes 115 of the 142 failed scenes
+that have the label `stuck`. A plain second try of the same scenes, with other random draws and no
+penalty, fixes 107, 92, and 97 of them. So most of a fixed count is the second try, and the gain
+of the penalty is about 16 scenes of 142.
 
 ## 1. Purpose and the decisions that bind it
 
@@ -90,6 +95,9 @@ Limits of the draft:
   the list of the label source. A scene with no label of that part has the state `no_label`. The
   setting of the loop holds the part, so a loop with another part is another loop.
 - `jev/workshop/penalty_control.py`: new, section 6.
+- `jev/workshop/hook.py`: the control penalties `reroll`, `reroll_2`, and `reroll_3` (section 6,
+  control 3). They belong to no label and to each task.
+- `jev/workshop/penalty_summary.py`: new. It prints the tables of section 9 from the control files.
 
 ## 5. The loop of the pilot
 
@@ -122,8 +130,19 @@ names, and compares each scene with the baseline. It makes no record and changes
      change another scene (`PLANNER_HOOK.md` section 7), so the two runs must agree.
 2. The penalty in the scenes of the loop, with source C. The difference to the loop is the cost of
    the error of the motion model.
+3. A plain second try: the control penalty `reroll` in each scene. Its cost has nothing to do
+   with the task, so the rule takes one of its candidates by chance. The scene runs again with
+   other draws and no guidance. For the rule `sample` this is another sample of the policy. For
+   the search with the random scorer it is another candidate of the same 9. The controls
+   `reroll_2` and `reroll_3` give two more tries with other draws.
+   - It answers the main question: how many failed scenes does a second try fix with no label
+     and no penalty? A retry with a penalty counts only above this number.
+   - The reason. The retry of the loop has the draws of the failed attempt (decision 33). But the
+     first action that the penalty changes moves the robot to another place, and from that step
+     the same draws give other actions. So the rest of the retry is a new try.
 
-Not in the pilot: a control with new draws and no penalty.
+The first build of the pilot had no control 3. Control 1 showed that the penalty fixes failed
+scenes without the label as often as scenes with it, and control 3 was added to explain that.
 
 ## 7. Failure modes
 
@@ -148,6 +167,111 @@ evaluation with the same seeds gives the same result.
 - It cannot show a gain of the whole method: one label, no hosted labeller, no practice, no report
   scene.
 
-## 9. State of the build and results
+## 9. Results (2026-12-16)
 
-Not built yet.
+The RTX 5090 of the first machine. Copies of the five baseline folders in `runs/stuck_pilot/`.
+The loops ran with the code of commit 99d5778, the controls with the code of commits 681fe85 to
+2703e65. The penalty and the hook settings did not change between them. Each number below comes
+from `penalty_summary.py` or from the loop files.
+
+### 9.1 The loop
+
+One retry, the motion model as source, exact labels of the written test `stuck`.
+
+| Body | Rule | Failed | With `stuck` | Fixed by the retry | Failed again | Steps with the penalty on | Of these, with another action |
+|---|---|---|---|---|---|---|---|
+| `omni` | `search_random` | 25 | 22 | 18 | 4 | 3,803 | 1,779 |
+| `diff` | `sample` | 25 | 12 | 12 | 0 | 1,655 | 575 |
+| `car` | `search_random` | 46 | 22 | 21 | 1 | 3,530 | 1,191 |
+| `reach` | `search_random` | 88 | 57 | 44 | 13 | 11,482 | 5,513 |
+| `fork` | `sample` | 66 | 29 | 20 | 9 | 6,539 | 3,483 |
+| All | | 250 | 142 | 115 | 27 | 27,009 | 12,541 |
+
+- The checks of `RETRY_LOOP.md` section 6 passed for each body on a retry with a real penalty.
+  Each of the 1,991 to 2,036 scenes with no penalty has the outcome and the length of the
+  baseline.
+- The 27 scenes that failed again get these labels from the written tests on the record of the
+  retry: `stuck` in 11, `knocks_out` or `fumbles` and not `stuck` in 6, and no label in 10. The
+  loop cannot use the 6: their penalties do not exist.
+- Control 1 gives each scene of the loop the outcome of the loop, for each body. So a penalty in
+  one scene does not change another scene on the GPU.
+
+### 9.2 The penalty against a plain second try
+
+Each column is one evaluation of the 2,048 development scenes of each body with a penalty on in
+each scene: the draft penalty `stuck`, and the three plain tries of control 3. A failed scene is
+"fixed" when the evaluation solves it. A solved scene is "broken" when the evaluation fails it.
+
+| Scenes of the baseline | Count | Penalty `stuck` | Plain try 1 | Plain try 2 | Plain try 3 |
+|---|---|---|---|---|---|
+| Failed, with `stuck`: fixed | 142 | 115 | 107 | 92 | 97 |
+| Failed, with another label or none: fixed | 108 | 84 | 88 | 86 | 93 |
+| Solved: broken | 9,990 | 274 | 173 | 189 | 199 |
+| Failed scenes after the evaluation | 250 before | 325 | 228 | 261 | 259 |
+
+The failed scenes with `stuck`, for each body:
+
+| Body | Count | Penalty | Plain tries | Penalty minus the mean of the plain tries | p |
+|---|---|---|---|---|---|
+| `omni` | 22 | 18 | 17, 14, 16 | +2.3 | 0.28 |
+| `diff` | 12 | 12 | 8, 7, 8 | +4.3 | 0.006 |
+| `car` | 22 | 21 | 21, 18, 17 | +2.3 | 0.28 |
+| `reach` | 57 | 44 | 41, 35, 34 | +7.3 | 0.07 |
+| `fork` | 29 | 20 | 20, 18, 22 | 0.0 | 1.0 |
+| All | 142 | 115 | 107, 92, 97 | +16.3 | 0.003 |
+
+The test: for each scene the outcome of the penalty and the outcomes of the three plain tries
+change places at random, 200,000 times. The p value is the share of these draws with a difference
+as large as the measured one, on both sides.
+
+What this shows:
+
+1. A second try alone fixes most failures. A plain try fixes 0.69 of the failed scenes with
+   `stuck` and 0.82 of the other failed scenes. The three plain tries leave 250 failed scenes at
+   228, 261, and 259, so a plain try is a fair copy of the baseline. A failure of the baseline is
+   mostly not a property of the scene: 13 of the 250 failed scenes fail each of the three plain
+   tries (10 of them with `stuck`).
+2. The penalty adds to that where the label holds. It fixes 0.81 of the failed scenes with
+   `stuck`, 16 scenes more than the mean of the plain tries (p 0.003). In the 43 scenes that at
+   most 1 of the 3 plain tries fixes, the penalty fixes 29.
+3. The penalty adds nothing where the label does not hold: 84 fixed scenes against 88, 86, and
+   93 (p 0.26). So the gain follows the label. This is what the idea of `LABELS.md` section 2
+   predicts.
+4. The penalty harms `fork` when it is on with no need. It breaks 154 of 1,982 solved scenes of
+   `fork`, and a plain try breaks 47 to 71. For the four other bodies the penalty breaks 120
+   solved scenes and a plain try 124 to 142. So the draft is not a rule for each scene, and the
+   failure and its label must say where it is on.
+5. The first report of this pilot compared the penalty with plain try 1 only (115 against 107,
+   p 0.27 with a test of the pairs). Try 1 is the best of the three. The table above is the
+   result.
+
+### 9.3 The true poses (control 2)
+
+For `car` only. With the true poses of the simulator the retry fixes 21 of the 22 scenes, as with
+the motion model. 20 of the 21 scenes are the same. The run took 586 s, and the loop of `car`
+took 112 s. The four other bodies did not run: the result does not change the reading of 9.2, and
+the runs need about 40 minutes of the GPU.
+
+### 9.4 What follows for the plan (proposals of Claude, no decision)
+
+- A fixed count of a retry says little alone. Each number of a loop needs a plain second try of
+  the same scenes beside it. Section 5 of `LABELS.md` ("What the claim needs") does not have this
+  control yet.
+- The room on Deliver is small. The baseline fails 250 of 10,240 development scenes (0.024). The
+  gain of the penalty above a plain try is 16 scenes, 0.0016 of the scenes. A task whose failures
+  stay failed on a second try has more room. The share of such failures is not measured for
+  Route, Cook, Fetch, and Build.
+- The plain tries were made with a control penalty in each scene. A retry loop with plain tries
+  only (try a failed scene again, up to three times) is the simplest comparison for the whole
+  method. It is not built.
+
+### 9.5 Limits
+
+- The penalty is a draft of Claude with one value of the margin. No value was tuned.
+- The scenes are not fresh (section 8). The labels are the exact labels of the written test, and
+  not the answers of the hosted model.
+- One label, one retry. The chain of decision 33 (a second label after a failed retry) did not
+  run: no second penalty exists.
+- A plain try takes a candidate by a fixed function of its predicted pose. It is a stand-in for
+  new random draws, and the count of failed scenes after it (228 to 261) is the check of that.
+- The p values are not corrected for the five bodies. The test of all bodies is the main one.
