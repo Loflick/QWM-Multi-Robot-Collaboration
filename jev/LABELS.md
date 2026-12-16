@@ -955,6 +955,23 @@ of section 11.3:
 After the answers: step 5 (both persons label fresh clips of the agreement scenes with the
 definitions), step 6 (freeze), and then the penalty of each label.
 
+For the audit of Logan (decision 42). The draft list with its definitions is the table of section
+11.3. The clips are in `workshop/notes/deliver_door_s0/` ([the page](workshop/notes/deliver_door_s0/README.md)),
+and the reading of each note of both persons is in
+[`coded_notes.md`](workshop/notes/deliver_door_s0/coded_notes.md). Clips to watch for each question:
+
+| Question | Clip | What it shows |
+|---|---|---|
+| 1 | [`reach-10`](workshop/notes/deliver_door_s0/reach_10.gif) | A crate is pushed out of its bay and is outside at the end: both forms of `knocks_out` hold |
+| 1 | [`car-07`](workshop/notes/deliver_door_s0/car_07.gif) | A crate leaves its bay and the robot repairs it: only the form "each exit" holds |
+| 1 | [`omni-12`](workshop/notes/deliver_door_s0/omni_12.gif) | Crate 1 leaves its bay at step 39 and is in its bay again at the end |
+| 2 | [`omni-09`](workshop/notes/deliver_door_s0/omni_09.gif) | The test `fumbles` holds from step 113; Logan writes "confused", Munish gives no theme |
+| 2 | [`car-08`](workshop/notes/deliver_door_s0/car_08.gif) | One long grip: the test `fumbles` does not hold |
+| 3 | [`fork-01`](workshop/notes/deliver_door_s0/fork_01.gif), [`fork-02`](workshop/notes/deliver_door_s0/fork_02.gif) | No label of the draft holds, and both persons give the same account |
+
+An answer can go below each question in this section, with the name and the date, or to Munish.
+The label `stuck` is not in question: section 14 holds a pilot with it.
+
 ## 13. A second labelling model: `gemini-decision-2` (2026-12-16)
 
 Decision 40. `jev/design/JEV_PROBE.md`, section "The label round with `gemini-decision-2`", holds
