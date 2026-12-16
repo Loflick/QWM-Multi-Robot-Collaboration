@@ -1,0 +1,26 @@
+2026-12-14 07:21:45 omni: collect the prior data
+2026-12-14 07:23:33 omni: train, up to 144000 steps, stop window 12000, seed 0, commit 6541582
+2026-12-14 10:38:04 omni: evaluate the best checkpoint, search depth 2 (-1 is no search)
+2026-12-14 10:44:56 omni: evaluate the best checkpoint, search depth -1 (-1 is no search)
+2026-12-14 10:51:21 omni: done
+2026-12-14 10:51:24 diff: collect the prior data
+2026-12-14 10:53:10 diff: train, up to 144000 steps, stop window 12000, seed 0, commit 6541582
+2026-12-14 14:15:08 diff: evaluate the best checkpoint, search depth 2 (-1 is no search)
+2026-12-14 14:22:04 diff: evaluate the best checkpoint, search depth -1 (-1 is no search)
+2026-12-14 14:28:28 diff: done
+2026-12-14 14:28:30 car: collect the prior data
+2026-12-14 14:30:09 car: train, up to 144000 steps, stop window 12000, seed 0, commit 6541582
+2026-12-14 19:21:06 car: evaluate the best checkpoint, search depth 2 (-1 is no search)
+2026-12-14 19:27:22 car: evaluate the best checkpoint, search depth -1 (-1 is no search)
+2026-12-14 19:33:12 car: done
+2026-12-14 19:33:14 reach: collect the prior data
+2026-12-14 19:34:59 reach: train, up to 144000 steps, stop window 12000, seed 0, commit 6541582
+2026-12-15 01:14:27 reach: evaluate the best checkpoint, search depth 2 (-1 is no search)
+2026-12-15 01:21:10 reach: evaluate the best checkpoint, search depth -1 (-1 is no search)
+2026-12-15 01:27:30 reach: done
+2026-12-15 01:27:33 fork: collect the prior data
+2026-12-15 01:29:19 fork: train, up to 144000 steps, stop window 12000, seed 0, commit 6541582
+2026-12-15 04:55:57 fork: evaluate the best checkpoint, search depth 2 (-1 is no search)
+2026-12-15 05:02:41 fork: evaluate the best checkpoint, search depth -1 (-1 is no search)
+2026-12-15 05:09:05 fork: done
+2026-12-15 05:09:05 all done

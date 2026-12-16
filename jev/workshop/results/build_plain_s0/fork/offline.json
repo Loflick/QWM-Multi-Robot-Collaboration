@@ -1,0 +1,7 @@
+{
+  "transitions": 204800,
+  "episodes": 757,
+  "success_rate": 0.9867899603698811,
+  "noise": 0.2,
+  "envs": 256
+}
