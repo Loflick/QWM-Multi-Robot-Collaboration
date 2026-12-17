@@ -77,7 +77,7 @@ Both of his examples have a structure that the experiment can use:
 - Presses and drawing need a controller that moves the wrist to a point. SONIC takes wrist targets. The simple walking
   policy of day 1 does not. This makes SONIC necessary, or another whole-body controller with wrist targets.
 
-## 3b. What the demos of 2026-12-16 change (proposal, Munish decides)
+## 3b. What the demos of 2026-12-16 change
 
 Three sources that Munish sent or that came up with them:
 
@@ -88,10 +88,11 @@ Three sources that Munish sent or that came up with them:
 | Dex-S0, arXiv 2611.38281, read in part | A planner sends a rough motion, and a trained controller moves the fingers | Teaching by a person, or weight changes |
 
 So "it does what you name, with no training" is taken, and it gets better each week. Two parts stay open: a task that only the
-person knows, and a robot that keeps it and does it alone. Three changes follow:
+person knows, and a robot that keeps it and does it alone. Three changes follow. Munish accepted the second on 2026-12-16. The
+first and the third are my proposals.
 
 1. Each main task has facts that no model can guess: the order, the places, and the signal of this person.
-2. One more comparison: the same robot hears the same live speech, keeps it only as text notes, and does not train. If notes
+2. One more comparison, `notes`: the same robot hears the same live speech, keeps it only as text notes, and does not train. If notes
    are as good as training, then the claim about training is false. A reviewer asks for this first.
 3. The simulator clock runs while the model thinks, in each result. RoboClock shows why: on its Easy level the success of GPT-6
    Astra goes from 19.0% to 3.0% with this rule.
