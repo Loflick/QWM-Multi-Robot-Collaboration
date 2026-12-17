@@ -29,6 +29,9 @@ retry of the same scene. Fetch and Build are open.
 Munish then changed the claim to the speed of the training (decision 44). The design is
 `design/FASTER_TRAINING.md`. The numbers of the pilot and of the plain second tries are of robots whose
 training ended, so they do not speak about this claim.
+The pilot of decision 45 ran (`design/FASTER_TRAINING.md` section 9): `reach` on Deliver, three seeds. The
+labels repair more failed scenes at the first retry (55% to 60%, against 41% to 44% with no penalty). They do
+not shorten the training: 14,000 steps to 0.90 on average, against 13,667 with retries only and 13,833 plain.
 
 ## 1. Where this comes from
 

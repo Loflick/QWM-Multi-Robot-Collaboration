@@ -1,6 +1,7 @@
 # Labels that shorten the training (2026-12-16)
 
-Status: built, and the pilot runs (sections 8 and 9). Sections 1 to 7 were written before the build.
+Status: built, and the pilot ran (sections 8 and 9). It shows no shorter training. Sections 1 to 7 were
+written before the build.
 
 ## 1. The question
 
@@ -121,6 +122,59 @@ Checks before the pilot, on the GPU with `reach` on Deliver and seed 0:
   So the penalty acts late in the training. If `stuck` stays rare, arm C is almost arm B, and the pilot
   cannot show a gain of the label. The log counts this.
 
-## 9. Results
+## 9. Results (2026-12-16)
 
-The pilot runs.
+**The labels do not make the training shorter in this pilot.** The label arm reaches 0.90 later than the
+retry arm in two seeds and at the same step in one. `jev/workshop/results/faster_training_reach.json` holds the
+numbers and the evaluation curves. The run used commit `43822e2` and took 5 hours.
+
+| Measure | Seed | A, plain | B, retry only | C, label |
+|---|---|---|---|---|
+| Steps to 0.90 | 0 | 13,000 | 16,000 | 16,500 |
+| | 1 | 15,000 | 13,000 | 13,000 |
+| | 2 | 13,500 | 12,000 | 12,500 |
+| | mean | 13,833 | 13,667 | 14,000 |
+| Mean success over 20,000 steps | 0 | 0.728 | 0.723 | 0.730 |
+| | 1 | 0.736 | 0.744 | 0.732 |
+| | 2 | 0.736 | 0.744 | 0.727 |
+| | mean | 0.733 | 0.737 | 0.729 |
+| Minutes to 0.90 | mean | 25.5 | 24.7 | 26.4 |
+
+One evaluation step is 500 training steps, so a difference of 500 is the smallest that the log can show.
+The seeds of one arm differ by 2,000 to 4,000 steps. Three seeds cannot exclude a small gain or a small
+loss. They show no large gain, and the pilot looked for a large one (section 7).
+
+The arms are also close in the early part. Each of the nine trainings reaches 0.60 between steps 4,500
+and 5,000.
+
+### The penalty helps the retry
+
+Success of the first retry of a failed scene, range of the three seeds:
+
+| Training steps | B, retry only | C, label |
+|---|---|---|
+| 0 to 5,000 | 13% to 17% | 19% to 27% |
+| 5,000 to 10,000 | 52% to 55% | 78% to 79% |
+| 10,000 to 20,000 | 65% to 68% | 77% to 80% |
+| All | 41% to 44% | 55% to 60% |
+
+So the label and its penalty repair more scenes at the first retry, in each seed and in each part. This
+comparison is between robots that trained apart. The repair does not become faster learning.
+
+### What the counts say about the cause
+
+- The label `stuck` is not rare. It is 29% to 31% of the labels of arm C. The expectation of section 8 was
+  wrong: it came from the first 2,000 steps only.
+- The motion model is below its limits from step 1,500 on, and its error stays below 0.032 m and 0.049 m.
+- A penalty is on in 7% to 8% of the training steps of arm C, and it changes the action in about half of
+  them. So the label changes 3.5% to 3.9% of the actions in the training data.
+- Retries are not rare early: they are about half of the attempts that end in the first 5,000 steps. Arm B
+  has no clear gain from them. So more practice on failed scenes does not shorten this training by itself.
+
+The cause is not tested. The small share of changed actions is one possible cause. Another is that the
+learner gets little new information from a repaired attempt.
+
+### Limits
+
+One body, one task, one label, a draft penalty, the exact labels of the written test, and three seeds.
+The result is about this method. It does not speak about a label that the learner reads directly.
