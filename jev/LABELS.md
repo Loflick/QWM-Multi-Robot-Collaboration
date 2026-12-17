@@ -665,6 +665,10 @@ The state on 2026-12-15. Only the rows that changed. `WORKSHOP.md` section 17.6 
 | Deliver | first | Both sets of notes are in (section 12). The draft list has three open questions (section 12.4) |
 | Build | second | The baseline training is done (commit `6541582`, results merged from `jev-logan` on 2026-12-15): 0.986 to 1.000 with the better of the two measured rules. The 15 hashes of its checkout are equal to those of the first machine. The action rules and the development scenes are not run; they run on the second machine, as for Fetch |
 
+The state on 2026-12-16. The action rules and the development scenes of Fetch and Build are done on the second
+machine and merged from `jev-logan`. Fetch fails 80 of 10,240 development scenes and Build fails 42
+(`WORKSHOP.md` section 17.7). The plain second tries of the two tasks are on hold (decision 44).
+
 The settings of the two new baselines are those of the Deliver baseline: seed 0, at most 144,000
 steps, the stop rule with a window of 12,000 steps and a gain of 0.01, a sampled action in the
 evaluation during the training, the checkpoint selection scenes 2000 and the rule selection scenes

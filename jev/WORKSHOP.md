@@ -1379,8 +1379,7 @@ files are `workshop/results/action_rules_route_plain_s0.json` and
 | Cook | `reach` | 0.948 +- 0.006 | 0.956 +- 0.005 | 0.961 +- 0.004 | 0.950 +- 0.007 | search, random scorer |
 | Cook | `fork` | 0.984 +- 0.002 | 0.988 +- 0.003 | 0.986 +- 0.003 | 0.901 +- 0.008 | sampled action |
 
-The action rules of Fetch are not measured. The checkpoints of Fetch are on the second machine,
-so this step runs there (`LABELS.md` section 10.6).
+The action rules of Fetch and Build came later from the second machine (section 17.7).
 
 ### 17.4 The development scenes
 
@@ -1455,5 +1454,45 @@ What this baseline shows:
 - The run took 2.7 times the estimate of 8 hours. The report says that one step of training took
   1.7 to 2.8 times as long as in Fetch on that machine, and that a browser and other programs used
   the GPU a little. The cause was not looked for.
-- The action rules and the development scenes of Build are not measured. The checkpoints are on
-  the second machine, so these steps run there, as for Fetch.
+- The action rules and the development scenes of Build came on 2026-12-16 (section 17.7).
+
+### 17.7 The action rules and the development scenes of Fetch and Build (2026-12-16)
+
+The second machine ran `action_rules.py` and `rule_scenes.py` (decision 39 of `LABELS.md`) with the commits
+of its baselines. The files are `action_rules_<task>_plain_s0.json` and `<body>/eval_development.json` in the
+result folder of each task. The settings are equal to those of Cook apart from the task options and the commit.
+The message of its commit says that each record gives the same outcome as its evaluation for each scene. The
+records stay on that machine.
+
+The rules on the 2,048 scenes of the rule selection:
+
+| Task | Body | Mean action | Sampled action | Search, random scorer | Search, critic | Selected rule |
+|---|---|---|---|---|---|---|
+| Fetch | `omni` | 0.998 +- 0.001 | 0.998 +- 0.001 | 0.996 +- 0.001 | 0.995 +- 0.001 | mean action |
+| Fetch | `diff` | 0.998 +- 0.001 | 0.993 +- 0.002 | 0.996 +- 0.002 | 0.995 +- 0.002 | mean action |
+| Fetch | `car` | 0.997 +- 0.001 | 0.996 +- 0.001 | 0.996 +- 0.001 | 0.997 +- 0.001 | mean action |
+| Fetch | `reach` | 0.954 +- 0.006 | 0.982 +- 0.003 | 0.981 +- 0.003 | 0.972 +- 0.005 | sampled action |
+| Fetch | `fork` | 0.958 +- 0.005 | 0.986 +- 0.001 | 0.987 +- 0.002 | 0.994 +- 0.001 | search, critic |
+| Build | `omni` | 0.999 +- 0.001 | 1.000 +- 0.000 | 0.999 +- 0.001 | 1.000 +- 0.000 | sampled action |
+| Build | `diff` | 1.000 +- 0.000 | 0.999 +- 0.001 | 0.999 +- 0.001 | 0.958 +- 0.005 | mean action |
+| Build | `car` | 0.884 +- 0.007 | 0.968 +- 0.005 | 0.975 +- 0.001 | 0.986 +- 0.003 | search, critic |
+| Build | `reach` | 0.974 +- 0.004 | 0.995 +- 0.002 | 0.995 +- 0.001 | 0.987 +- 0.002 | search, random scorer |
+| Build | `fork` | 0.978 +- 0.002 | 0.994 +- 0.002 | 0.996 +- 0.001 | 0.996 +- 0.001 | search, critic |
+
+The selected rule on the 2,048 development scenes:
+
+| Task | Body | Rule | Success | Failed scenes |
+|---|---|---|---|---|
+| Fetch | `omni` | mean action | 0.997 | 6 |
+| Fetch | `diff` | mean action | 1.000 | 1 |
+| Fetch | `car` | mean action | 0.999 | 3 |
+| Fetch | `reach` | sampled action | 0.978 | 45 |
+| Fetch | `fork` | search, critic | 0.988 | 25 |
+| Build | `omni` | sampled action | 1.000 | 1 |
+| Build | `diff` | mean action | 1.000 | 1 |
+| Build | `car` | search, critic | 0.987 | 26 |
+| Build | `reach` | search, random scorer | 0.997 | 7 |
+| Build | `fork` | search, critic | 0.997 | 7 |
+
+Fetch fails 80 of 10,240 development scenes, and Build fails 42. On Deliver it is 250, on Cook 150, and on
+Route 73. So the finished robots of each of the four new tasks fail less often than those of Deliver.
