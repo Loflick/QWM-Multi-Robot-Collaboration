@@ -77,6 +77,25 @@ Both of his examples have a structure that the experiment can use:
 - Presses and drawing need a controller that moves the wrist to a point. SONIC takes wrist targets. The simple walking
   policy of day 1 does not. This makes SONIC necessary, or another whole-body controller with wrist targets.
 
+## 3b. What the demos of 2026-12-16 change (proposal, Munish decides)
+
+Three sources that Munish sent or that came up with them:
+
+| Source | What it shows | What it does not show |
+|---|---|---|
+| Video "SkyDive + General S0" | A robot hand puts a bolt upright in about 4 s. The frames look like a simulation, and one report says so. Another repost says "real robot". The maker is not known | Success rate, teaching, or learning |
+| RoboClock, arXiv 2611.32233, and a post of its first author | Skydive clicks on a panel with actions such as "Move by" and "Grasp" to drive two arms. The post says that it caught a rolling egg and stopped a fire within 6 s. The picture of the post shows a simulator speed of 0.76x | A score for Skydive. The table of the repository has none on 2026-12-16 |
+| Dex-S0, arXiv 2611.38281, read in part | A planner sends a rough motion, and a trained controller moves the fingers | Teaching by a person, or weight changes |
+
+So "it does what you name, with no training" is taken, and it gets better each week. Two parts stay open: a task that only the
+person knows, and a robot that keeps it and does it alone. Three changes follow:
+
+1. Each main task has facts that no model can guess: the order, the places, and the signal of this person.
+2. One more comparison: the same robot hears the same live speech, keeps it only as text notes, and does not train. If notes
+   are as good as training, then the claim about training is false. A reviewer asks for this first.
+3. The simulator clock runs while the model thinks, in each result. RoboClock shows why: on its Easy level the success of GPT-6
+   Astra goes from 19.0% to 3.0% with this rule.
+
 ## 4. The first test: two days, no humanoid
 
 The 2D world of this repository is fast and works. This test can end the idea before a large build.
