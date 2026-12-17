@@ -1,7 +1,8 @@
-# Plan of the pivot: a humanoid that learns from live speech
+# Plan of the pivot: teach a humanoid by talking to it
 
-Status: a draft of Claude from 2026-12-16. Munish gave the direction and has not accepted the hypothesis. Nothing here
-has run. The research is in `SKYDIVE.md`, `NOVELTY.md`, and `STACK.md`.
+Status: second draft of Claude, 2026-12-16. Munish gave the direction. He has not accepted the hypothesis. Nothing here has
+run. The research is in `SKYDIVE.md`, `NOVELTY.md`, and `STACK.md`. Two reviewers were told to refute the first draft;
+section 8 lists what they found.
 
 Munish gave the narrative on 2026-12-16: "using human input through voice and the 'robots' visual perception it can
 be trained faster in real time and deployed consistently using this architecture model." He then added: "We need that
@@ -9,100 +10,118 @@ skydive like model or functionality though."
 
 ## 1. What is taken and what is open
 
-- Taken: Skydive, or an agent like it, drives a robot or a simulated humanoid. A community list had 174 such demos
-  two days after the launch, eight of them with a humanoid. This cannot be our claim. It can be our demo.
-- Taken: a robot learns from spoken corrections over some rounds (Yell At Your Robot, 2024, a real robot arm).
-- Taken: a robot updates its weights while a person corrects it by hand (Live Imitation, 2026-12-10, real arms).
-- Not found in the search: the same spoken correction given live or after the attempt, at equal speaking time, with
-  weight updates while the robot moves. Not found on a humanoid at all.
+| Idea | State | Source |
+|---|---|---|
+| Skydive, or an agent like it, drives a simulated humanoid | Taken as a demo: 174 robot demos in two days, 8 with a humanoid | Awesome-skydive-robotics |
+| A robot learns from spoken corrections | Taken: real arm, weights change between rounds | Yell At Your Robot, 2403.12910 |
+| Obey the advice, then learn to do it without the advice | Taken, also for navigation and locomotion | Advice Distillation, 2203.11197 |
+| Weights change while a person corrects the robot | Taken for correction by hand | Live Imitation, 2612.16126 |
+| Language coaching against human demonstrations | Partly taken: a model is the coach, at equal data, on arms | CoachSI, 2611.25529 |
+| Talking against showing, live against late, at equal human time | Not found | The search of `NOVELTY.md` |
 
 ## 2. The hypothesis
 
-**A robot that obeys a spoken correction at once, and trains on it while it moves, reaches the same success with less
-human speaking time than a robot that gets the same teacher's corrections after the attempt.**
+**At equal human time, a humanoid learns a new task faster from live speech than from a person who shows it the motions,
+and faster than from the same speech after the attempt.**
 
-It is false if the live robot needs the same or more speaking time to reach the target.
+- Why it can be true: to show a humanoid the motion, a person drives its whole body, often with VR equipment. To talk
+  needs no equipment, and one sentence can hold for many decisions of the robot.
+- Why it can be false: one second of showing gives many exact actions. One second of speech gives a few rough ones, and
+  it comes late by the reaction time of the person.
+- It is false if showing, or late speech, needs the same or less human time to reach the same success with the person
+  silent.
+- The answer depends on how good and how costly the showing is. So the result is a curve: the cost of showing at which
+  speech becomes the better choice. One number at one cost is not a result.
 
-## 3. The method
+The method is a combination of known parts and the paper says so. The contribution is the measurement and its answer.
 
-1. The robot sees through its head camera and hears a stream of words. A small fast model reads both and gives a
-   command to a ready walking controller: direction, facing, speed, and height.
-2. A person speaks while the robot moves. The model has the words in its input, so the robot obeys at once.
-3. The same model then trains to do the same thing without the words. The action that it took with the correction is
-   the target for the same camera view without the correction. No person gives an action label.
-4. The new weights act in the next decision, in the same attempt.
-5. In deployment the person is silent. The model, its input, and its output stay the same.
+## 3. The system
 
-Point 3 joins the live loop and the learning: the model with the words teaches the model without them. If this step
-is new is not checked.
+One bridge, and two brains that can use it.
+
+1. The bridge: a page with the camera views of the robot and its controls, and the same commands through a program
+   interface. Each command goes to a ready walking controller that keeps the balance.
+2. Skydive as the brain: it uses the page. It is the demo and a comparison. It is closed, so it cannot be trained.
+3. Our open model as the brain: it reads the camera and a live stream of words, and sends commands. It obeys at once, can be
+   interrupted, and trains on the corrections. In deployment the person is silent and nothing else changes.
 
 | Part | First choice | Fallback |
 |---|---|---|
 | Simulator and body | MuJoCo, Unitree G1 | None needed |
 | Walking controller | Unitree policy on day 1, then SONIC | holosoma |
 | Hearing | Nemotron Speech Streaming, 80 ms pieces | Voxtral Realtime |
-| Fast model | A small vision-language model with an action output, built like Dexter-1-0.8B | A frozen image encoder with a small trained head |
-| Slow planner | None at the start | MiniCPM-o 4.5 |
+| Fast model | A small vision-language model with an action output, about 0.8B | A frozen image encoder with a small trained head |
 
-## 4. The experiment
+The fast model must understand words such as "left" and "lower" before the first correction. It learns this from scripted
+walks with matching words. A reviewer estimates 3 to 5 days of work for it and 3 to 5 GPU hours.
 
-Tasks, each from the head camera: go to a named object through clutter; stop at the right distance from it; go down to
-the right height at a shelf; follow a moving person. Each has a success test from the simulator state.
+The commands go through a limiter: a hold of at least 0.5 s and the ranges of the training of the controller. The Unitree
+policy trained with commands that change each 10 s, so fast changes can make it fall.
 
-The speaker is a script that knows the simulator state. It gives short sentences with a reaction delay of 0.5 to 1 s,
-and its cost is the time of its speech. Its words vary. A small test with real voices comes at the end.
+## 4. The first test: two days, no humanoid
 
-| Arm | When the person speaks | When the weights change |
-|---|---|---|
-| Live | During the attempt | During the attempt |
-| Live, late update | During the attempt | Between attempts |
-| After | After the attempt, about the same errors | Between attempts |
-| Prompt only | During the attempt | Never: old corrections stay in the input |
-| Plain imitation | Never: the script gives actions for the same human time | During the attempt |
+The 2D world of this repository is fast and works. This test can end the idea before a large build.
 
-- Main measure: seconds of human speech to 90% success with the person silent.
-- Second measure: the delay from the end of a word to the new command.
-- "Prompt only" is the arm that can make the training useless. It must be strong.
-- "After" must get a fair form: the sentence names the moment that it speaks about.
+- First the robot learns to follow a small set of words. The test task is a changed task: the silent robot solves it in less
+  than 50% of the scenes, and the robot with words in more than 90%.
+- Arms: live speech; the same speech with weight changes between attempts; the same speech after the attempt; showing.
+- A scripted person speaks or shows. It has a reaction delay of 0.5 or 1 s and makes errors. "After" gets the exact moment.
+- Human time is the time of watching plus the time of speaking or showing. All arms get the same training steps for each
+  labelled sample.
+- Showing runs at several costs and qualities, from perfect to poor.
+- 10 seeds. Measure: success with the person silent, against human time, as the area under the curve.
 
-## 5. Failure modes
+Go on if live speech needs at least 25% less human time than late speech at both delays, and beats showing in a part of
+the cost range that is real for a humanoid. That range must come from a published source before the run. If not, the
+hypothesis is dropped.
 
-| Failure | Answer |
-|---|---|
-| The script decides the result | Vary its delay, its errors, and its words. Report the range in which the claim holds |
-| "Live" wins only because it repairs the attempt and so gives better data | That is part of the claim. The arm "live, late update" shows how much comes from the weights |
-| The robot obeys a wrong correction and learns it | Count wrong corrections. A correction trains only if the robot then does better by the simulator test; report both forms |
-| Weights that change during the motion make the robot fall | The walking controller is frozen. Only the fast model trains |
-| A reviewer asks why a humanoid | The tasks use height and facing. The learning claim does not depend on the body; say so |
-| Another group publishes first | Live Imitation can add speech. The gates below are early for this reason |
-
-## 6. Gates and timeline
-
-Each gate has a date and a stop rule. The first two cost little.
+## 5. Timeline
 
 | Dates | Work | Gate |
 |---|---|---|
-| Dec 17 to 18 | Humanoid walks to a goal in MuJoCo and saves camera images. Measure the hearing model and the fast model on this GPU | The walk works, and both models together answer in less than 0.3 s |
-| Dec 19 to 21 | The live loop: spoken words change the walk during the motion | Less than 0.5 s from the end of the word to the new command, median. If not: no live claim, stop |
-| Dec 22 to 28 | One task, the arms "live", "after", and "prompt only", 3 seeds, scripted speaker | "Live" needs at least 25% less speech than both. If not: stop, and choose again |
-| Dec 29 to Jan 8 | All tasks, all arms, 5 seeds, changed speaker delay and errors | The gain holds on at least 3 of 4 tasks |
-| Jan 5 to 12 | Real voices, small. Figures. Text of the method | Results freeze on Jan 12 |
+| Dec 17 to 19 | The test of section 4. Beside it: the humanoid walks in MuJoCo, and the bridge page works | Section 4. The bridge does not depend on it |
+| Dec 20 to 24 | The fast model follows spoken words on the humanoid | A spoken word changes the motion in less than 0.5 s while the training runs on the same GPU, and the robot does not fall |
+| Dec 26 to Jan 2 | One humanoid task, all arms, 10 seeds | The result of section 4 holds on the humanoid |
+| Jan 3 to 11 | More tasks, at least one that needs height or hands. Changed delays and errors. A few real voices | The result holds on most tasks |
+| Jan 12 | Results freeze | |
 | Jan 14 | Abstract due | |
-| Jan 15 to 22 | Writing and repeats only. Paper due Jan 22 | |
+| Jan 22 | Paper due | |
 
-The plan has about three free days in total. The holidays are inside it.
+There is no free week. If a gate slips by more than three days, ICML is not possible with this plan. `NOVELTY.md` gives
+2027-03-01 for IROS 2027 (a search result, not checked) as the next venue.
+
+Computer time is not the limit: a reviewer estimates about 440 simulated hours for the first draft, about 88 hours on the
+first machine. With 10 seeds it is more, and the second machine takes a part.
+
+## 6. Failure modes
+
+| Failure | Answer |
+|---|---|
+| The scripted person decides the result | Vary its delay, errors, and words. Report the range in which the claim holds. Add real voices |
+| Live speech wins only because it repairs the attempt | The arm with weight changes between attempts separates the two |
+| A late word teaches the wrong moment | Move the label back by the known delay, and report both forms |
+| Old corrections kept in the input are enough, with no training | An extra arm on the humanoid |
+| "The humanoid adds nothing" | At least one task in which height or hands decide the success |
+| Another group publishes first | The group of Live Imitation has each part. Section 4 comes first for this reason |
 
 ## 7. Setup
 
-`STACK.md` section 6 has the commands, none of them tested. They start after the GPU run of the night ends, in a new
-environment outside this repository. SONIC needs TensorRT 10.13, which needs an NVIDIA Developer login of Munish.
+`STACK.md` section 6 has the commands, none tested. They start after the GPU run of the night ends, in a new environment
+outside this repository. SONIC needs TensorRT 10.13.
 
-Work split: the first machine (Linux) has the simulator, SONIC, and the live loop. The second machine (Windows) has MuJoCo
-with the simple walking policy, and runs arms of the experiment. SONIC does not run on Windows.
+Work split: the first machine (Linux) has SONIC and the live loop. The second machine (Windows) runs arms with the simple
+walking policy or the 2D world. All arms of one comparison use one controller on one machine.
 
-## 8. Open for Munish
+## 8. What the two reviewers changed
+
+1. The step "the model with the words teaches the model without them" is known work. It is now a tool, not the claim.
+2. "Live help is better than late help" is the expected result. The question "talking or showing" is now in the centre.
+3. The script could show perfect actions for free. Showing now has a cost range and errors.
+4. The first model that understands words was missing from the timeline.
+5. Three seeds became ten, and the test in the 2D world is new.
+
+## 9. Open for Munish
 
 1. Accept, change, or reject the hypothesis of section 2.
-2. The first body of tasks: walking and posture only, as here, or hands also. Hands add a controller and at least a week
-   (an estimate of Claude).
-3. Real voices: who speaks, and whether a university rule on tests with people applies.
+2. Run the test of section 4 first, or build the humanoid first.
+3. A Mac with Skydive: without one, the bridge is tested with our own model only.
