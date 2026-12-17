@@ -44,6 +44,8 @@ def summary(rows: list[dict], level: float) -> dict:
         out["labels"] = {name: sum(p["labels"][name] for p in parts) for name in parts[0]["labels"]}
         if "penalty_active_steps" in parts[0]:
             out["penalty_steps"], out["penalty_changed"] = total("penalty_active_steps"), total("penalty_changed_steps")
+        if "marked_steps" in parts[0]:
+            out["marked_steps"] = total("marked_steps")
     return out
 
 

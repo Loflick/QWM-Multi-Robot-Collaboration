@@ -32,6 +32,7 @@ training ended, so they do not speak about this claim.
 The pilot of decision 45 ran (`design/FASTER_TRAINING.md` section 9): `reach` on Deliver, three seeds. The
 labels repair more failed scenes at the first retry (55% to 60%, against 41% to 44% with no penalty). They do
 not shorten the training: 14,000 steps to 0.90 on average, against 13,667 with retries only and 13,833 plain.
+Decision 46 orders two other ways to use the label (`design/FASTER_TRAINING.md` section 10).
 
 ## 1. Where this comes from
 
@@ -105,6 +106,7 @@ changes what a language agent does. If the rule does not help, the failure becom
 | 43 | The share of failures that stay failed on a plain second try is measured for the other tasks | Route and Cook run on the first machine, and Fetch and Build on the second machine, with no label and no penalty (`jev/design/SECOND_TRY.md`). Munish holds back the other proposal of the same list: a plain second try is not yet the comparison of each loop number, so section 5 stays as it is. | "Do 2. Don't do one 1 yet." (2026-12-16, the answer to the decisions 1 and 2 in the report of Claude on the pilot) |
 | 44 | The claim is the speed of the training | The robot reaches the same success with less training when labels are in use. This replaces decision 12. Labels act during the training, and the runs on robots whose training ended do not test the claim. | "The whole point of the labels is to expedite the training process though." and, to the question if this claim replaces decision 12: "So yes I agree they can train to "completion" but how quickly is the goal." (2026-12-16) |
 | 45 | Each attempt is training data, and the pilot runs | During the training each attempt goes into the training data at once, the corrected retries included. This replaces decision 3. Claude builds the method of `design/FASTER_TRAINING.md` and runs its pilot of about 5 hours on the GPU of the first machine. | "Yea let's do it." (2026-12-16, the answer to the question: "Are you OK with replacing decision 3 that way, and should I build this and run the 5-hour test on this machine's GPU?") |
+| 46 | Both next tests run (Munish, 2026-12-16: "Let's ramp up to try both.") | One: the `stuck` penalty is on in each scene of the training. Two: the learner reads the label directly, with no penalty. `design/FASTER_TRAINING.md` section 10 has the design of Claude and the gate |
 
 Two notes of Claude on decision 18 (not decided). The rule of a body is selected on scenes that are
 not report scenes; the values of `WORKSHOP.md` section 13.6 come from the report scenes, so they do not

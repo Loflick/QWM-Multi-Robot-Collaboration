@@ -1,7 +1,12 @@
 """Retries of failed scenes during the training (jev/design/FASTER_TRAINING.md).
 
-A failed episode gets its labels, and the next episode of that row is the same scene again. In the
-mode `label` the penalties of its labels are on in the retry. In the mode `retry` nothing is on.
+A failed episode gets its labels. The mode decides what follows:
+
+  retry   the next episode of that row is the same scene again, with nothing on
+  label   the same, with the penalties of the labels on in the retry
+  always  no retry: the penalties are on in each scene, and the labels are only counted
+  learn   no retry and no penalty: the steps of the failed episode from its label on get the value 0
+
 scripts/train.py uses this file with --practice. Without --practice the training does not read it.
 
   RetryWorld    the world: it keeps the frames and the start of each episode, and gives a failed
@@ -25,7 +30,9 @@ from qwm.buffer import GUARD, Buffer
 from qwm.nets import mlp
 from qwm.workshop import WorkshopEnv
 
-MODES = ("retry", "label")
+MODES = ("retry", "label", "always", "learn")
+RETRY_MODES, PENALTY_MODES = ("retry", "label"), ("label", "always")
+LEARN_LABELS = ("stuck",)  # the labels that the mode `learn` reads: the same label as the penalty modes
 FRAMES = ("robot", "crates", "held")  # what the written tests read of each frame
 LOOKAHEAD, EXTRA = 2, 8  # the values of the pilot (jev/design/STUCK_PILOT.md section 5)
 MAX_ERROR = (0.05, 0.08)  # m, after 1 and 2 steps: the refusal limits of the hook (PLANNER_HOOK.md section 12)
@@ -40,6 +47,7 @@ class RetryWorld(WorkshopEnv):
 
     The world draws a new scene for each ended row as before. A row with a retry then gets the start of
     its failed scene back, and the new scene is lost. `active` holds one mask [E] for each penalty.
+    `failures` holds (row, length, labels) of the episodes that failed in the last step.
     """
 
     def begin(self, retries: int, penalties: tuple[str, ...]) -> None:
@@ -47,8 +55,6 @@ class RetryWorld(WorkshopEnv):
         if self.task.name != "deliver":
             raise ValueError(f"The task {self.task.name!r} has no written tests of labels. The training did not start. "
                              "Use the task deliver, or write the tests of this task first.")
-        if retries < 1:
-            raise ValueError(f"The count of retries is {retries}. The training did not start. Give 1 or more.")
         self.retries = retries
         dev, E = self.device, self.num_envs
         self.frames = {name: torch.zeros(self.cfg.horizon + 1, *getattr(self, name).shape, dtype=getattr(self, name).dtype,
@@ -56,6 +62,7 @@ class RetryWorld(WorkshopEnv):
         self.attempt = torch.zeros(E, dtype=torch.long, device=dev)  # 0 is the first attempt of a scene
         self.active = {name: torch.zeros(E, dtype=torch.bool, device=dev) for name in penalties}
         self.label_seconds = 0.0
+        self.failures: list[tuple[int, int, dict[str, int]]] = []
         self.clear_counts()
 
     def clear_counts(self) -> None:
@@ -85,6 +92,7 @@ class RetryWorld(WorkshopEnv):
         length = self.step_count + 1
         obs, reward, terminated, truncated, info = super().step(actions)
         done = terminated | truncated
+        self.failures = []
         if not bool(done.any()):
             return obs, reward, terminated, truncated, info
         failed = done & ~info["success"]
@@ -93,6 +101,7 @@ class RetryWorld(WorkshopEnv):
             self.solved[row_attempt] += int(row_solved)
         rows = failed.nonzero()[:, 0]
         labels = self.labels(rows, length[rows])
+        self.failures = list(zip(rows.tolist(), length[rows].tolist(), labels))
         again = failed & (self.attempt < self.retries)
         self.attempt = torch.where(again, self.attempt + 1, torch.where(done, 0, self.attempt))
         for name, mask in self.active.items():
@@ -193,31 +202,53 @@ class Practice:
     def __init__(self, mode: str, retries: int, env: RetryWorld) -> None:
         if mode not in MODES:
             raise ValueError(f"The practice mode is {mode!r}. The training did not start. Use one of {MODES}.")
+        if mode in RETRY_MODES and retries < 1:
+            raise ValueError(f"The count of retries is {retries}. The training did not start. Give 1 or more.")
         from jev.workshop.deliver_penalties import PENALTIES
 
         self.mode, self.env, self.penalties = mode, env, PENALTIES
-        env.begin(retries, tuple(PENALTIES))
+        env.begin(retries if mode in RETRY_MODES else 0, tuple(PENALTIES))
         self.hook = self.motion = None
+        self.marked = 0
+        self.on = env.active  # the penalties that are on while the motion model is ready
+        if mode == "always":
+            self.on = {name: torch.ones_like(mask) for name, mask in env.active.items()}
         self.motion_seconds = 0.0
         self.ready_steps = self.steps = 0
         self.before = {"active_steps": 0, "changed_steps": 0}
 
     def attach(self, nets, buf: Buffer, belief_cfg: BeliefConfig, seed: int) -> None:
-        """Build the motion model and the hook of the mode `label`. The mode `retry` has none."""
-        if self.mode != "label":
+        """Build the motion model and the hook of a mode with penalties. The other modes have none."""
+        self.buf = buf
+        if self.mode not in PENALTY_MODES:
             return
         self.motion = OnlineMotion(nets, buf, belief_cfg, float(self.env.cfg.arena_half), seed, self.env.device)
         self.hook = planner_hook.PlannerHook(self.env, planner_hook.MotionSource(self.motion.model), self.penalties, {},
                                              LOOKAHEAD, "rank", 0.0, EXTRA, seed)
 
+    def mark_failures(self) -> None:
+        """Give the value 0 to the steps of each failed episode from its first label on.
+
+        The episode earned nothing from that step on, so 0 is its true return. The learner reads `terminated` as
+        "no value follows". The rows stay in the buffer, and nothing else of them changes."""
+        buf = self.buf
+        for row, length, labels in self.env.failures:
+            steps = [step for name, step in labels.items() if name in LEARN_LABELS]
+            if steps:
+                first = buf.t - length + min(steps)  # buf.t - length is the row of the first step of the episode
+                buf.terminated[row, buf._slot(torch.arange(first, buf.t, device=buf.device))] = True
+                self.marked += buf.t - first
+
     def after_step(self) -> None:
         self.steps += 1
+        if self.mode == "learn":
+            self.mark_failures()
         if self.motion is None:
             return
         t0 = time.time()
         self.motion.update()
         self.ready_steps += int(self.motion.ready)
-        self.hook.active = self.env.active if self.motion.ready else {}
+        self.hook.active = self.on if self.motion.ready else {}
         self.motion_seconds += time.time() - t0
 
     def report(self) -> dict:
@@ -225,6 +256,9 @@ class Practice:
         env = self.env
         row = {"attempts_ended": env.ended, "attempts_solved": env.solved, "labels": env.label_counts,
                "label_seconds": round(env.label_seconds, 2)}
+        if self.mode == "learn":
+            row["marked_steps"] = self.marked
+            self.marked = 0
         if self.hook is not None:
             now = {name: int(self.hook.counters[name].sum()) for name in self.before}
             row |= {f"penalty_{name}": now[name] - self.before[name] for name in now}

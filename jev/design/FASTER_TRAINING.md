@@ -1,7 +1,7 @@
 # Labels that shorten the training (2026-12-16)
 
 Status: built, and the pilot ran (sections 8 and 9). It shows no shorter training. Sections 1 to 7 were
-written before the build.
+written before the build. Section 10 is the next pilot: two other ways to use the label.
 
 ## 1. The question
 
@@ -178,3 +178,46 @@ learner gets little new information from a repaired attempt.
 
 One body, one task, one label, a draft penalty, the exact labels of the written test, and three seeds.
 The result is about this method. It does not speak about a label that the learner reads directly.
+
+## 10. The next pilot: two other ways to use the label (2026-12-16)
+
+Munish ordered both (`LABELS.md` decision 46). This section was written before the runs.
+
+### The arms
+
+| Arm | Retry | What the label or its penalty does | What it answers |
+|---|---|---|---|
+| D, `always` | no | The `stuck` penalty is on in each scene of the training, from the step at which the motion model is ready | Can this penalty shorten the training at all, when it changes many more actions |
+| E, `learn` | no | No penalty. The label changes what the learner reads: the steps of a failed episode from its label on get the value 0 | Can the learner use the place of the fault directly |
+
+Both compare with arm A of section 9 (plain, the same three seeds). Neither has a retry, so arm B is not
+their comparison. Arm D uses no label to decide anything. It is a ceiling test of the penalty.
+
+### How arm E works
+
+The critic learns the value of a step from the value of the steps after it. An episode that fails ends by the
+time limit, and the learner then continues with its own estimate of the last state. So no step of a failed
+episode tells the critic that nothing follows. The label gives the step at which the robot got stuck. From
+that step on the episode earned 0, so 0 is its true return. The code sets `terminated` for these steps in the
+buffer, and the learner reads that as "no value follows". A step whose 5-step window reaches a marked step
+gets the value 0 too. The learner, the reward, and the scenes do not change.
+
+| Failure mode | Answer |
+|---|---|
+| The value of a marked state becomes too low, because a solved episode through the same state uses the estimate of the critic and a failed one uses 0 | Accepted for the pilot. A loss against arm A shows it |
+| The wrong steps get the mark | A test compares the marked steps with the label step, and the target of the learner |
+| The collection changes by itself | A test: before the learner updates, the actions are those of a plain training |
+| In arm D the robot learns the value of actions that the penalty chose, and the evaluation has no penalty | Accepted: this is the question of arm D |
+
+### The pilot and its gate
+
+- `reach` on Deliver, seeds 0, 1, and 2, 20,000 steps each: 6 trainings, one after the other.
+- The measure is section 5.
+- The gate, set before the runs: an arm goes on if it reaches 0.90 before plain in each of the three seeds and
+  by 2,000 steps or more on average. Section 9 shows that a smaller difference is inside the spread.
+- A gain of arm E needs a control before any claim: the same count of marks at places that no label gave. The
+  control shows if the place matters or only the mark.
+
+### Results
+
+Not run yet.

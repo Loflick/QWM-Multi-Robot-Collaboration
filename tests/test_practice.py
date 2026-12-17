@@ -145,6 +145,60 @@ def test_the_label_mode_is_the_retry_mode_until_a_penalty_is_on(monkeypatch):
     assert run.report()["practice"]["penalty_active_steps"] == 0  # a report holds the counts since the last one
 
 
+def test_without_retries_the_world_is_the_plain_world(monkeypatch):
+    monkeypatch.setattr(practice, "label_scene", lambda record, i: {"stuck": 1})
+    env, plain = world(retries=0), WorkshopEnv(E, "omni", "cpu", CFG, seed=3)
+    plain.reset()
+    for attempt in range(3):
+        for action in moves(attempt):
+            a, b = env.step(action), plain.step(action)
+            assert all(torch.equal(x, y) for x, y in zip(a[1:4], b[1:4])) and torch.equal(a[0]["local"], b[0]["local"])
+    assert env.ended == [3 * E] and not env.active["stuck"].any()
+
+
+def test_the_always_mode_has_the_penalty_on_in_each_step_when_the_motion_model_is_ready(monkeypatch):
+    monkeypatch.setattr(practice, "label_scene", lambda record, i: {})
+    monkeypatch.setattr(OnlineMotion, "ready", OnlineMotion.ready)
+    run, off, _ = actions_of("always", 2 * HORIZON, ready=False)
+    assert run.report()["practice"]["penalty_active_steps"] == 0
+    run, on, _ = actions_of("always", 2 * HORIZON, ready=True)
+    row = run.report()["practice"]
+    assert row["penalty_active_steps"] == 8 * (2 * HORIZON - 1)  # the first step comes before the first check
+    assert row["attempts_ended"] == [16] and not torch.equal(off, on)
+
+
+def test_the_learn_mode_gives_the_value_0_from_the_label_on(monkeypatch):
+    # Row 0 is stuck from step 3 on, row 1 fumbles, and the other rows have no label.
+    monkeypatch.setattr(practice, "label_scene", lambda record, i: [{"stuck": 3, "fumbles": 1}, {"fumbles": 2}, {}][min(i, 2)])
+    run, runner, buf, agent = learner("learn")
+    for _ in range(2 * HORIZON + 2):  # two episodes, and two steps of the third
+        runner.step("sample", hook=run.hook)
+        run.after_step()
+    want = torch.zeros(8, 2 * HORIZON + 2, dtype=torch.bool)
+    for start in (0, HORIZON):
+        want[0, start + 3:start + HORIZON] = True
+    assert torch.equal(buf.terminated[:, :2 * HORIZON + 2], want)
+    assert run.report()["practice"]["marked_steps"] == 2 * (HORIZON - 3)
+    # The target of the learner is 0 at each marked step, and at a step whose window of 5 steps reaches a mark.
+    rows = torch.arange(HORIZON)
+    monkeypatch.setattr(buf, "sample_rows", lambda n: (torch.zeros_like(rows), rows))
+    batch = agent._batch(buf, HORIZON)
+    assert batch["term"].tolist() == [True] * HORIZON and batch["r"].abs().sum() == 0
+
+
+def test_the_learn_mode_collects_the_data_of_a_plain_training(monkeypatch):
+    monkeypatch.setattr(practice, "label_scene", lambda record, i: {"stuck": 1})
+    run, actions, draw = actions_of("learn", 3 * HORIZON)
+    torch.manual_seed(0)
+    env = WorkshopEnv(8, "omni", "cpu", CFG, seed=3)
+    agent = Agent(env.types, RLPDConfig(local_dim=env.local_dim), "cpu")
+    buf = Buffer(8, 300, env.types, "cpu", 0, env.local_dim)
+    runner = Runner(env, buf, BeliefConfig(lag=1), agent.nets)
+    for _ in range(3 * HORIZON):
+        runner.step("sample")
+    assert torch.equal(buf.action[:, :3 * HORIZON], actions) and torch.equal(torch.rand(3), draw)
+
+
 def test_the_motion_model_learns_the_move_of_the_robot(monkeypatch):
     monkeypatch.setattr(practice, "label_scene", lambda record, i: {})
     run, runner, _, agent = learner("label", envs=32)
@@ -161,7 +215,7 @@ def test_the_motion_model_learns_the_move_of_the_robot(monkeypatch):
 def test_bad_settings_are_refused():
     env = RetryWorld(E, "omni", "cpu", CFG, seed=3)
     with pytest.raises(ValueError, match="count of retries is 0"):
-        env.begin(0, ("stuck",))
+        Practice("retry", 0, env)
     with pytest.raises(ValueError, match="practice mode"):
         Practice("shuffle", 3, env)
     cook = dataclasses.replace(CFG, task="cook")
