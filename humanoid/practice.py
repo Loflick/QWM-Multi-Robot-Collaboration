@@ -266,12 +266,14 @@ def main() -> None:
     brain, rng, seeds = Brain(a.model).cuda(), np.random.default_rng(int(time.time()) if a.load else 0), None
     seeds = itertools.count(PRACTICE + (int(time.time()) % 10**6 * 100 if a.load else 0))
     brain.body.activation_checkpointing_enable()  # 15 GiB in place of more than 22, for about 40% more time
+    other = []
     if a.load:
-        old, now = torch.load(a.load, weights_only=True), brain.state_dict()
+        old, now = torch.load(a.load, weights_only=True, map_location="cpu"), brain.state_dict()  # a copy on the GPU costs 3 GiB
         other = sorted(k for k in now if k not in old or old[k].shape != now[k].shape)
         if other:                        # weights of an earlier form of the command: these layers start new
             print(f"not loaded, because the form is different: {other}", flush=True)
         brain.load_state_dict({k: v for k, v in old.items() if k in now and k not in other}, strict=False)
+        del old, now
     new = [*brain.state.parameters(), *brain.head.parameters()]
     optimizer = torch.optim.AdamW([dict(params=brain.body.parameters(), times=1), dict(params=new, times=5)], lr=a.rate,
                                   weight_decay=0.01, fused=True)
@@ -279,7 +281,8 @@ def main() -> None:
     for k in itertools.count():
         t = time.time()
         torch.cuda.empty_cache()
-        data += collect(robots, brain, a.samples * (2 if not k and not a.load else 1), 0.0 if not k and not a.load else 0.7, rng, seeds)
+        first = not k and (not a.load or bool(other))  # a brain with a new output layer cannot drive yet
+        data += collect(robots, brain, a.samples * (2 if first else 1), 0.0 if first else 0.7, rng, seeds)
         collected, t = time.time() - t, time.time()
         data, spent = data[-300000:], (time.time() - start) / 3600 / a.hours
         rate = a.rate * float(np.clip(1.1 - spent, 0.1, 1.0))
