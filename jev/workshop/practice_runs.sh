@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# The trainings of jev/design/FASTER_TRAINING.md sections 7 and 10: one body, some seeds, the arms one after the other.
+# The trainings of jev/design/FASTER_TRAINING.md sections 7, 10, and 11: one body, some seeds, the arms one after the other.
 #
 # Usage: QWM_PYTHON=<python of the QWM environment> QWM_WS_OPTS=<task options> OUT=<run folder> \
 #          practice_runs.sh <body> <arm>:<seed> [<arm>:<seed> ...]
-# An arm is none (plain), retry, label, always, or learn. Each training writes <OUT>/<body>_<arm>_s<seed>/results/train_belief.jsonl.
+# An arm is none (plain), retry, label, always, learn, learnall, or end. Each training writes <OUT>/<body>_<arm>_s<seed>/results/train_belief.jsonl.
 # The arms of one seed read the same prior data in <OUT>/data_<body>_s<seed>. A training that ended does not
 # run again. One that stopped in the middle starts again from step 0. The commit must be clean.
 set -euo pipefail
@@ -15,7 +15,7 @@ STEPS="${STEPS:-20000}"
 BODY="${1:?Give the body, then the trainings as <arm>:<seed>.}"; shift
 [ "$#" -gt 0 ] || { echo "No training is named. Give <arm>:<seed>. Nothing ran." >&2; exit 2; }
 for item in "$@"; do
-  [[ "$item" =~ ^(none|retry|label|always|learn):[0-9]+$ ]] || { echo "'$item' is not <none|retry|label|always|learn>:<seed>. Nothing ran." >&2; exit 2; }
+  [[ "$item" =~ ^(none|retry|label|always|learn|learnall|end):[0-9]+$ ]] || { echo "'$item' is not <none|retry|label|always|learn|learnall|end>:<seed>. Nothing ran." >&2; exit 2; }
 done
 [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ] \
   || { echo "Tracked files of $ROOT have changes. Nothing ran. Commit them first." >&2; exit 2; }

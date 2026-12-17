@@ -221,3 +221,26 @@ gets the value 0 too. The learner, the reward, and the scenes do not change.
 ### Results
 
 Not run yet.
+
+## 11. The follow-up on the second machine (prepared on 2026-12-16)
+
+Munish ordered this follow-up for the case that section 10 gives no clear signal. This section was written
+while the trainings of section 10 ran, with one of the six known (`learn`, seed 0).
+
+Two questions are open after section 10, whatever it shows. Three seeds cannot show a gain below about 2,000
+steps. And a gain of `learn` can come from the mark alone, with no use of the label.
+
+| Arm | What the learner reads of a failed episode | What it answers |
+|---|---|---|
+| `none` | As today | The cost today, on this machine |
+| `end` | Its last step has the value 0. No label | Is a failure mark without a label enough |
+| `learn` | The steps from the label `stuck` on have the value 0 | More seeds of arm E |
+| `learnall` | The steps from the first of all three labels on have the value 0 | Does a label that comes earlier in the training help more |
+
+- Why all labels: in the first 4,000 steps of `learn` seed 0, 191 labels are `stuck` and 580 are `fumbles`.
+- `reach` on Deliver, seeds 3, 4, 5, and 6, 20,000 steps each: 16 trainings. All arms of a seed run on the second
+  machine (decision 27), so the comparison is inside one machine.
+- The gate, set before the runs: a signal is `learn` or `learnall` at 0.90 at least 1,500 steps before `none` and
+  before `end` on average, and before both in at least 3 of the 4 seeds.
+- If no arm meets the gate, the label work on Deliver stops.
+- The labels are draft labels of the exact written tests. No model gives a label here.

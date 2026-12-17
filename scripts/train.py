@@ -55,10 +55,11 @@ def main() -> None:
     p.add_argument("--out", default="belief")
     p.add_argument("--message-record", action="store_true",
                    help="the message carries the object record, moved forward by its age; needs QWM_ENV_OPTS=object_record=true")
-    p.add_argument("--practice", choices=["none", "retry", "label", "always", "learn"], default="none",
+    p.add_argument("--practice", choices=["none", "retry", "label", "always", "learn", "learnall", "end"], default="none",
                    help="a failed scene comes back to its row: with no change (retry), or with the penalties of its labels "
                         "(label). Without retries: the penalties are on in each scene (always), or the steps of a failed "
-                        "episode get the value 0 from its label on (learn). See jev/design/FASTER_TRAINING.md")
+                        "episode get the value 0 from its label on (learn: stuck, learnall: each label) or at its last step "
+                        "with no label (end). See jev/design/FASTER_TRAINING.md")
     p.add_argument("--retries", type=int, default=3, help="with --practice retry or label: the retries of one failed scene")
     p.add_argument("--smoke", action="store_true")
     args = p.parse_args()

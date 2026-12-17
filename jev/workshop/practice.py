@@ -5,7 +5,9 @@ A failed episode gets its labels. The mode decides what follows:
   retry   the next episode of that row is the same scene again, with nothing on
   label   the same, with the penalties of the labels on in the retry
   always  no retry: the penalties are on in each scene, and the labels are only counted
-  learn   no retry and no penalty: the steps of the failed episode from its label on get the value 0
+  learn   no retry and no penalty: the steps of the failed episode from its label `stuck` on get the value 0
+  learnall  the same, from the first of all its labels on
+  end     no label: the last step of each failed episode gets the value 0 (the control of the two above)
 
 scripts/train.py uses this file with --practice. Without --practice the training does not read it.
 
@@ -30,9 +32,9 @@ from qwm.buffer import GUARD, Buffer
 from qwm.nets import mlp
 from qwm.workshop import WorkshopEnv
 
-MODES = ("retry", "label", "always", "learn")
+MODES = ("retry", "label", "always", "learn", "learnall", "end")
 RETRY_MODES, PENALTY_MODES = ("retry", "label"), ("label", "always")
-LEARN_LABELS = ("stuck",)  # the labels that the mode `learn` reads: the same label as the penalty modes
+MARK_LABELS = {"learn": ("stuck",), "learnall": tuple(TESTS), "end": ()}  # the labels that each marking mode reads
 FRAMES = ("robot", "crates", "held")  # what the written tests read of each frame
 LOOKAHEAD, EXTRA = 2, 8  # the values of the pilot (jev/design/STUCK_PILOT.md section 5)
 MAX_ERROR = (0.05, 0.08)  # m, after 1 and 2 steps: the refusal limits of the hook (PLANNER_HOOK.md section 12)
@@ -227,13 +229,15 @@ class Practice:
                                              LOOKAHEAD, "rank", 0.0, EXTRA, seed)
 
     def mark_failures(self) -> None:
-        """Give the value 0 to the steps of each failed episode from its first label on.
+        """Give the value 0 to the steps of each failed episode from its first label on, or to its last step (`end`).
 
         The episode earned nothing from that step on, so 0 is its true return. The learner reads `terminated` as
         "no value follows". The rows stay in the buffer, and nothing else of them changes."""
         buf = self.buf
         for row, length, labels in self.env.failures:
-            steps = [step for name, step in labels.items() if name in LEARN_LABELS]
+            steps = [step for name, step in labels.items() if name in MARK_LABELS[self.mode]]
+            if self.mode == "end":
+                steps = [length - 1]
             if steps:
                 first = buf.t - length + min(steps)  # buf.t - length is the row of the first step of the episode
                 buf.terminated[row, buf._slot(torch.arange(first, buf.t, device=buf.device))] = True
@@ -241,7 +245,7 @@ class Practice:
 
     def after_step(self) -> None:
         self.steps += 1
-        if self.mode == "learn":
+        if self.mode in MARK_LABELS:
             self.mark_failures()
         if self.motion is None:
             return
@@ -256,7 +260,7 @@ class Practice:
         env = self.env
         row = {"attempts_ended": env.ended, "attempts_solved": env.solved, "labels": env.label_counts,
                "label_seconds": round(env.label_seconds, 2)}
-        if self.mode == "learn":
+        if self.mode in MARK_LABELS:
             row["marked_steps"] = self.marked
             self.marked = 0
         if self.hook is not None:

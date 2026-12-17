@@ -186,6 +186,18 @@ def test_the_learn_mode_gives_the_value_0_from_the_label_on(monkeypatch):
     assert batch["term"].tolist() == [True] * HORIZON and batch["r"].abs().sum() == 0
 
 
+@pytest.mark.parametrize("mode, first", [("learnall", [1, 2, None]), ("end", [HORIZON - 1] * 3)])
+def test_the_other_marking_modes(monkeypatch, mode, first):
+    monkeypatch.setattr(practice, "label_scene", lambda record, i: [{"stuck": 3, "fumbles": 1}, {"fumbles": 2}, {}][min(i, 2)])
+    run, _, _ = actions_of(mode, HORIZON)
+    want = torch.zeros(8, HORIZON, dtype=torch.bool)
+    for row in range(8):
+        if first[min(row, 2)] is not None:
+            want[row, first[min(row, 2)]:] = True
+    assert torch.equal(run.buf.terminated[:, :HORIZON], want)
+    assert run.report()["practice"]["marked_steps"] == int(want.sum())
+
+
 def test_the_learn_mode_collects_the_data_of_a_plain_training(monkeypatch):
     monkeypatch.setattr(practice, "label_scene", lambda record, i: {"stuck": 1})
     run, actions, draw = actions_of("learn", 3 * HORIZON)
