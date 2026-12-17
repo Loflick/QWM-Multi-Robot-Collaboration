@@ -1,7 +1,7 @@
 # Plan of the pivot: teach a humanoid by talking to it
 
-Status: second draft of Claude, 2026-12-16. Munish gave the direction. He has not accepted the hypothesis. Nothing here has
-run. The research is in `SKYDIVE.md`, `NOVELTY.md`, and `STACK.md`. Two reviewers were told to refute the first draft;
+Status: accepted by Munish on 2026-12-16 ("The hypothesis makes sense."), with one change: no bridge to the product Skydive
+("Drop the skydive bridge unless its necessary."). It is not necessary. Nothing here has run. The research is in `SKYDIVE.md`, `NOVELTY.md`, and `STACK.md`. Two reviewers were told to refute the first draft;
 section 8 lists what they found.
 
 Munish gave the narrative on 2026-12-16: "using human input through voice and the 'robots' visual perception it can
@@ -37,13 +37,11 @@ The method is a combination of known parts and the paper says so. The contributi
 
 ## 3. The system
 
-One bridge, and two brains that can use it.
-
-1. The bridge: a page with the camera views of the robot and its controls, and the same commands through a program
-   interface. Each command goes to a ready walking controller that keeps the balance.
-2. Skydive as the brain: it uses the page. It is the demo and a comparison. It is closed, so it cannot be trained.
-3. Our open model as the brain: it reads the camera and a live stream of words, and sends commands. It obeys at once, can be
-   interrupted, and trains on the corrections. In deployment the person is silent and nothing else changes.
+One small fast model is the brain. It reads the camera and a live stream of words, and it sends commands straight to a
+ready walking controller that keeps the balance. This is the Skydive-like part: it sees all the time, obeys at once, and
+can be interrupted during a motion. It trains on the corrections. In deployment the person is silent and nothing else
+changes. The product Skydive has no part in the system: it is closed, it cannot be trained, and it needs a web page between
+itself and the robot.
 
 | Part | First choice | Fallback |
 |---|---|---|
@@ -79,7 +77,7 @@ hypothesis is dropped.
 
 | Dates | Work | Gate |
 |---|---|---|
-| Dec 17 to 19 | The test of section 4. Beside it: the humanoid walks in MuJoCo, and the bridge page works | Section 4. The bridge does not depend on it |
+| Dec 17 to 19 | The test of section 4. Beside it: the humanoid walks in MuJoCo | Section 4. The walk does not depend on it |
 | Dec 20 to 24 | The fast model follows spoken words on the humanoid | A spoken word changes the motion in less than 0.5 s while the training runs on the same GPU, and the robot does not fall |
 | Dec 26 to Jan 2 | One humanoid task, all arms, 10 seeds | The result of section 4 holds on the humanoid |
 | Jan 3 to 11 | More tasks, at least one that needs height or hands. Changed delays and errors. A few real voices | The result holds on most tasks |
@@ -119,9 +117,3 @@ walking policy or the 2D world. All arms of one comparison use one controller on
 3. The script could show perfect actions for free. Showing now has a cost range and errors.
 4. The first model that understands words was missing from the timeline.
 5. Three seeds became ten, and the test in the 2D world is new.
-
-## 9. Open for Munish
-
-1. Accept, change, or reject the hypothesis of section 2.
-2. Run the test of section 4 first, or build the humanoid first.
-3. A Mac with Skydive: without one, the bridge is tested with our own model only.
