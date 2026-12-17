@@ -33,6 +33,10 @@ The pilot of decision 45 ran (`design/FASTER_TRAINING.md` section 9): `reach` on
 labels repair more failed scenes at the first retry (55% to 60%, against 41% to 44% with no penalty). They do
 not shorten the training: 14,000 steps to 0.90 on average, against 13,667 with retries only and 13,833 plain.
 Decision 46 orders two other ways to use the label (`design/FASTER_TRAINING.md` section 10).
+Both ran on 2026-12-16, and neither meets its gate. The label that the learner reads directly gives 12,167 steps
+to 0.90 on average, against 13,833 plain, with no gain in one of three seeds. The penalty in each scene never
+reaches 0.90. Section 11 of that file is the follow-up for the second machine: four new seeds and a control with
+no label.
 
 ## 1. Where this comes from
 

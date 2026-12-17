@@ -1,7 +1,8 @@
 # Labels that shorten the training (2026-12-16)
 
 Status: built, and the pilot ran (sections 8 and 9). It shows no shorter training. Sections 1 to 7 were
-written before the build. Section 10 is the next pilot: two other ways to use the label.
+written before the build. Section 10 is the second pilot: two other ways to use the label. Neither meets its
+gate. Section 11 is the follow-up for the second machine, not run yet.
 
 ## 1. The question
 
@@ -220,7 +221,36 @@ gets the value 0 too. The learner, the reward, and the scenes do not change.
 
 ### Results
 
-Not run yet.
+**No arm meets the gate.** `learn` comes near it, and `always` makes the training worse. The six trainings ended on
+2026-12-17 at 01:07, at commit `11ec178`. `jev/workshop/results/faster_training_direct_reach.json` holds the numbers.
+
+| Measure | Seed | A, plain | E, `learn` | D, `always` |
+|---|---|---|---|---|
+| Steps to 0.90 | 0 | 13,000 | 11,500 | not reached |
+| | 1 | 15,000 | 11,500 | not reached |
+| | 2 | 13,500 | 13,500 | not reached |
+| | mean | 13,833 | 12,167 | |
+| Minutes to 0.90 | mean | 25.5 | 23.9 | |
+| Mean success over 20,000 steps | 0 | 0.728 | 0.742 | 0.676 |
+| | 1 | 0.736 | 0.750 | 0.692 |
+| | 2 | 0.736 | 0.744 | 0.697 |
+| | mean | 0.733 | 0.746 | 0.689 |
+| Mean of the last 4 evaluations | 0 | 0.916 | 0.938 | 0.794 |
+| | 1 | 0.909 | 0.948 | 0.833 |
+| | 2 | 0.918 | 0.924 | 0.849 |
+
+- `learn` is 1,667 steps earlier on average, and the gate needs 2,000. It is not earlier in seed 2, and the gate
+  needs all three seeds.
+- `learn` has a higher mean success and a higher end than plain in each seed. The gate does not count these two
+  measures, so they are a reason for more seeds and not a result.
+- Plain seeds differ by 2,000 steps, and the arms of section 9 by up to 4,000. A gain of 1,667 can be chance.
+- No run of this pilot has the control `end`. A real gain of `learn` can still come from the mark and not from the
+  label.
+- `always` changes 37% of the actions in the training, and the robot learns less. The ceiling test fails, so more use
+  of this draft penalty does not shorten the training.
+
+The condition of Munish for the follow-up is met: section 11 goes to the second machine, and the first machine
+goes to the humanoid (`humanoid/PLAN.md`).
 
 ## 11. The follow-up on the second machine (prepared on 2026-12-16)
 
