@@ -9,8 +9,10 @@ from sonic import ARMS, REST, Body
 
 SIDES = ("left", "right")
 PALM = np.array([0.10, 0.0, 0.0])  # metres from the last wrist joint to the middle of the closed hand
-DAMP, STEPS, PULL = 0.05, 10, 0.02  # solver: damping, steps in one call, pull toward the rest pose
+DAMP, STEPS, PULL = 0.05, 10, 0.05  # solver: damping, steps in one call, pull toward the rest pose
 GAIN, REACH = 0.06, 0.30           # share of the hand error that each call adds to the aim; its limit in metres
+STUCK = 0.20                       # metres: a solver error above this means a bad pose of the arm
+CLOSE = 0.25                       # metres: a hand that is farther away does not move the aim. An arm sags up to 0.2 m
 
 
 class Arms:
@@ -47,8 +49,13 @@ class Arms:
                 continue
             if not np.isfinite(point).all():
                 raise ValueError(f"the target of the {SIDES[side]} hand is not finite: {point}")
-            self.ahead[side] += GAIN * (point - self.palm(d, side))
-            self.ahead[side] *= min(1.0, REACH / max(np.linalg.norm(self.ahead[side]), 1e-9))
+            miss = point - self.palm(d, side)
+            # A blocked or a moving arm is far away. The aim must not run off then, because it folds the arm.
+            if np.linalg.norm(miss) < CLOSE + np.linalg.norm(self.ahead[side]):
+                self.ahead[side] += GAIN * miss
+                self.ahead[side] *= min(1.0, REACH / max(np.linalg.norm(self.ahead[side]), 1e-9))
+            else:
+                self.ahead[side] *= 0.95
             aim = point + self.ahead[side]
             for _ in range(STEPS):
                 w.qpos[self.q[side]] = self.angles[side]
@@ -61,4 +68,8 @@ class Arms:
                 # The pull to the rest pose acts only where it does not move the hand.
                 step = inverse @ (aim - palm) + (np.eye(7) - inverse @ j) @ (PULL * (rest - self.angles[side]))
                 self.angles[side] = np.clip(self.angles[side] + np.clip(step, -0.2, 0.2), *self.range[side].T)
+            w.qpos[self.q[side]] = self.angles[side]
+            mujoco.mj_kinematics(self.m, w)
+            if np.linalg.norm(aim - self.palm(w, side)) > STUCK:
+                self.angles[side], self.ahead[side] = rest.copy(), np.zeros(3)  # start again from the rest pose
         return np.concatenate(self.angles)

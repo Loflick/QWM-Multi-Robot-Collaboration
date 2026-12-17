@@ -261,12 +261,20 @@ class Body:
         joints = m.actuator_trnid[self.motors, 0]
         self.q, self.v = m.jnt_qposadr[joints], m.jnt_dofadr[joints]
         self.limit = m.actuator_ctrlrange[self.motors, 1]
+        self.fingers = np.array([i for i in range(m.nu) if "_hand_" in m.actuator(i).name], dtype=int)
+        joints = m.actuator_trnid[self.fingers, 0]
+        self.finger_q, self.finger_v = m.jnt_qposadr[joints], m.jnt_dofadr[joints]
+        ends = m.jnt_range[joints]  # a finger closes toward the far end of its range; the thumb stays at zero
+        far = np.where(np.abs(ends[:, 0]) > np.abs(ends[:, 1]), ends[:, 0], ends[:, 1])
+        self.fist = np.array([0.0 if "thumb" in m.actuator(i).name else 0.9 * e for i, e in zip(self.fingers, far)])
 
     def stand(self, d: mujoco.MjData) -> None:
         """Put the robot at rest on its feet, at the place and the heading that it has now."""
         d.qpos[2], d.qpos[self.q], d.qvel[:] = STAND, REST, 0
 
     def push(self, d: mujoco.MjData, target: np.ndarray) -> None:
-        """Set the motor torques that pull the joints to the targets. Call it before each physics step."""
+        """Set the motor torques that pull the joints to the targets. The hands stay closed. Call it before each physics
+        step."""
         torque = KP * (target - d.qpos[self.q]) - KD * d.qvel[self.v]
         d.ctrl[self.motors] = np.clip(torque, -self.limit, self.limit)
+        d.ctrl[self.fingers] = 1.5 * (self.fist - d.qpos[self.finger_q]) - 0.1 * d.qvel[self.finger_v]
