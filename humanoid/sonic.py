@@ -123,12 +123,18 @@ def matrix(q: np.ndarray) -> np.ndarray:
 class Sonic:
     """The controller. Call `reset` one time, then `targets` each control step (50 Hz)."""
 
-    def __init__(self, models: Path, providers: tuple[str, ...] = ("CPUExecutionProvider",), threads: int = 2):
+    def __init__(self, models: Path, gpu: bool = False, threads: int = 2):
         options = onnxruntime.SessionOptions()
-        options.intra_op_num_threads = threads
-        load = lambda name: onnxruntime.InferenceSession(str(models / name), options, providers=list(providers))
+        options.intra_op_num_threads, options.log_severity_level = threads, 3
+        if gpu:
+            import torch  # noqa: F401  onnxruntime finds the CUDA libraries of torch
+            onnxruntime.preload_dlls()
+        providers = (["CUDAExecutionProvider"] if gpu else []) + ["CPUExecutionProvider"]
+        load = lambda name: onnxruntime.InferenceSession(str(models / name), options, providers=providers)
         self.encoder, self.decoder = load("model_encoder.onnx"), load("model_decoder.onnx")
         self.planner = load("planner_sonic.onnx")
+        if gpu and "CUDAExecutionProvider" not in self.planner.get_providers():
+            raise RuntimeError("onnxruntime cannot use the GPU; install onnxruntime-gpu in an environment with torch")
 
     def reset(self, d: mujoco.MjData, body: "Body") -> None:
         """Start from the state of the robot. The planner has its own frame: zero place and zero yaw here."""

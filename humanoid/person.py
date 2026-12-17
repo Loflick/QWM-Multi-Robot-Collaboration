@@ -1,0 +1,140 @@
+"""A scripted person who talks the robot through the routine, and a check that words are enough.
+
+The person knows the order and the hidden spots. It speaks when the robot needs help: where to go, how to move the hand,
+and when to push. Each word arrives late, by the reaction of the person and the time to say it. In the check an exact
+program obeys the words. So the check is the upper limit for a robot that understands words. It is not a result.
+
+Usage: person.py --sonic <folder> [--scenes 10] [--steps 12] [--delay 0.5] [--out <folder>]   (--out needs MUJOCO_GL=egl)
+"""
+import argparse
+import sys
+import time
+from multiprocessing import get_context
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+from check_sonic import FPS, Robot
+from routine import Film, World
+from sonic import HZ, Sonic
+from words import AMOUNT, HOVER, TICK, WAYS, Act, Limiter, Word, meaning, obey
+
+SAY = {"go": 1.2, "home": 1.0, "move": 0.6, "push": 0.3, "stop": 0.3, "on": 0.4}  # seconds to say it
+LISTEN = 0.1      # seconds from the end of a word to its text
+SETTLE = 0.8      # seconds that the person watches the hand after a word
+LIMIT = 45.0      # seconds without a touch: the attempt ends
+
+
+class Person:
+    def __init__(self, world: World, delay: float):
+        self.w, self.delay = world, delay
+        self.on_the_way: list[tuple[float, Word]] = []
+        self.quiet = 0.0       # the person says nothing before this time
+        self.before = None     # the place of the hand at the last look
+        self.said = 0
+
+    def hear(self, now: float) -> list[Word]:
+        """Return the words that arrive now."""
+        ready = [w for t, w in self.on_the_way if t <= now]
+        self.on_the_way = [(t, w) for t, w in self.on_the_way if t > now]
+        return ready
+
+    def look(self, d: mujoco.MjData, palm: np.ndarray, heard: list[Word]) -> None:
+        """Watch the robot for one tick and speak if it needs help."""
+        speed = np.inf if self.before is None else np.linalg.norm(palm - self.before) / (TICK / HZ)
+        self.before = palm.copy()
+        if self.on_the_way or d.time < self.quiet:
+            return
+        word = self._next(d, palm, heard, speed)
+        if word:
+            self.said += 1
+            arrival = d.time + self.delay + SAY[word.kind] + LISTEN
+            self.on_the_way.append((arrival, word))
+            self.quiet = arrival + SETTLE
+
+    def _next(self, d, palm, heard, speed) -> Word | None:
+        w, wish = self.w, meaning(heard)
+        if w.at == len(w.order):
+            return None if wish.goal == "mat" else Word("home")
+        color = w.order[w.at]
+        if wish.goal != color:
+            return Word("go", color)
+        left, up, front = w.on_board(color, palm)
+        if wish.push or speed > 0.03 or front > HOVER + 0.06 or max(abs(left), abs(up)) > 0.3:
+            return None
+        miss = w.spot[color] - (left, up)
+        axis = int(np.argmax(np.abs(miss)))
+        if abs(miss[axis]) < 0.025:
+            return Word("push")
+        way = next(k for k, v in WAYS.items() if v[axis] == np.sign(miss[axis]))
+        return Word("move", way=way, amount=min(AMOUNT, key=lambda a: abs(AMOUNT[a] - abs(miss[axis]))))
+
+
+def attempt(sonic: Sonic, world: World, delay: float, film=None) -> dict:
+    """One routine with an exact program that obeys the words."""
+    robot, person, limiter = Robot(sonic, world.m), Person(world, delay), Limiter()
+    d, heard, act, at, reason, since = robot.d, [], Act(), 0, "", 0.0
+    while not reason and not world.done(d):
+        palm = robot.arms.palm(d, 1)
+        heard += person.hear(d.time)
+        person.look(d, palm, heard)
+        act = obey(meaning(heard), world, d, palm, act)
+        for _ in range(TICK):
+            if not robot.step(*limiter(act, robot.arms.palm(d, 1))):
+                reason = "fell"
+                break
+            world.update(d, robot.arms.palm(d, 1))
+            if film:
+                film(d)
+        if world.at > at:
+            at, heard, since = world.at, [], d.time
+        if d.time > since + LIMIT:
+            reason = reason or f"no touch for {LIMIT:.0f} s, with {[*heard]}"
+        reason = world.failed or reason
+    return dict(done=not reason, at=world.at, reason=reason, seconds=d.time, words=person.said)
+
+
+SONIC: Sonic | None = None  # one for each worker process
+
+
+def ready(a) -> None:
+    global SONIC
+    SONIC = Sonic(a.sonic / "models", gpu=a.gpu, threads=1)
+
+
+def one(job) -> dict:
+    a, seed = job
+    start, world = time.time(), World(a.sonic, seed, a.steps)
+    film = Film(world.m) if a.out and seed == a.first else None
+    r = attempt(SONIC, world, a.delay, film)
+    if film:
+        import imageio.v2 as imageio
+        a.out.mkdir(parents=True, exist_ok=True)
+        imageio.mimwrite(a.out / "person.mp4", film.frames, fps=FPS)
+    return dict(r, seed=seed, wall=time.time() - start)
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--sonic", type=Path, required=True)
+    p.add_argument("--scenes", type=int, default=10)
+    p.add_argument("--first", type=int, default=0, help="seed of the first scene")
+    p.add_argument("--steps", type=int, default=12)
+    p.add_argument("--delay", type=float, default=0.5, help="seconds: reaction of the person")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--gpu", action="store_true", help="run SONIC on the GPU (1.5 GiB for each worker)")
+    p.add_argument("--out", type=Path, help="write a film of the first scene")
+    a = p.parse_args()
+    good = 0
+    with get_context("spawn").Pool(a.workers, ready, (a,)) as pool:
+        for r in pool.imap(one, [(a, s) for s in range(a.first, a.first + a.scenes)]):
+            good += r["done"]
+            print(f"scene {r['seed']}: {'done' if r['done'] else 'FAILED'}  {r['at']} of {a.steps} touches  {r['words']} words  "
+                  f"{r['seconds']:.0f} s  {r['reason']}  ({r['wall']:.0f} s of wall time)", flush=True)
+    print(f"{good} of {a.scenes} whole routines")
+    return 0 if good == a.scenes else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
