@@ -1,0 +1,26 @@
+{
+ "body": "reach",
+ "options": "task=fetch,layout=fetch,arena_half=5.0,edge_margin=1.0,horizon=200,num_pillars=1",
+ "base_rule": "sample",
+ "rule": "sample",
+ "scenes": 2048,
+ "failed": 45,
+ "fixed": [
+  36,
+  39,
+  34
+ ],
+ "broken": [
+  45,
+  40,
+  47
+ ],
+ "stay_failed": 1,
+ "scenes_by_failed_attempts": [
+  1894,
+  116,
+  28,
+  9,
+  1
+ ]
+}

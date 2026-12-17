@@ -1,0 +1,26 @@
+{
+ "body": "omni",
+ "options": "task=build,layout=frame,arena_half=5.0,horizon=400,num_pillars=2,edge_margin=1.3",
+ "base_rule": "sample",
+ "rule": "sample",
+ "scenes": 2048,
+ "failed": 1,
+ "fixed": [
+  1,
+  1,
+  1
+ ],
+ "broken": [
+  0,
+  3,
+  0
+ ],
+ "stay_failed": 0,
+ "scenes_by_failed_attempts": [
+  2044,
+  4,
+  0,
+  0,
+  0
+ ]
+}

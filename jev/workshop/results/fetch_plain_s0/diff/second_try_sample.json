@@ -1,0 +1,26 @@
+{
+ "body": "diff",
+ "options": "task=fetch,layout=fetch,arena_half=5.0,edge_margin=1.0,horizon=200,num_pillars=1",
+ "base_rule": "mean",
+ "rule": "sample",
+ "scenes": 2048,
+ "failed": 1,
+ "fixed": [
+  1,
+  1,
+  1
+ ],
+ "broken": [
+  10,
+  13,
+  14
+ ],
+ "stay_failed": 0,
+ "scenes_by_failed_attempts": [
+  2011,
+  36,
+  1,
+  0,
+  0
+ ]
+}

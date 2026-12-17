@@ -1,0 +1,26 @@
+{
+ "body": "omni",
+ "options": "task=fetch,layout=fetch,arena_half=5.0,edge_margin=1.0,horizon=200,num_pillars=1",
+ "base_rule": "mean",
+ "rule": "sample",
+ "scenes": 2048,
+ "failed": 6,
+ "fixed": [
+  4,
+  5,
+  4
+ ],
+ "broken": [
+  1,
+  9,
+  5
+ ],
+ "stay_failed": 0,
+ "scenes_by_failed_attempts": [
+  2027,
+  18,
+  1,
+  2,
+  0
+ ]
+}
