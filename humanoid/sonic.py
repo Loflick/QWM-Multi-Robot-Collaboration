@@ -11,6 +11,7 @@ Give a new direction, speed, or height only when it changes by a useful amount. 
 a new plan each 0.1 s makes the same command walk about 50% faster (a property of the planner).
 Quaternions are (w, x, y, z). `Command` directions are in the world frame of the simulator.
 """
+import threading
 from collections import deque
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -124,6 +125,7 @@ class Sonic:
     """The controller. Call `reset` one time, then `targets` each control step (50 Hz)."""
 
     def __init__(self, models: Path, gpu: bool = False, threads: int = 2):
+        self.lock = threading.Lock()
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads, options.log_severity_level = threads, 3
         if gpu:
@@ -135,6 +137,11 @@ class Sonic:
         self.planner = load("planner_sonic.onnx")
         if gpu and "CUDAExecutionProvider" not in self.planner.get_providers():
             raise RuntimeError("onnxruntime cannot use the GPU; install onnxruntime-gpu in an environment with torch")
+
+    def _run(self, network, inputs: dict) -> list:
+        # Copies of this object share the networks. Two threads in one network gave a motion that is not finite.
+        with self.lock:
+            return network.run(None, inputs)
 
     def reset(self, d: mujoco.MjData, body: "Body") -> None:
         """Start from the state of the robot. The planner has its own frame: zero place and zero yaw here."""
@@ -160,10 +167,10 @@ class Sonic:
         window = np.minimum(self.frame + np.arange(0, 50, 5), len(self.motion.place) - 1)
         joints, speeds = self.motion.joints[window].copy(), self.motion.speeds[window].copy()
         self._put_arms(arms, joints, speeds)
-        token = self.encoder.run(None, {"obs_dict": self._encoder_input(d, window, joints, speeds)})[0][0]
+        token = self._run(self.encoder, {"obs_dict": self._encoder_input(d, window, joints, speeds)})[0][0]
         past = [np.concatenate([s[i] for s in self.history]) for i in range(5)]
         obs = np.concatenate([token, *past]).astype(np.float32)[None]
-        self.action = self.decoder.run(None, {"obs_dict": obs})[0][0].astype(float)
+        self.action = self._run(self.decoder, {"obs_dict": obs})[0][0].astype(float)
         if not np.isfinite(self.action).all():
             raise FloatingPointError(f"SONIC gave an action that is not finite at {d.time:.2f} s; the state is bad")
         self.frame = min(self.frame + 1, len(self.motion.place) - 1)
@@ -225,7 +232,7 @@ class Sonic:
         row = lambda v: (back @ np.array([*v, 0.0])).astype(np.float32)[None]
         lengths = np.zeros((1, 11), dtype=np.int64)
         lengths[0, 3:6] = 1  # 36, 40, or 44 frames: the choice of the original on the robot
-        qpos, count = self.planner.run(None, {
+        qpos, count = self._run(self.planner, {
             "context_mujoco_qpos": context.astype(np.float32)[None], "target_vel": np.float32([c.speed]),
             "mode": np.int64([MODES[c.mode]]), "movement_direction": row(c.move), "facing_direction": row(c.face),
             "random_seed": np.int64([SEED]), "has_specific_target": np.zeros((1, 1), np.int64),

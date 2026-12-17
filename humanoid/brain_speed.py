@@ -18,22 +18,10 @@ import torch
 from PIL import Image
 from transformers import AutoModelForImageTextToText, AutoProcessor
 
+from brain import Patches
+
 WORDS = "Last words: go to the red one. no, more to the left. yes. now push it. What does the robot do now?"
 OUTPUTS = 16  # a command of Sonic: mode, direction, facing, speed, height, and two hand points
-
-
-class Patches(torch.nn.Module):
-    """The first picture layer as a matrix product. The 3D convolution of torch 2.9 needs 1.6 s for it in bfloat16.
-
-    The result is the same, because each patch has exactly the size of the kernel.
-    """
-
-    def __init__(self, conv: torch.nn.Conv3d):
-        super().__init__()
-        self.weight, self.bias = torch.nn.Parameter(conv.weight.data.flatten(1)), conv.bias
-
-    def forward(self, pixels):
-        return torch.nn.functional.linear(pixels.to(self.weight.dtype), self.weight, self.bias)
 
 
 class Brain(torch.nn.Module):

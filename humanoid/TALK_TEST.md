@@ -1,6 +1,7 @@
 # The two-day test: talking against showing in the 2D world
 
-Status: written before the first run, 2026-12-16. `PLAN.md` section 4 orders this test. Code: `talk_test.py`.
+Status: stopped by Munish on 2026-12-17 ("Drop the 2D and do the humanoid."). The test has no result about talking and showing. The arms, the
+human time, and the gate of sections 3 to 5 move to the humanoid. The code is in the history: `humanoid/talk_test.py` at commit `15013b1`.
 
 ## 1. The question
 

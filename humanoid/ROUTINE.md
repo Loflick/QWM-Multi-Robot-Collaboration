@@ -1,43 +1,53 @@
 # The task "Routine" on the humanoid
 
-Status 2026-12-17: the world and the body work. No robot learns yet. The numbers here are checks and not results.
-The design is a draft: Munish set the rule (long tasks with many steps), and the details below are a proposal.
+Status 2026-12-17: the robot does the whole routine when an exact program obeys a scripted person. The brain that sees only
+the camera is in its first practice. The numbers here are checks and not results. Munish set the rule (long tasks with many steps)
+and chose the humanoid for the first test. The details below are a proposal.
 
 ## 1. The task
 
-A light turns on. The G1 presses 12 buttons in an order that only the person knows, and goes back to the mat. One
-routine takes about 3 minutes of robot time.
+The G1 touches 12 boards in an order that only the person knows, and goes back to the mat. One routine takes about 3.5 minutes of
+robot time.
 
-- Six posts stand around the mat, each with one button: two low (0.62 m), two middle (0.90 m), two high (1.15 m). A low
-  button needs a squat. Places, heights, and the order change with the seed.
-- The whole post has the color of its button, because the camera at the head looks down and often misses the button.
-  This came after the checks of section 2 and the picture, and it changes only the color.
-- A press is real contact: the hand moves the button 1.5 cm against a spring.
-- A button out of order ends the attempt. The same button counts again only after the robot was 0.8 m away.
-- Success is the whole routine, with the return to the mat. Single presses are not a result.
+- Six posts stand around the mat, each with one plain board of one color: two low (0.65 m), two middle (0.90 m), two high (1.10 m). A
+  low board needs a squat. Places, heights, spots, and the order change with the seed.
+- On each board only one hidden spot counts, 8 to 15 cm from the middle. Nothing in the picture shows it. The allowed error is 6 cm.
+- A touch is real contact: the hand moves the board 1.5 cm against a spring.
+- A touch of the wrong board or beside the spot ends the attempt. The same board counts again only after the robot was 0.8 m away.
+- Success is the whole routine, with the return to the mat. Single touches are not a result.
 
-Code: `routine.py`. It uses `sonic.py` and `arms.py`.
+Why the spots are hidden: in the first version only the order was hidden. A person can say an order in one sentence before the
+attempt, so live speech had nothing special to teach. Nobody can say a place on a plain board well before the attempt. The person sees
+the hand and says "higher", "a bit left", "push".
 
-## 2. Can the body do it?
+Code: `routine.py` (world), `words.py` (words, their meaning, and the exact program that obeys), `person.py` (the scripted person).
 
-A script with the exact order and the exact places moves the robot. This is the upper limit for a robot that learns. The
-2D test failed at this point: with perfect words its robot did only 60% and 44% of the routines (`TALK_TEST.md`).
+## 2. Are words enough?
+
+The person sees the robot and knows the order and the spots. It says where to go, how to move the hand, when to push, and "step back"
+when a push fails. Each word arrives after the reaction (0.5 s), the time to say it, and 0.1 s of hearing. An exact program with perfect
+knowledge of the room obeys. This is the upper limit for a brain that sees only the camera. The 2D test failed at this point with
+60% and 44% (`TALK_TEST.md`). The gate was 90%.
 
 | Scenes | Version | Whole routines | Falls |
 |---|---|---|---|
-| 0 to 7 | served to fix the script | 8 of 8 | 0 |
-| 100 to 119, new | commit `ceab818` | 18 of 20 | 0 |
-| 200 to 219, new | commit `c435a9a` | 20 of 20 | 0 |
+| 0 to 31 | served to fix the program | 28 of 32 | 1 |
+| 300 to 331, new | commit `3ff5a29` | 26 of 32 | 0 |
+| 400 to 431, new, with the word "step back" | commit `15013b1` | 30 of 32 | 0 |
 
-Both failures of the second row were walks that did not arrive. The last version walks at another speed near a place.
+One routine needs about 46 sentences.
 
-![The routine of scene 100. Left: outside. Right: the camera at the head](routine_check.jpg)
+![The robot obeys the words. Left: outside. Right: the camera in the head](routine_words.jpg)
 
-What the checks say about the commands of a later robot:
+What the checks say about the body:
 
+- After a stop the robot walks on for about 0.3 s. A squat moves the pelvis by up to 0.2 m. The hand swings by 0.2 m during a squat.
 - Below about 0.3 m/s the robot can step in place for ever. At 0.8 m/s it can walk in circles around a near goal.
-- A new direction each 0.1 s makes the walk about 50% faster (`STACK.md` section 6). Each arm needs the same limiter.
-- After a stop, the robot walks on for 5 to 10 cm. A squat moves the pelvis back by about 0.25 m.
+- A new direction each 0.1 s makes the walk about 50% faster, and a fast hand hits the board. So each arm of the experiment moves the
+  body through one limiter (`words.py`).
+- The camera of the G1 looks down and misses the boards. We add a wide camera in the head (90 degrees, 30 degrees down).
+
+The earlier version with one button on each post did 20 of 20 new scenes with exact places and no words (commit `c435a9a`).
 
 ## 3. Is a small brain fast enough?
 
@@ -73,9 +83,32 @@ The sum, from three separate measurements: hearing 98 ms, brain beside its train
 the next plan. This is about 0.3 s in the usual case, against the gate of 0.5 s. The worst cases together are about 0.55 s.
 The parts have not run together yet, so the gate is not passed yet.
 
-## 5. What is open
+## 5. The brain and its practice
 
-- The robot has no words yet. The next step is a scripted person that says what the script of section 2 does, and a
-  first model that follows these words from the pictures.
-- The button posts are easy to see, and the room is empty. The task "Writing" is not started.
-- One person, one press at a time, right hand only.
+`brain.py` is Qwen3.5-0.8B with a small output layer. Each 0.2 s it gets one picture (320x320), the words since the last touch, the
+list of touched boards, and 23 numbers of the body. It gives one command: stand, step, walk, or squat; a direction; a heading; and a place
+for the right hand.
+
+`practice.py` teaches it to obey, before any lesson. Robots run random routines with the person, and the person also says random words, so
+that the robot obeys each word and not only the useful ones. The exact program gives the right command at each moment, also when the brain
+drives and makes mistakes. In 35% of the attempts the words for each step are there as notes, for the comparison `notes`.
+
+With no words and no notes, the robot leaves the board and waits. So a robot that does not know the next step shows it.
+
+| | |
+|---|---|
+| Robots | 12 at one time, about 17 times real time, 87 labelled moments each second |
+| SONIC | on the GPU: 6.6 ms for a plan against 45 ms or more on the CPU |
+| GPU memory of the practice | 24 GiB with everything |
+
+Gate before the lessons: with the person, the brain does the first touches of unseen scenes nearly always, and whole routines often. The
+number of the gate is open.
+
+## 6. What is open
+
+- The first practice runs. Its result comes here.
+- The practice uses perfect text. Section 4 shows that the hearing makes errors, so the practice needs the text as heard.
+- The two failures of the last check are one wrong touch and one slow search for a spot.
+- The comparison `notes` can be strong: the order and the rough spots are easy to write down. If it is as good as the lessons, the claim
+  about training falls (`PLAN.md` section 3b).
+- The room has no obstacles. The task "Writing" is not started.

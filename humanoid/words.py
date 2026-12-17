@@ -33,6 +33,28 @@ class Word:
     color: str = ""
     way: str = ""
     amount: str = ""
+    text: str = ""                       # the sentence of the person
+
+
+SAYINGS = {"go": ("go to the {color} board{side}", "{color}{side}", "now the {color} one{side}", "walk to the {color} board{side}",
+                  "no, the {color} one{side}"),
+           "home": ("go back to the mat{side}", "back to the mat{side}", "go home{side}"),
+           "move": ("{amount} {way}", "{amount} more to the {way}", "no, {amount} {way}"),
+           "push": ("push", "now push", "yes, push it", "press it now"),
+           "back": ("step back", "go back a step", "no, step back"),
+           "stop": ("stop", "wait"), "on": ("go on", "continue")}
+LITTLE = {"a bit": ("a bit", "a little"), "": ("",), "much": ("much", "a lot")}
+SIDES = ("ahead", "ahead on your left", "on your left", "behind you on your left", "behind you", "behind you on your right",
+         "on your right", "ahead on your right")
+
+
+def speak(word: Word, rng: np.random.Generator, angle: float = 0.0) -> Word:
+    """Give the word a sentence. `angle` is the direction of the goal from the heading of the robot, to the left."""
+    choices = [c for c in SAYINGS[word.kind] if not ("to the {way}" in c and word.way in ("higher", "lower"))]
+    text = str(rng.choice(choices))
+    side = ", " + SIDES[round(angle / (np.pi / 4)) % 8]
+    text = text.format(color=word.color, way=word.way, side=side, amount=rng.choice(LITTLE[word.amount] if word.way else [""]))
+    return replace(word, text=" ".join(text.split()))
 
 
 @dataclass(frozen=True)
@@ -72,6 +94,11 @@ class Act:
     move: tuple[float, float] = (0.0, 0.0)
     face: tuple[float, float] = (1.0, 0.0)
     hand: tuple[float, float, float] | None = None
+
+
+def heading(d: mujoco.MjData) -> float:
+    w, x, y, z = d.qpos[3:7]
+    return float(np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
 
 
 class Limiter:
@@ -136,7 +163,7 @@ def _touch(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray, last: Act) 
     left, _, front = w.on_board(color, np.array([*here, level]))
     if front > LINE + 0.25 or abs(left - SIDE) > 0.30:  # not in front of the board yet
         return _walk(w.off_board(color, SIDE, 0, LINE)[:2], here, last)
-    yaw = np.arctan2(2 * (d.qpos[3] * d.qpos[6] + d.qpos[4] * d.qpos[5]), 1 - 2 * (d.qpos[5] ** 2 + d.qpos[6] ** 2))
+    yaw = heading(d)
     # The waiting hand stays in front of the body and never comes near the board.
     ready = tuple(w.off_board(color, left - 0.20, 0, max(front - 0.25, HOVER + 0.04)))
     if np.cos(yaw) * out[0] + np.sin(yaw) * out[1] < np.cos(0.25):

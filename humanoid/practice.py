@@ -1,0 +1,280 @@
+"""Practice before the lessons: the brain learns to do what it hears, from the picture.
+
+Robots run random routines with the scripted person. At each command the exact program `obey` gives the label, also when the
+brain drives. So the brain also sees its own mistakes (DAgger). Practice uses scenes from 10000 and checks use 500 to 599.
+
+A part of the attempts has notes: the words for each step as text from the start, and the person is silent. The robot of the
+comparison `notes` needs this. With no words and no notes the robot leaves the board and waits.
+
+Usage: practice.py --sonic <folder> --model <folder of Qwen3.5-0.8B> --out <folder> [--hours 3] [--load <file>]
+It needs MUJOCO_GL=egl, a GPU with 25 GiB free, and triton 3.7.1 or newer: with 3.5.0 the training gave NaN on an RTX 5090.
+"""
+import argparse
+import copy
+import io
+import multiprocessing as mp
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import mujoco
+import numpy as np
+from PIL import Image
+
+from check_sonic import Robot
+from person import LIMIT, Person
+from routine import World
+from sonic import HZ, Sonic
+from words import AMOUNT, TICK, WAYS, Act, Limiter, Word, heading, meaning, obey, speak
+
+PART = 16                                # samples in the memory of the GPU at one time
+SIZE = 320                               # pixels of the picture
+CHECKS, PRACTICE = 500, 10000            # first seeds
+
+
+class Attempt:
+    """One robot, one scene, one person. `look` gives the input of the brain and the label; `move` runs 0.2 s."""
+
+    def __init__(self, sonic: Sonic, folder: Path, seed: int, steps: int = 12, whims: float = 0.0, notes: bool = False):
+        self.rng = np.random.default_rng([seed, 1])
+        self.w = World(folder, seed, steps)
+        self.robot, self.limiter = Robot(copy.copy(sonic), self.w.m), Limiter()
+        self.person = Person(self.w, self.rng.uniform(0.3, 1.0), self.rng, whims)
+        self.notes = [self._note(c) for c in self.w.order] if notes else []
+        self.render = mujoco.Renderer(self.w.m, SIZE, SIZE)
+        self.heard: list[Word] = []
+        self.touched: list[str] = []
+        self.act, self.reason, self.since = Act(), "", 0.0
+
+    def _note(self, color: str) -> list[Word]:
+        """The words that bring the hand from the middle of a board to its spot."""
+        words, rest = [Word("go", color, text=color)], self.w.spot[color].copy()
+        while (axis := int(np.argmax(np.abs(rest)))) is not None and abs(rest[axis]) >= 0.03:
+            way = next(k for k, v in WAYS.items() if v[axis] == np.sign(rest[axis]))
+            amount = min(AMOUNT, key=lambda a: abs(AMOUNT[a] - abs(rest[axis])))
+            rest[axis] -= np.sign(rest[axis]) * AMOUNT[amount]
+            words.append(Word("move", way=way, amount=amount, text=f"{amount} {way}".strip()))
+        return [*words, Word("push", text="push")]
+
+    def words(self) -> list[Word]:
+        """All words that count now: the note of this step, then the words of the person."""
+        at = len(self.touched)
+        note = self.notes[at] if at < len(self.notes) else [Word("home")] if self.notes else []
+        return note + self.heard
+
+    def text(self) -> str:
+        notes = " ".join(f"{i + 1}: {', '.join(w.text for w in n)}." for i, n in enumerate(self.notes))
+        return (f"{'Notes: ' + notes + ' ' if notes else ''}Step {len(self.touched) + 1}. "
+                f"Touched: {', '.join(self.touched) or 'nothing'}. Heard: {'. '.join(w.text for w in self.heard) or 'nothing'}.")
+
+    def state(self) -> np.ndarray:
+        from brain import numbers, turn
+        d, here, yaw = self.robot.d, self.robot.d.qpos[:2], heading(self.robot.d)
+        palm = self.robot.arms.palm(d, 1)
+        return np.concatenate([here / 2, [np.cos(yaw), np.sin(yaw), 10 * (d.qpos[2] - 0.78)], turn(d.qvel[:2], -yaw), [d.qvel[5]],
+                               turn(palm[:2] - here, -yaw), [palm[2] - 0.9], numbers(self.act, here, yaw)]).astype(np.float32)
+
+    def look(self) -> tuple:
+        """Return the picture, the text, the state, and the command of the teacher."""
+        from brain import numbers
+        d, palm = self.robot.d, self.robot.arms.palm(self.robot.d, 1)
+        self.heard += self.person.hear(d.time)
+        self.person.look(d, palm, self.words())
+        self.teacher = obey(meaning(self.words()), self.w, d, palm, self.act)
+        self.render.update_scene(d, camera="eyes")
+        return self.render.render(), self.text(), self.state(), numbers(self.teacher, d.qpos[:2], heading(d))
+
+    def move(self, out: np.ndarray | None) -> None:
+        """Drive with the output of the brain, or with the teacher when it is None."""
+        from brain import command
+        d = self.robot.d
+        self.act = self.teacher if out is None else command(out, d.qpos[:2], heading(d))
+        for _ in range(TICK):
+            if not self.robot.step(*self.limiter(self.act, self.robot.arms.palm(d, 1))):
+                self.reason = "fell"
+                return
+            self.w.update(d, self.robot.arms.palm(d, 1))
+        if self.w.at > len(self.touched):
+            self.touched, self.heard, self.since = [*self.touched, self.w.last or self.w.order[self.w.at - 1]], [], d.time
+            self.person.quiet = max(self.person.quiet, d.time)
+        self.reason = self.w.failed or ("no touch" if d.time > self.since + LIMIT else "done" if self.w.done(d) else "")
+
+
+def worker(pipe, folder: Path, number: int, robots: int) -> None:
+    """Run some robots in threads. They share the networks of SONIC. One message in, one message out, for each 0.2 s.
+
+    In: one job for each robot, (output of the brain or None, new attempt or None). Out: (look, reason, touches).
+    """
+    sonic, attempts = Sonic(folder / "models", gpu=True, threads=1), [None] * robots
+    with ThreadPoolExecutor(robots) as pool:
+        while (jobs := pipe.recv()) is not None:
+            for i, (_, new) in enumerate(jobs):
+                if new:
+                    if attempts[i]:
+                        attempts[i].render.close()
+                    attempts[i] = Attempt(sonic, folder, **new)
+            list(pool.map(lambda i: None if jobs[i][1] else attempts[i].move(jobs[i][0]), range(robots)))
+            pipe.send([(a.look(), a.reason, len(a.touched)) for a in attempts])
+
+
+class Robots:
+    """All robots of all workers, in step."""
+
+    def __init__(self, folder: Path, workers: int, robots: int):
+        context, self.robots, self.pipes = mp.get_context("spawn"), robots, []
+        for k in range(workers):
+            ours, theirs = context.Pipe()
+            context.Process(target=worker, args=(theirs, folder, k, robots), daemon=True).start()
+            self.pipes.append(ours)
+        self.n = workers * robots
+
+    def close(self) -> None:
+        for pipe in self.pipes:
+            pipe.send(None)
+
+    def __call__(self, jobs: list[tuple]) -> list[tuple]:
+        for k, pipe in enumerate(self.pipes):
+            pipe.send(jobs[k * self.robots:(k + 1) * self.robots])
+        return [answer for pipe in self.pipes for answer in pipe.recv()]
+
+
+def pack(picture: np.ndarray) -> bytes:
+    data = io.BytesIO()
+    Image.fromarray(picture).save(data, "JPEG", quality=92)
+    return data.getvalue()
+
+
+def think(brain, looks: list[tuple]) -> np.ndarray:
+    import torch
+    brain.eval()
+    with torch.inference_mode(), torch.autocast("cuda", torch.bfloat16):
+        pictures = torch.from_numpy(np.stack([x[0] for x in looks])).permute(0, 3, 1, 2).cuda()
+        return brain(pictures, [x[1] for x in looks], torch.from_numpy(np.stack([x[2] for x in looks])).cuda()).float().cpu().numpy()
+
+
+def collect(robots: Robots, brain, samples: int, drive: float, rng, seeds) -> list[tuple]:
+    """Return (jpeg, text, state, label). The brain drives a share of the time, in pieces of 2 s."""
+    fresh = lambda: (None, dict(seed=next(seeds), whims=0.15, notes=bool(rng.random() < 0.35)))
+    answers, data = robots([fresh() for _ in range(robots.n)]), []
+    driver = rng.random(robots.n) < drive
+    while len(data) < samples:
+        looks = [a[0] for a in answers]
+        data += [(pack(x[0]), *x[1:]) for x in looks]
+        out = think(brain, looks) if drive else [None] * robots.n
+        change = rng.random(robots.n) < 0.1
+        driver = np.where(change, rng.random(robots.n) < drive, driver)
+        answers = robots([fresh() if a[1] else (out[i] if driver[i] else None, None) for i, a in enumerate(answers)])
+    return data
+
+
+def check(robots: Robots, brain, scenes: int, notes: bool, steps: int = 12) -> list[dict]:
+    """The brain drives alone, with the person or with notes, one attempt for each scene."""
+    todo, running, results = list(range(CHECKS, CHECKS + scenes)), [None] * robots.n, []
+    start = lambda: (None, dict(seed=todo.pop(0), steps=steps, notes=notes))
+    idle = (None, None)
+    for i in range(robots.n):
+        running[i] = todo[0] if todo else None
+        answers_job = start() if todo else (None, dict(seed=CHECKS))
+        running[i] = (running[i], answers_job)
+    answers = robots([job for _, job in running])
+    running = [seed for seed, _ in running]
+    while any(r is not None for r in running):
+        out, jobs = think(brain, [a[0] for a in answers]), []
+        for i, a in enumerate(answers):
+            if running[i] is not None and a[1]:
+                results.append(dict(seed=running[i], touches=a[2], reason=a[1]))
+                running[i] = todo[0] if todo else None
+                jobs.append(start() if todo else idle)
+            else:
+                jobs.append((out[i], None) if running[i] is not None else idle)
+        answers = robots(jobs)
+    return sorted(results, key=lambda r: r["seed"])
+
+
+def train(brain, optimizer, data: list[tuple], steps: int, batch: int, rate: float, rng) -> float:
+    import torch
+    from torchvision.io import decode_jpeg
+    from brain import loss
+    brain.train()  # without this the checkpointing does nothing
+    losses = []
+    for _ in range(steps):
+        # Small parts with texts of about the same length need less memory and less padding.
+        rows, total = sorted((data[i] for i in rng.integers(len(data), size=batch)), key=lambda x: len(x[1])), 0.0
+        for part in (rows[i:i + PART] for i in range(0, batch, PART)):
+            pictures = torch.stack(decode_jpeg([torch.frombuffer(bytearray(x[0]), dtype=torch.uint8) for x in part], device="cuda"))
+            states, goals = (torch.from_numpy(np.stack([x[k] for x in part])).cuda() for k in (2, 3))
+            with torch.autocast("cuda", torch.bfloat16):
+                out = brain(pictures, [x[1] for x in part], states)
+            value = loss(out.float(), goals).sum() / batch
+            value.backward()
+            total += value.detach()
+        norm = torch.nn.utils.clip_grad_norm_(brain.parameters(), 1.0)
+        if not torch.isfinite(norm):
+            raise FloatingPointError("the gradient is not finite; the last saved weights are still good")
+        for group in optimizer.param_groups:
+            group["lr"] = rate * group["times"]
+        optimizer.step()
+        optimizer.zero_grad(set_to_none=True)
+        losses.append(total)
+    return float(torch.stack(losses).mean())
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--sonic", type=Path, required=True)
+    p.add_argument("--model", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--load", type=Path, help="weights of an earlier practice")
+    p.add_argument("--hours", type=float, default=3.0)
+    p.add_argument("--workers", type=int, default=2)
+    p.add_argument("--robots", type=int, default=6, help="for each worker")
+    p.add_argument("--samples", type=int, default=12000, help="new samples for each round")
+    p.add_argument("--steps", type=int, default=1000, help="training steps for each round")
+    p.add_argument("--batch", type=int, default=32)
+    p.add_argument("--rate", type=float, default=3e-5)
+    p.add_argument("--checks", type=int, default=12, help="scenes of one check")
+    a = p.parse_args()
+    import itertools
+
+    import torch
+    from brain import Brain
+    free = torch.cuda.mem_get_info()[0] / 2**30
+    if free < 25:
+        raise SystemExit(f"only {free:.1f} GiB of GPU memory is free; the practice needs 25")
+    torch.cuda.set_per_process_memory_fraction(18 / (torch.cuda.mem_get_info()[1] / 2**30))  # the robots and the desktop need the rest
+    torch.manual_seed(0)
+    a.out.mkdir(parents=True, exist_ok=True)
+    brain, rng, seeds = Brain(a.model).cuda(), np.random.default_rng(int(time.time()) if a.load else 0), None
+    seeds = itertools.count(PRACTICE + (int(time.time()) % 10**6 * 100 if a.load else 0))
+    brain.body.activation_checkpointing_enable()  # 15 GiB in place of more than 22, for about 40% more time
+    if a.load:
+        brain.load_state_dict(torch.load(a.load, weights_only=True))
+    new = [*brain.state.parameters(), *brain.head.parameters()]
+    optimizer = torch.optim.AdamW([dict(params=brain.body.parameters(), times=1), dict(params=new, times=5)], lr=a.rate,
+                                  weight_decay=0.01, fused=True)
+    robots, data, start = Robots(a.sonic, a.workers, a.robots), [], time.time()
+    for k in itertools.count():
+        t = time.time()
+        torch.cuda.empty_cache()
+        data += collect(robots, brain, a.samples * (2 if not k and not a.load else 1), 0.0 if not k and not a.load else 0.7, rng, seeds)
+        collected, t = time.time() - t, time.time()
+        data, spent = data[-300000:], (time.time() - start) / 3600 / a.hours
+        rate = a.rate * float(np.clip(1.1 - spent, 0.1, 1.0))
+        value = train(brain, optimizer, data, a.steps, a.batch, rate, rng)
+        print(f"round {k}: {len(data)} samples, loss {value:.3f}, {collected:.0f} s robots, {time.time() - t:.0f} s training, "
+              f"{torch.cuda.max_memory_allocated() / 2**30:.1f} GiB, {(time.time() - start) / 60:.0f} min", flush=True)
+        if k % 3 == 2 or spent > 1:
+            for notes in (False, True):
+                r = check(robots, brain, a.checks, notes)
+                print(f"  check with {'notes' if notes else 'speech'}: {sum(x['reason'] == 'done' for x in r)} of {len(r)} routines, "
+                      f"{np.mean([x['touches'] for x in r]):.1f} touches before the end; {[x['touches'] for x in r]}; "
+                      f"{sorted(set(x['reason'][:14] for x in r))}", flush=True)
+            torch.save(brain.state_dict(), a.out / "brain.new")
+            (a.out / "brain.new").replace(a.out / "brain.pt")
+        if spent > 1:
+            break
+    robots.close()
+
+
+if __name__ == "__main__":
+    main()

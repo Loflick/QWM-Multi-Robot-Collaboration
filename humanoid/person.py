@@ -18,18 +18,19 @@ import numpy as np
 from check_sonic import FPS, Robot
 from routine import Film, World
 from sonic import HZ, Sonic
-from words import AMOUNT, HOVER, LINE, TICK, WAYS, Act, Limiter, Word, meaning, obey
+from words import AMOUNT, HOVER, LINE, TICK, WAYS, Act, Limiter, Word, heading, meaning, obey, speak
 
 SAY = {"go": 1.2, "home": 1.0, "move": 0.6, "push": 0.3, "back": 0.6, "stop": 0.3, "on": 0.4}  # seconds to say it
 LISTEN = 0.1      # seconds from the end of a word to its text
 SETTLE = 0.8      # seconds that the person watches the hand after a word
-STALL = 12.0      # seconds without a new word or a touch: the person says "step back" and starts again
+STALL = 20.0      # seconds without a new word or a touch: the person says "step back" and starts again
 LIMIT = 60.0      # seconds without a touch: the attempt ends
 
 
 class Person:
-    def __init__(self, world: World, delay: float):
-        self.w, self.delay = world, delay
+    def __init__(self, world: World, delay: float, rng: np.random.Generator, whims: float = 0.0):
+        self.w, self.delay, self.rng = world, delay, rng
+        self.whims = whims     # share of the words that are random. For practice, so that the robot obeys each word
         self.on_the_way: list[tuple[float, Word]] = []
         self.quiet = 0.0       # the person says nothing before this time
         self.places: list[np.ndarray] = []  # of the hand, in the last second
@@ -48,14 +49,25 @@ class Person:
         if self.on_the_way or d.time < self.quiet:
             return
         word = self._next(d, palm, heard, moved)
+        if self.rng.random() < self.whims * (1.0 if word else 0.1):
+            word = self._whim()
         if word:
+            goal = self.w.centre.get(word.color, np.zeros(3))[:2] - d.qpos[:2]
+            word = speak(word, self.rng, np.arctan2(goal[1], goal[0]) - heading(d))
             self.said += 1
             arrival = d.time + self.delay + SAY[word.kind] + LISTEN
             self.on_the_way.append((arrival, word))
             self.quiet = arrival + SETTLE
 
+    def _whim(self) -> Word:
+        pick = lambda options: str(self.rng.choice(list(options)))
+        kind = pick(("go", "move", "move", "back", "stop", "home"))
+        return Word(kind, pick(self.w.names) if kind == "go" else "", *((pick(WAYS), pick(AMOUNT)) if kind == "move" else ()))
+
     def _next(self, d, palm, heard, moved) -> Word | None:
         w, wish = self.w, meaning(heard)
+        if wish.stop:
+            return Word("on")
         if w.at == len(w.order):
             return None if wish.goal == "mat" else Word("home")
         color = w.order[w.at]
@@ -78,7 +90,7 @@ class Person:
 
 def attempt(sonic: Sonic, world: World, delay: float, film=None) -> dict:
     """One routine with an exact program that obeys the words."""
-    robot, person, limiter = Robot(sonic, world.m), Person(world, delay), Limiter()
+    robot, person, limiter = Robot(sonic, world.m), Person(world, delay, np.random.default_rng(world.seed)), Limiter()
     d, heard, act, at, reason, since = robot.d, [], Act(), 0, "", 0.0
     while not reason and not world.done(d):
         palm = robot.arms.palm(d, 1)

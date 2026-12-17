@@ -26,7 +26,7 @@ class World:
     """The scene and the rules. `update` follows the physics; `done` and `failed` are the state of the attempt."""
 
     def __init__(self, sonic_folder: Path, seed: int, steps: int):
-        rng = np.random.default_rng(seed)
+        self.seed, rng = seed, np.random.default_rng(seed)
         spec = mujoco.MjSpec.from_file(str(sonic_folder / SCENE))
         spec.visual.global_.offwidth, spec.visual.global_.offheight = 640, 480
         spec.worldbody.add_geom(name="mat", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[MAT, 0.002, 0], rgba=[0.8, 0.8, 0.8, 1],

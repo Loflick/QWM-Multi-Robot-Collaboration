@@ -99,12 +99,14 @@ first and the third are my proposals.
 3. The simulator clock runs while the model thinks, in each result. RoboClock shows why: on its Easy level the success of GPT-6
    Astra goes from 19.0% to 3.0% with this rule.
 
-## 4. The first test: two days, no humanoid
+## 4. The first test
 
-The 2D world of this repository is fast and works. This test can end the idea before a large build.
+This test can end the idea before a large build. It was planned for the 2D world. On 2026-12-17 Munish decided: "Drop the 2D and do the
+humanoid." The 2D robot did only 60% and 44% of the routines with perfect words (`TALK_TEST.md`). The humanoid does 94% (`ROUTINE.md`).
+So the arms, the human time, and the gate below now hold for the humanoid, and the routine is the one of `ROUTINE.md`.
 
-- First the robot learns to follow a small set of words. The test tasks are routines of 3, 6, and 12 deliveries with a hidden plan: the silent robot solves it in less
-  than 50% of the scenes, and the robot with words in more than 90%.
+- First the robot learns to follow words. The test tasks are routines of 3, 6, and 12 steps with a hidden plan. The check before the test:
+  the silent robot solves less than 50% of the scenes, and the robot with words more than 90%.
 - Arms: live speech; the same speech with weight changes between attempts; the same speech after the attempt; showing.
 - A scripted person speaks or shows. It has a reaction delay of 0.5 or 1 s and makes errors. "After" gets the exact moment.
 - Human time is the time of watching plus the time of speaking or showing. All arms get the same training steps for each
@@ -116,16 +118,12 @@ Go on if live speech needs at least 25% less human time than late speech at both
 the cost range that is real for a humanoid. That range must come from a published source before the run. If not, the
 hypothesis is dropped.
 
-State on 2026-12-17: the 2D robot is not good enough for this test. With perfect words it does only 60% and 44% of the
-routines (`TALK_TEST.md`). The humanoid body does almost all of them (`ROUTINE.md`), it is fast on the CPU, and its task is
-the real one. Proposal: run this test on the humanoid and stop the 2D test. Munish decides.
-
 ## 5. Timeline
 
 | Dates | Work | Gate |
 |---|---|---|
-| Dec 17 to 19 | The test of section 4. Beside it: the humanoid walks in MuJoCo | Section 4. The walk does not depend on it |
-| Dec 20 to 24 | The fast model follows spoken words on the humanoid | A spoken word changes the motion in less than 0.5 s while the training runs on the same GPU, and the robot does not fall |
+| Dec 17 to 20 | The fast model follows the words of the scripted person on the humanoid | Enough whole routines with words (`ROUTINE.md` section 5) |
+| Dec 21 to 24 | The first test of section 4 on the humanoid, few seeds. Beside it: hearing, brain, and body run together | A spoken word changes the motion in less than 0.5 s while the training runs on the same GPU, and the robot does not fall |
 | Dec 26 to Jan 2 | The routine on the humanoid, all arms, 10 seeds | The result of section 4 holds on the humanoid |
 | Jan 3 to 11 | The second task (writing). Routines of several lengths. Changed delays and errors. A few real voices | The result holds on both tasks, or the paper says where it stops |
 | Jan 12 | Results freeze | |
