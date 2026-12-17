@@ -29,7 +29,7 @@ HAND_SPEED = 0.2                         # metres for each second
 
 @dataclass(frozen=True)
 class Word:
-    kind: str                            # go, home, move, push, stop, on
+    kind: str                            # go, home, move, push, back, stop, on
     color: str = ""
     way: str = ""
     amount: str = ""
@@ -51,6 +51,8 @@ def meaning(words: list[Word]) -> Wish:
             wish = Wish(w.color)
         elif w.kind == "home":
             wish = Wish("mat")
+        elif w.kind == "back":
+            wish = Wish()                # with no goal, the robot leaves the board that is near
         elif w.kind == "move":
             left, up = np.array(WAYS[w.way]) * AMOUNT[w.amount]
             wish = replace(wish, left=wish.left + left, up=wish.up + up, push=False, stop=False)

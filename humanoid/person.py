@@ -18,12 +18,13 @@ import numpy as np
 from check_sonic import FPS, Robot
 from routine import Film, World
 from sonic import HZ, Sonic
-from words import AMOUNT, HOVER, TICK, WAYS, Act, Limiter, Word, meaning, obey
+from words import AMOUNT, HOVER, LINE, TICK, WAYS, Act, Limiter, Word, meaning, obey
 
-SAY = {"go": 1.2, "home": 1.0, "move": 0.6, "push": 0.3, "stop": 0.3, "on": 0.4}  # seconds to say it
+SAY = {"go": 1.2, "home": 1.0, "move": 0.6, "push": 0.3, "back": 0.6, "stop": 0.3, "on": 0.4}  # seconds to say it
 LISTEN = 0.1      # seconds from the end of a word to its text
 SETTLE = 0.8      # seconds that the person watches the hand after a word
-LIMIT = 45.0      # seconds without a touch: the attempt ends
+STALL = 12.0      # seconds without a new word or a touch: the person says "step back" and starts again
+LIMIT = 60.0      # seconds without a touch: the attempt ends
 
 
 class Person:
@@ -59,7 +60,11 @@ class Person:
             return None if wish.goal == "mat" else Word("home")
         color = w.order[w.at]
         if wish.goal != color:
-            return Word("go", color)
+            near = min(np.linalg.norm(c[:2] - d.qpos[:2]) for c in w.centre.values())
+            stepping_back = heard and heard[-1].kind == "back" and near < LINE - 0.1 and d.time < self.quiet + STALL
+            return None if stepping_back else Word("go", color)
+        if d.time > self.quiet + STALL:
+            return Word("back")
         left, up, front = w.on_board(color, palm)
         if wish.push or moved > 0.03 or front > HOVER + 0.06 or max(abs(left), abs(up)) > 0.3:
             return None
