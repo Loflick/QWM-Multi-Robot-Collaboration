@@ -31,7 +31,7 @@ class Person:
         self.w, self.delay = world, delay
         self.on_the_way: list[tuple[float, Word]] = []
         self.quiet = 0.0       # the person says nothing before this time
-        self.before = None     # the place of the hand at the last look
+        self.places: list[np.ndarray] = []  # of the hand, in the last second
         self.said = 0
 
     def hear(self, now: float) -> list[Word]:
@@ -42,18 +42,18 @@ class Person:
 
     def look(self, d: mujoco.MjData, palm: np.ndarray, heard: list[Word]) -> None:
         """Watch the robot for one tick and speak if it needs help."""
-        speed = np.inf if self.before is None else np.linalg.norm(palm - self.before) / (TICK / HZ)
-        self.before = palm.copy()
+        self.places = [*self.places, palm.copy()][-HZ // TICK:]
+        moved = np.ptp(self.places, axis=0).max()
         if self.on_the_way or d.time < self.quiet:
             return
-        word = self._next(d, palm, heard, speed)
+        word = self._next(d, palm, heard, moved)
         if word:
             self.said += 1
             arrival = d.time + self.delay + SAY[word.kind] + LISTEN
             self.on_the_way.append((arrival, word))
             self.quiet = arrival + SETTLE
 
-    def _next(self, d, palm, heard, speed) -> Word | None:
+    def _next(self, d, palm, heard, moved) -> Word | None:
         w, wish = self.w, meaning(heard)
         if w.at == len(w.order):
             return None if wish.goal == "mat" else Word("home")
@@ -61,11 +61,11 @@ class Person:
         if wish.goal != color:
             return Word("go", color)
         left, up, front = w.on_board(color, palm)
-        if wish.push or speed > 0.03 or front > HOVER + 0.06 or max(abs(left), abs(up)) > 0.3:
+        if wish.push or moved > 0.03 or front > HOVER + 0.06 or max(abs(left), abs(up)) > 0.3:
             return None
         miss = w.spot[color] - (left, up)
         axis = int(np.argmax(np.abs(miss)))
-        if abs(miss[axis]) < 0.025:
+        if abs(miss[axis]) < 0.03:
             return Word("push")
         way = next(k for k, v in WAYS.items() if v[axis] == np.sign(miss[axis]))
         return Word("move", way=way, amount=min(AMOUNT, key=lambda a: abs(AMOUNT[a] - abs(miss[axis]))))

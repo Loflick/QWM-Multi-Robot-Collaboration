@@ -20,7 +20,9 @@ GAITS = {"stand": ("idle", -1.0, -1.0), "step": ("slow_walk", 0.4, -1.0), "walk"
 OFF, SIDE = {"low": 0.38, "middle": 0.40, "high": 0.40}, 0.14              # metres from the board to the pelvis, to the left
 COAST = 0.30                             # seconds: after a stop the robot walks on for about this long
 LINE = 0.90                              # metres from the board: here the robot turns to it and lifts the hand
-HOVER, AHEAD, THROUGH = 0.14, 0.04, 0.10 # metres: hand in front of the board; lead of a push; farthest aim of a push
+LIFT = 0.62                              # metres from the board: closer than this, a hand that goes up hits the board
+HOVER, AHEAD, FORCE, THROUGH = 0.14, 0.04, 0.10, 0.10  # metres: hand in front of the board; lead of a push before and
+#                                          after the contact; farthest aim of a push
 
 HAND_SPEED = 0.2                         # metres for each second
 
@@ -137,16 +139,21 @@ def _touch(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray, last: Act) 
     ready = tuple(w.off_board(color, left - 0.20, 0, max(front - 0.25, HOVER + 0.04)))
     if np.cos(yaw) * out[0] + np.sin(yaw) * out[1] < np.cos(0.25):
         return Act(face=face)
-    if front > OFF[w.height[color]] + 0.2 and abs(palm[2] - level) > 0.15:  # lift the hand before the last steps
-        return Act(face=face, hand=ready)
-    if last.gait != "squat":  # a squat moves the pelvis back, so the place is checked only before it
+    # Lift the hand before the last steps, away from the board. It sways by 0.2 m during a step.
+    if last.gait != "squat" and abs(palm[2] - level) > (0.15 if front > LIFT else 0.30):
+        return Act(face=face, hand=ready) if front > LIFT else Act("step", tuple(-out), face)
+    if last.gait == "squat":  # a squat moves the pelvis by up to 0.2 m; from a bad place the robot stands up and steps
+        if d.qpos[2] < 0.60 and not (0.33 < front < 0.51 and abs(left - SIDE) < 0.12):
+            way = w.off_board(color, SIDE, 0, 0.42)[:2] - here
+            return Act("step", tuple(way / np.linalg.norm(way)), face, ready)
+    else:
         gap = w.off_board(color, SIDE, 0, OFF[w.height[color]])[:2] - here - COAST * d.qvel[:2]
         if np.linalg.norm(gap) > (0.06 if last.gait in ("step", "walk") else 0.10):
             return Act("step", tuple(gap / np.linalg.norm(gap)), face, ready)
     if low and d.qpos[2] > 0.63:  # the hand swings forward by 0.2 m while the robot goes down
         return Act("squat", face=face, hand=tuple(w.off_board(color, left - 0.20, 0.05, max(front - 0.10, 0.25))))
     side, up, gap = w.on_board(color, palm)
-    there = np.hypot(side - wish.left, up - wish.up) < 0.03 and gap < HOVER + 0.05
-    pushing = wish.push and (there or gap < HOVER - 0.04)
-    aim = max(gap - AHEAD, -THROUGH) if pushing else HOVER
+    pushing = wish.push and np.hypot(side - wish.left, up - wish.up) < 0.06 and gap < HOVER + 0.05
+    # The fist touches the board at about 0.06 m. From there the push needs force.
+    aim = max(gap - (AHEAD if gap > 0.07 else FORCE), -THROUGH) if pushing else HOVER
     return Act("squat" if low else "stand", face=face, hand=tuple(w.off_board(color, wish.left, wish.up, aim)))
