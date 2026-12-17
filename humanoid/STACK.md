@@ -99,7 +99,20 @@ model reads frames and commands at its own slower rate and writes planner comman
 
 ## 6. Setup plan (after the GPU training ends, about 01:00)
 
-All commands: not tested. Network speed is not known; times assume 20 to 50 MB/s (estimate).
+Network speed is not known; times assume 20 to 50 MB/s (estimate).
+
+State on 2026-12-17: steps 0, 1, 2 (unitree_rl_gym at `276801e` only), C1, C2, and D1 ran and passed on the first
+machine. Steps S1 and H1 are not tested.
+
+- `humanoid/demo_walk.py` walks the G1 through four goals in 27.1 s of robot time, with no fall, in one run. This
+  is a check of the setup and not a result.
+- The run takes about 2.6 s on the CPU with no pictures, and 5.6 s with 677 frames of two cameras.
+- Torch must be 2.9.0. Version 2.16.0 has no `torch.jit.load`, and the walking policy needs it. Step 1 below
+  installs the newest version, so add `"torch==2.9.0"` there.
+- The command: `demo_walk.py --gym unitree_rl_gym --goals "3,1 0,2 -1,-1 2,0" --seconds 80 --out first_demo`,
+  with `MUJOCO_GL=egl`. Left: the view from outside. Right: the camera at the head, with the two hands.
+
+![The G1 walks, and what its camera sees](first_walk.jpg)
 
 Step 0. Check the GPU is free. `nvidia-smi --query-compute-apps=pid,used_memory --format=csv`.
 Expected: no training process. Fail: training still running; wait.
@@ -110,7 +123,7 @@ mkdir -p <work> && cd <work>
 uv venv <env> --python 3.12
 source <env>/bin/activate
 uv pip install "mujoco==3.11.0" numpy pyyaml imageio onnxruntime pyzmq
-uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+uv pip install "torch==2.9.0" --index-url https://download.pytorch.org/whl/cpu
 ```
 Expected: `python -c "import mujoco, torch; print(mujoco.__version__, torch.__version__)"` prints 3.11.0 and a CPU torch.
 Fail: no cp312 wheel for a package; use `--python 3.11`.
