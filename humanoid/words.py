@@ -148,12 +148,14 @@ def _touch(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray, last: Act) 
             return Act("step", tuple(way / np.linalg.norm(way)), face, ready)
     else:
         gap = w.off_board(color, SIDE, 0, OFF[w.height[color]])[:2] - here - COAST * d.qvel[:2]
+        if front < 0.42 and np.dot(d.qvel[:2], out) > 0.2:  # too fast and too near: a stop is faster than a turn back
+            return Act(face=face, hand=ready)
         if np.linalg.norm(gap) > (0.06 if last.gait in ("step", "walk") else 0.10):
             return Act("step", tuple(gap / np.linalg.norm(gap)), face, ready)
     if low and d.qpos[2] > 0.63:  # the hand swings forward by 0.2 m while the robot goes down
         return Act("squat", face=face, hand=tuple(w.off_board(color, left - 0.20, 0.05, max(front - 0.10, 0.25))))
     side, up, gap = w.on_board(color, palm)
     pushing = wish.push and np.hypot(side - wish.left, up - wish.up) < 0.06 and gap < HOVER + 0.05
-    # The fist touches the board at about 0.06 m. From there the push needs force.
-    aim = max(gap - (AHEAD if gap > 0.07 else FORCE), -THROUGH) if pushing else HOVER
+    # The fist touches the board at 0.06 to 0.08 m. From there the push needs force.
+    aim = max(gap - (AHEAD if gap > 0.09 else FORCE), -THROUGH) if pushing else HOVER
     return Act("squat" if low else "stand", face=face, hand=tuple(w.off_board(color, wish.left, wish.up, aim)))
