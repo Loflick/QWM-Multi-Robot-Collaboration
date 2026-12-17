@@ -107,8 +107,8 @@ machine. Steps S1 and H1 are not tested.
 - `humanoid/demo_walk.py` walks the G1 through four goals in 27.1 s of robot time, with no fall, in one run. This
   is a check of the setup and not a result.
 - The run takes about 2.6 s on the CPU with no pictures, and 5.6 s with 677 frames of two cameras.
-- Torch must be 2.9.0. Version 2.16.0 has no `torch.jit.load`, and the walking policy needs it. Step 1 below
-  installs the newest version, so add `"torch==2.9.0"` there.
+- Torch must be 2.9.0. Version 2.16.0 has no `torch.jit.load`, and the walking policy needs it. Step 1 has
+  the right version.
 - The command: `demo_walk.py --gym unitree_rl_gym --goals "3,1 0,2 -1,-1 2,0" --seconds 80 --out first_demo`,
   with `MUJOCO_GL=egl`. Left: the view from outside. Right: the camera at the head, with the two hands.
 
