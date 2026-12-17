@@ -104,12 +104,12 @@ def heading(d: mujoco.MjData) -> float:
 class Limiter:
     """Every robot and every person moves the body through this, at each control step.
 
-    A new direction each 0.1 s changes the walking speed, so a small change of direction waits. A fast hand swings into
-    the board, so the aim of the hand of a standing robot has a speed limit.
+    A new direction each 0.1 s changes the walking speed, so a small change of direction or heading waits. A fast hand
+    swings into the board, so the aim of the hand of a standing robot has a speed limit.
     """
 
     def __init__(self):
-        self.move, self.hand = None, None
+        self.move, self.face, self.hand = None, None, None
 
     def __call__(self, act: Act, palm: np.ndarray) -> tuple[Command, tuple | None]:
         mode, speed, height = GAITS[act.gait]
@@ -117,7 +117,9 @@ class Limiter:
             self.move = None
         elif self.move is None or np.dot(act.move, self.move) < np.cos(0.17 if act.gait == "walk" else 0.5):
             self.move = act.move
-        command = Command(mode, self.move or (0.0, 0.0), act.face, speed, height)
+        if self.face is None or np.dot(act.face, self.face) < np.cos(0.1):
+            self.face = act.face
+        command = Command(mode, self.move or (0.0, 0.0), self.face, speed, height)
         if act.hand is None:
             self.hand = None
             return command, None
@@ -130,19 +132,20 @@ class Limiter:
 def obey(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray, last: Act) -> Act:
     """Return the next command of a robot that does what the person said."""
     here, tall = d.qpos[:2], d.qpos[2] > 0.70
+    ahead = (float(np.cos(heading(d))), float(np.sin(heading(d))))
     if wish.stop:
-        return replace(last, gait="squat" if last.gait == "squat" else "stand")
+        return Act("stand" if tall else "squat", face=ahead, hand=last.hand)
     near = min(w.names, key=lambda c: np.linalg.norm(w.centre[c][:2] - here))
     if near != wish.goal and np.linalg.norm(w.centre[near][:2] - here) < LINE - 0.1:
         return _leave(near, w, here, palm, tall)
     if not wish.goal:
-        return Act(face=last.face)
+        return Act(face=ahead)
     if wish.goal == "mat":
-        return _walk(np.zeros(2), here, last) if np.linalg.norm(here) > MAT / 2 else Act(face=last.face)
+        return _walk(np.zeros(2), here) if np.linalg.norm(here) > MAT / 2 else Act(face=ahead)
     return _touch(wish, w, d, palm, last)
 
 
-def _walk(goal: np.ndarray, here: np.ndarray, last: Act) -> Act:
+def _walk(goal: np.ndarray, here: np.ndarray) -> Act:
     gap = np.linalg.norm(goal - here)
     way = tuple((goal - here) / gap)
     return Act("step" if gap < 0.6 else "walk", way, way)
@@ -162,7 +165,7 @@ def _touch(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray, last: Act) 
     level, face, low = w.centre[color][2], tuple(out), w.height[color] == "low"
     left, _, front = w.on_board(color, np.array([*here, level]))
     if front > LINE + 0.25 or abs(left - SIDE) > 0.30:  # not in front of the board yet
-        return _walk(w.off_board(color, SIDE, 0, LINE)[:2], here, last)
+        return _walk(w.off_board(color, SIDE, 0, LINE)[:2], here)
     yaw = heading(d)
     # The waiting hand stays in front of the body and never comes near the board.
     ready = tuple(w.off_board(color, left - 0.20, 0, max(front - 0.25, HOVER + 0.04)))

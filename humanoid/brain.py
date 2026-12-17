@@ -16,7 +16,7 @@ SIZE, PATCH, MERGE = 320, 16, 2
 PICTURE = "<|vision_start|>" + "<|image_pad|>" * (SIZE // PATCH // MERGE) ** 2 + "<|vision_end|>"
 STATE = "<|fim_pad|>"                    # the numbers of the body take the place of this token
 NAMES = list(GAITS)
-STATES, OUTPUTS = 23, len(NAMES) + 8     # gait, hand or no hand, move 2, face 2, hand 3
+STATES, OUTPUTS = 11, len(NAMES) + 8     # gait, hand or no hand, move 2, face 2, hand 3
 
 
 @dataclass(frozen=True)

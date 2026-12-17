@@ -73,11 +73,13 @@ class Attempt:
                 f"Touched: {', '.join(self.touched) or 'nothing'}. Heard: {'. '.join(w.text for w in self.heard) or 'nothing'}.")
 
     def state(self) -> np.ndarray:
-        from brain import numbers, turn
+        """Place, heading, height, speed, and hand. Not the last command: with it the brain learns to repeat itself, and a
+        robot that stands then stands for ever."""
+        from brain import turn
         d, here, yaw = self.robot.d, self.robot.d.qpos[:2], heading(self.robot.d)
         palm = self.robot.arms.palm(d, 1)
         return np.concatenate([here / 2, [np.cos(yaw), np.sin(yaw), 10 * (d.qpos[2] - 0.78)], turn(d.qvel[:2], -yaw), [d.qvel[5]],
-                               turn(palm[:2] - here, -yaw), [palm[2] - 0.9], numbers(self.act, here, yaw)]).astype(np.float32)
+                               turn(palm[:2] - here, -yaw), [palm[2] - 0.9]]).astype(np.float32)
 
     def look(self) -> tuple:
         """Return the picture, the text, the state, and the command of the teacher."""
@@ -159,7 +161,7 @@ def think(brain, looks: list[tuple]) -> np.ndarray:
 
 
 def collect(robots: Robots, brain, samples: int, drive: float, rng, seeds) -> list[tuple]:
-    """Return (jpeg, text, state, label). The brain drives a share of the time, in pieces of 2 s."""
+    """Return (jpeg, text, state, label). The brain drives a share of the time, in pieces of 7 s, so that it gets stuck."""
     fresh = lambda: (None, dict(seed=next(seeds), whims=0.15, notes=bool(rng.random() < 0.35)))
     answers, data = robots([fresh() for _ in range(robots.n)]), []
     driver = rng.random(robots.n) < drive
@@ -167,7 +169,7 @@ def collect(robots: Robots, brain, samples: int, drive: float, rng, seeds) -> li
         looks = [a[0] for a in answers]
         data += [(pack(x[0]), *x[1:]) for x in looks]
         out = think(brain, looks) if drive else [None] * robots.n
-        change = rng.random(robots.n) < 0.1
+        change = rng.random(robots.n) < 0.03
         driver = np.where(change, rng.random(robots.n) < drive, driver)
         answers = robots([fresh() if a[1] else (out[i] if driver[i] else None, None) for i, a in enumerate(answers)])
     return data
