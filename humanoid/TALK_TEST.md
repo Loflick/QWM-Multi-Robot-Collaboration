@@ -116,6 +116,32 @@ No GPU run used them.
 - One network learned the motion and the plan together. It needed more than 100,000 exact labels for `swap`, and 15 minutes of a person
   give about 1,200. No arm learned anything. Now the body is fixed and only the habit learns.
 
+- The loss had almost no gradient for a habit that is sure and wrong. Now it is the likelihood of the action under all words.
+- The robot forgot its good steps, because it trained only on faults. Now a step with no visible fault counts as approved, in all arms.
+- The person stayed silent when the robot went back and forth. Now the person also helps after 20 s with no delivery.
+- The habit read raw coordinates. Now it reads facts, such as "crate 2 is at spot 3", as a trained eye gives them.
+
 ## 8. Results
 
-Not run yet.
+There is no result about talking and showing. The test is not ready, and no GPU run started.
+
+State on 2026-12-17, 00:05. One seed on the CPU, 15 minutes of robot time, 4 training steps for each label. Share of the deliveries that the
+silent robot does after the lessons, with the full success in brackets:
+
+| Task | `live` 0.5 s | `after` | `show` | `show` with noise | Full success with perfect words |
+|---|---|---|---|---|---|
+| `swap` (a check) | 49% (14%) | 41% (0%) | 48% (2%) | 70% (45%) | 79% |
+| `door` (a check; 49% to 58% before the lessons) | 46% (23%) | 26% (10%) | 44% (23%) | 47% (30%) | 96% |
+| `shift` (a check) | 31% (10%) | 13% (0%) | 8% (1%) | 33% (3%) | 99% |
+| 6 deliveries, only the order is hidden | 17% (0%) | 11% (0%) | 23% (0%) | 17% (0%) | 60% |
+| 12 deliveries, only the order is hidden | 5% (0%) | 1% (0%) | 8% (0%) | 7% (0%) | 44% |
+
+Two checks fail. No arm comes near 80% on a routine, and the robot with perfect words is under 90%. On `door` the lessons even make the
+robot worse. So a difference between arms in this table means nothing.
+
+The cause, as I read it: the robot starts from almost nothing. It never saw a routine with a hidden order before the lessons, so it must
+learn in 15 minutes what a routine is, and not only this routine. A child and a large trained model already know that.
+
+Proposal, not decided: before the lessons the robot practises many random routines from scripted words, with no person. The lessons then
+teach only the new routine. This also gives the `notes` robot of `PLAN.md` section 3b. Limit: one day of work, on the CPU. If it fails
+too, the 2D test is dropped and the question moves to the humanoid with a trained model.

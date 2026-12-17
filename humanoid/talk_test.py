@@ -23,11 +23,13 @@ SPOT, DOOR, NUDGE, DROP, NONE = 3, 9, 10, 14, 15
 SHIFT = (-0.7, 0.0)  # shift: the true place minus the marked spot, in m
 LIGHTS = 4
 OBS = 2 + 3 + LIGHTS + 9 * 4 + 18 * 2
+FACTS = 4 * LIGHTS + 18 * 2 + 2 + 2 + 9
 DT = 0.25
-SENTENCE_S, MAX_SENTENCES, GIVE_UP = 1.5, 5, 40
+SENTENCE_S, MAX_SENTENCES, GIVE_UP, PATIENCE = 1.5, 5, 40, 80
 HIDDEN, RATE, BATCH = 128, 1e-3, 128
 EVAL_SCENES, EVAL_EVERY, PAY = 100, 200, 16
 STEPS_PER_LABEL = 1
+SPREAD = 0.05  # the squared action error that the loss accepts as the same motion
 
 
 @dataclasses.dataclass(frozen=True)
@@ -72,8 +74,9 @@ ARMS = (Arm("live_0.5s", "live", 2), Arm("live_1s", "live", 4), Arm("live_1s_err
 class Routine(Deliver):
     """Deliver with rounds. When each crate is in its place, the next round starts and each crate has another place."""
 
-    def __init__(self, plan: Tensor) -> None:
+    def __init__(self, plan: Tensor, any_round: bool) -> None:
         self.plan = plan  # [E, rounds, 3]
+        self.any_round = any_round  # for the practice: a scene starts in any round
 
     def tensors(self, env: WorkshopEnv) -> dict[str, Tensor]:
         return {**super().tensors(env), "places": torch.zeros(env.num_envs, 6, 2, device=env.device),
@@ -85,8 +88,11 @@ class Routine(Deliver):
 
     def reset(self, env: WorkshopEnv, mask: Tensor, points: Tensor) -> None:
         super().reset(env, mask, points)
-        env.places[mask] = torch.cat((points[:, 3:6], points[:, :3]), dim=1)
-        env.round[mask] = 0
+        rounds = self.plan.shape[1] if self.any_round else 1
+        env.round[mask] = torch.randint(0, rounds, (len(points),), device=env.device, generator=env._gen)
+        # The crates stand at the homes before an even round, and at the spots before an odd round.
+        odd = (env.round[mask] % 2 == 1)[:, None, None]
+        env.places[mask] = torch.where(odd, points[:, :6], torch.cat((points[:, 3:6], points[:, :3]), dim=1))
         self.move_bays(env)
 
     def move_bays(self, env: WorkshopEnv) -> None:
@@ -112,7 +118,7 @@ class World(WorkshopEnv):
             gen = torch.Generator(device=device).manual_seed(seed)
             side = torch.tensor([0, 3, 0, 3], device=device)[None, :, None]
             plan = torch.rand(envs, 4, 3, device=device, generator=gen).argsort(2) + side
-        super().__init__(envs, "omni", device, cfg, seed=seed, task=Routine(plan))
+        super().__init__(envs, "omni", device, cfg, seed=seed, task=Routine(plan, not task.plan))
         self.first_light = torch.arange(envs, device=device) * int(task.any_light)
 
     def spots(self) -> Tensor:
@@ -228,6 +234,21 @@ class Nets:
                 self.p[i] = torch.where(on, self.p[i] - RATE * move, self.p[i]).detach()
 
 
+def facts(see: Tensor) -> Tensor:
+    """What a trained eye reads from `see` [..., OBS]: the light together with the crate in the hand, which crate is at which mark,
+    the way from the held crate to its nearest mark, the place of the robot, and the side of the wall of each thing."""
+    xy, held, light, gaps, _, pairs = see.split((2, 3, LIGHTS, 18, 18, 36), -1)
+    hand = torch.cat((1 - held.sum(-1, keepdim=True), held), -1)
+    both = (hand[..., :, None] * light[..., None, :]).flatten(-2)
+    way = torch.atanh(pairs.clamp(-0.999, 0.999)).unflatten(-1, (3, 6, 2)) / 2
+    far = torch.linalg.vector_norm(way, dim=-1)
+    at = torch.cat(((far < 0.4).float().flatten(-2), (far < 1.0).float().flatten(-2)), -1)
+    mine = torch.where(held[..., None] > 0, far, 9.0).flatten(-2).argmin(-1)
+    near = torch.tanh(2 * way.flatten(-3, -2).gather(-2, mine[..., None, None].expand(*mine.shape, 1, 2))[..., 0, :]) * held.sum(-1, keepdim=True)
+    side = torch.tanh(4 * (gaps.unflatten(-1, (9, 2))[..., 0] + xy[..., :1]))
+    return torch.cat((both, at, near, torch.tanh(4 * xy), side), -1)
+
+
 class Robot:
     """`body` turns a word into a motion and stays fixed after the practice. `habit` picks the word when nobody speaks.
 
@@ -244,20 +265,24 @@ class Robot:
 
     def __call__(self, see: Tensor, word: Tensor) -> Tensor:
         """see [R, B, OBS] and word [R, B] to the action [R, B, 3]. With NONE the robot follows its habit."""
-        return self.obey(see, torch.where(word == NONE, self.habit(see).argmax(-1), word))
+        return self.obey(see, torch.where(word == NONE, self.habit(facts(see)).argmax(-1), word))
 
     def train(self, see: Tensor, want: Tensor, on: Tensor) -> None:
-        """Move the habit to the words whose motion is near `want`."""
+        """Move the habit to the words whose motion is near `want`.
+
+        The loss is the negative log-likelihood of the action under the mixture of all words. A plain mean of the misses has almost
+        no gradient for a habit that is sure and wrong, so the robot does not learn from it."""
         R, B = see.shape[:2]
         every = torch.arange(NONE, device=see.device).repeat(B).expand(R, -1)
         with torch.no_grad():
             miss = ((self.obey(see.repeat_interleave(NONE, 1), every).view(R, B, NONE, 3) - want[:, :, None]) ** 2).mean(-1)
-        self.habit.train(lambda p: (torch.softmax(self.habit(see, p), -1) * miss).sum(-1).mean(1), on)
+        known = facts(see)
+        self.habit.train(lambda p: -torch.logsumexp(torch.log_softmax(self.habit(known, p), -1) - miss / SPREAD, -1).mean(1), on)
 
 
 def pretrain(seeds: int, device: str, seed: int, steps: int = 24000, per: int = 64) -> Robot:
     """Teach each seed the words (the body), and the base task with no word (the habit)."""
-    robot = Robot(Nets(seeds, OBS + NONE, 3, seed, device), Nets(seeds, OBS, NONE, seed + 9, device))
+    robot = Robot(Nets(seeds, OBS + NONE, 3, seed, device), Nets(seeds, FACTS, NONE, seed + 9, device))
     gen = torch.Generator(device=device).manual_seed(seed + 1)
     worlds = [World(seeds * per, task, device, seed + 2 + i) for i, task in enumerate((BASE, *PRACTICE))]
     for w in worlds:
@@ -291,7 +316,7 @@ def pretrain(seeds: int, device: str, seed: int, steps: int = 24000, per: int = 
         parts = [[kept[rows, pick[:, i * BATCH:(i + 1) * BATCH]] for kept in store[i]] for i in range(3)]
         see, word, want = (torch.cat([p[c] for p in parts], 1) for c in range(3))
         robot.body.train(lambda p: ((robot.obey(see, word, p) - want) ** 2).mean((1, 2)), on)
-        base_see, base_word = parts[0][0], parts[0][1]
+        base_see, base_word = facts(parts[0][0]), parts[0][1]
         robot.habit.train(lambda p: -torch.log_softmax(robot.habit(base_see, p), -1).gather(2, base_word[:, :, None]).mean((1, 2)), on)
     return robot
 
@@ -362,6 +387,7 @@ def teach(task: Task, base: Robot, seeds: int, budget: float, device: str, seed:
     zero = lambda: torch.zeros(R, device=device)  # noqa: E731
     watch, control, speech, helped, attempts = zero(), zero(), zero(), zero(), zero()
     bad, since, tick = zero().long(), zero().long(), zero().long()  # wrong steps in a row, steps since the last word, step of the attempt
+    still, most, rescue = zero().long(), zero(), zero().bool()  # steps since the last delivery, deliveries so far, help until the next delivery
     helps, part0, said = zero().bool(), zero().long(), torch.full((R,), NONE, device=device)
     past = torch.full((R, 5), NONE, device=device)  # the right word of the last steps
     log_see, log_word = torch.zeros(R, task.horizon, OBS, device=device), torch.full((R, task.horizon), NONE, device=device)
@@ -382,10 +408,16 @@ def teach(task: Task, base: Robot, seeds: int, budget: float, device: str, seed:
         with torch.no_grad():
             own = nets(see[:, None], torch.full((R, 1), NONE, device=device))[:, 0]
         fault = differs(own, exact)
-        helps = helps & ~(active & (part != part0))  # the crate is taken or delivered: the person stops
+        ahead = active & (world.share() > most + 1e-4)
+        most = torch.where(ahead, world.share(), most)
+        still = torch.where(ahead, 0, still + active.long())
+        rescue = rescue & ~ahead
+        helps = helps & ~(active & (part != part0) & ~rescue)  # the crate is taken or delivered: the person stops
         said = torch.where(helps, said, NONE)
         bad = torch.where(active, torch.where(helps, 0, (bad + 1) * fault), bad)
-        start = active & ~after & ~helps & (bad >= 2 + delay)
+        idle_robot = still >= PATIENCE  # no delivery for 20 s: the person steps in also when no single step looks wrong
+        start = active & ~after & ~helps & ((bad >= 2 + delay) | idle_robot)
+        rescue = rescue | (start & idle_robot)
         helps, part0 = helps | start, torch.where(start, part, part0)
         heard = past[rows, delay]
         speak = active & helps & ~show & (heard != said) & ((since >= 2) | (said == NONE))
@@ -397,12 +429,13 @@ def teach(task: Task, base: Robot, seeds: int, budget: float, device: str, seed:
             obeyed = nets(see[:, None], said[:, None])[:, 0]
         shown = (exact + noise[:, None] * torch.randn(exact.shape, device=device, generator=gen)).clamp(-1, 1)
         act = torch.where((helps & show)[:, None], shown, torch.where((helps & ~show)[:, None], obeyed, own))
-        taught = (active & helps).nonzero()[:, 0]
+        # The silence of the person is an approval: a step with no visible fault keeps the action of the robot as its label.
+        taught = (active & (helps | ~(fault | idle_robot))).nonzero()[:, 0]
         lessons.add(taught, see[taught], act[taught], now)
         log_see[rows, tick] = see
-        log_word[rows, tick] = torch.where(fault, right, NONE)
+        log_word[rows, tick] = torch.where(fault | idle_robot, right, NONE)
         _, _, term, trunc, _ = world.step(act[:, None])
-        give_up = active & after & (bad >= GIVE_UP) & ~(term | trunc)
+        give_up = active & after & ((bad >= GIVE_UP) | (still >= PATIENCE + GIVE_UP)) & ~(term | trunc)
         world._reset_masked(give_up)
         idle = (~active).nonzero()[:, 0]
         world.restore(kept, idle)
@@ -433,6 +466,7 @@ def teach(task: Task, base: Robot, seeds: int, budget: float, device: str, seed:
         lessons.later = torch.where(done, 0, lessons.later)
         attempts += done
         tick = torch.where(done, 0, tick + active.long())
+        still, most, rescue = torch.where(done, 0, still), torch.where(done, 0.0, most), rescue & ~done
         helps, bad, said = helps & ~done, torch.where(done, 0, bad), torch.where(done, NONE, said)
         for _ in range(PAY):
             if not bool((lessons.owed > 0).any()):
