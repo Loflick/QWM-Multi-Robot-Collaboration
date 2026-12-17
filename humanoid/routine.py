@@ -130,7 +130,8 @@ class Script:
                 move = (float(to[0]), float(to[1]))
             close = gap < 0.6 and face is not None
             self.face = face if close else move
-            if not self.tick(Command("slow_walk" if close else "walk", move, self.face, speed=0.25 if close else 0.8)):
+            # Below about 0.3 m/s the robot can step in place for ever. At 0.8 m/s it walks in circles around a near goal.
+            if not self.tick(Command("slow_walk" if gap < 0.6 else "walk", move, self.face, speed=0.4 if gap < 0.6 else 0.8)):
                 return False
         return True
 
