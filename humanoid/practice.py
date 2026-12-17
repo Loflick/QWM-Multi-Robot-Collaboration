@@ -3,18 +3,21 @@
 Robots run random routines with the scripted person. At each command the exact program `obey` gives the label, also when the
 brain drives. So the brain also sees its own mistakes (DAgger). Practice uses scenes from 10000 and checks use 500 to 599.
 
-A part of the attempts has notes: the words for each step as text from the start, and the person is silent. The robot of the
-comparison `notes` needs this. With no words and no notes the robot leaves the board and waits.
+The words arrive as the hearing model gives them, with its errors (`heard.py`). A part of the attempts has notes: the words for
+each step as text from the start, and the person is silent. The robot of the comparison `notes` needs this. With no words and no
+notes the robot leaves the board and waits.
 
 Usage: practice.py --sonic <folder> --model <folder of Qwen3.5-0.8B> --out <folder> [--hours 3] [--load <file>]
-It needs MUJOCO_GL=egl, a GPU with 25 GiB free, and triton 3.7.1 or newer: with 3.5.0 the training gave NaN on an RTX 5090.
+It needs MUJOCO_GL=egl, a GPU with 25 GiB free, and triton 3.7.1 or newer for an RTX 5090.
 """
 import argparse
 import copy
 import io
+import json
 import multiprocessing as mp
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import mujoco
@@ -29,6 +32,8 @@ from words import AMOUNT, TICK, WAYS, Act, Limiter, Word, heading, meaning, obey
 
 PART = 16                                # samples in the memory of the GPU at one time
 SIZE = 320                               # pixels of the picture
+THREADS = ThreadPoolExecutor(4)          # for the pictures of a batch
+HEARD = json.loads((Path(__file__).parent / "heard.json").read_text())  # sentence -> what the hearing model gives
 CHECKS, PRACTICE = 500, 10000            # first seeds
 
 
@@ -42,7 +47,7 @@ class Attempt:
         self.person = Person(self.w, self.rng.uniform(0.3, 1.0), self.rng, whims)
         self.notes = [self._note(c) for c in self.w.order] if notes else []
         self.render = mujoco.Renderer(self.w.m, SIZE, SIZE)
-        self.heard: list[Word] = []
+        self.heard: list[Word] = []      # since the last touch, with the text that the hearing gives
         self.touched: list[str] = []
         self.act, self.reason, self.since = Act(), "", 0.0
 
@@ -78,7 +83,8 @@ class Attempt:
         """Return the picture, the text, the state, and the command of the teacher."""
         from brain import numbers
         d, palm = self.robot.d, self.robot.arms.palm(self.robot.d, 1)
-        self.heard += self.person.hear(d.time)
+        said = [replace(w, text=str(self.rng.choice(HEARD[w.text]))) for w in self.person.hear(d.time)]
+        self.heard += [w for w in said if w.text]  # a word that the hearing misses does not count, and the person says it again
         self.person.look(d, palm, self.words())
         self.teacher = obey(meaning(self.words()), self.w, d, palm, self.act)
         self.render.update_scene(d, camera="eyes")
@@ -191,32 +197,43 @@ def check(robots: Robots, brain, scenes: int, notes: bool, steps: int = 12) -> l
     return sorted(results, key=lambda r: r["seed"])
 
 
-def train(brain, optimizer, data: list[tuple], steps: int, batch: int, rate: float, rng) -> float:
+def slopes(brain, rows: list[tuple]) -> tuple[float, float]:
+    """Put the gradient of one batch into the brain. Return the loss and the size of the gradient before the cut to 1."""
     import torch
     from torchvision.io import decode_jpeg
     from brain import loss
+    brain.zero_grad(set_to_none=True)
+    total = 0.0
+    for part in (rows[i:i + PART] for i in range(0, len(rows), PART)):
+        # Not on the GPU: there decode_jpeg damages other memory (RTX 5090, torchvision 0.24), and the weights become NaN.
+        pictures = torch.stack(list(THREADS.map(lambda x: decode_jpeg(torch.frombuffer(bytearray(x[0]), dtype=torch.uint8)), part))).cuda()
+        states, goals = (torch.from_numpy(np.stack([x[k] for x in part])).cuda() for k in (2, 3))
+        with torch.autocast("cuda", torch.bfloat16):
+            out = brain(pictures, [x[1] for x in part], states)
+        value = loss(out.float(), goals).sum() / len(rows)
+        value.backward()
+        total += value.item()
+    return total, torch.nn.utils.clip_grad_norm_(brain.parameters(), 1.0).item()
+
+
+def train(brain, optimizer, data: list[tuple], steps: int, batch: int, rate: float, rng) -> float:
+    """Change the weights. Return the mean loss.
+
+    The training stops at a number that is not finite, so that it does not save damaged weights.
+    """
     brain.train()  # without this the checkpointing does nothing
     losses = []
-    for _ in range(steps):
+    for group in optimizer.param_groups:
+        group["lr"] = rate * group["times"]
+    for step in range(steps):
         # Small parts with texts of about the same length need less memory and less padding.
-        rows, total = sorted((data[i] for i in rng.integers(len(data), size=batch)), key=lambda x: len(x[1])), 0.0
-        for part in (rows[i:i + PART] for i in range(0, batch, PART)):
-            pictures = torch.stack(decode_jpeg([torch.frombuffer(bytearray(x[0]), dtype=torch.uint8) for x in part], device="cuda"))
-            states, goals = (torch.from_numpy(np.stack([x[k] for x in part])).cuda() for k in (2, 3))
-            with torch.autocast("cuda", torch.bfloat16):
-                out = brain(pictures, [x[1] for x in part], states)
-            value = loss(out.float(), goals).sum() / batch
-            value.backward()
-            total += value.detach()
-        norm = torch.nn.utils.clip_grad_norm_(brain.parameters(), 1.0)
-        if not torch.isfinite(norm):
-            raise FloatingPointError("the gradient is not finite; the last saved weights are still good")
-        for group in optimizer.param_groups:
-            group["lr"] = rate * group["times"]
+        rows = sorted((data[i] for i in rng.integers(len(data), size=batch)), key=lambda x: len(x[1]))
+        value, size = slopes(brain, rows)
+        if not np.isfinite([value, size]).all():
+            raise FloatingPointError(f"step {step}: loss {value}, gradient {size}; the last saved weights are still good")
         optimizer.step()
-        optimizer.zero_grad(set_to_none=True)
-        losses.append(total)
-    return float(torch.stack(losses).mean())
+        losses.append(value)
+    return float(np.mean(losses))
 
 
 def main() -> None:
@@ -263,14 +280,14 @@ def main() -> None:
         value = train(brain, optimizer, data, a.steps, a.batch, rate, rng)
         print(f"round {k}: {len(data)} samples, loss {value:.3f}, {collected:.0f} s robots, {time.time() - t:.0f} s training, "
               f"{torch.cuda.max_memory_allocated() / 2**30:.1f} GiB, {(time.time() - start) / 60:.0f} min", flush=True)
+        torch.save(brain.state_dict(), a.out / "brain.new")
+        (a.out / "brain.new").replace(a.out / "brain.pt")
         if k % 3 == 2 or spent > 1:
             for notes in (False, True):
                 r = check(robots, brain, a.checks, notes)
                 print(f"  check with {'notes' if notes else 'speech'}: {sum(x['reason'] == 'done' for x in r)} of {len(r)} routines, "
                       f"{np.mean([x['touches'] for x in r]):.1f} touches before the end; {[x['touches'] for x in r]}; "
                       f"{sorted(set(x['reason'][:14] for x in r))}", flush=True)
-            torch.save(brain.state_dict(), a.out / "brain.new")
-            (a.out / "brain.new").replace(a.out / "brain.pt")
         if spent > 1:
             break
     robots.close()

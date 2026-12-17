@@ -104,10 +104,15 @@ With no words and no notes, the robot leaves the board and waits. So a robot tha
 Gate before the lessons: with the person, the brain does the first touches of unseen scenes nearly always, and whole routines often. The
 number of the gate is open.
 
+A trap: `decode_jpeg` of torchvision 0.24 on the GPU damaged other memory on the RTX 5090, and the weights became NaN. Eleven of eleven
+short runs failed with it, and three of three were good with decoding on the CPU. So the code decodes on the CPU.
+
 ## 6. What is open
 
 - The first practice runs. Its result comes here.
-- The practice uses perfect text. Section 4 shows that the hearing makes errors, so the practice needs the text as heard.
+- The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
+  (`heard.py`, `heard.json`): 80% exact, 0.5% silent, and 15% of the color words wrong ("red" becomes "read"). The voices are
+  synthetic. The notes still use perfect text.
 - The two failures of the last check are one wrong touch and one slow search for a spot.
 - The comparison `notes` can be strong: the order and the rough spots are easy to write down. If it is as good as the lessons, the claim
   about training falls (`PLAN.md` section 3b).
