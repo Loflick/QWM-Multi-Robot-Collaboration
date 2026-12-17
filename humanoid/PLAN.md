@@ -38,7 +38,7 @@ The method is a combination of known parts and the paper says so. The contributi
 ## 3. The system
 
 One small fast model is the brain. It reads the camera and a live stream of words, and it sends commands straight to a
-ready walking controller that keeps the balance. This is the Skydive-like part: it sees all the time, obeys at once, and
+ready whole-body controller that keeps the balance. This is the Skydive-like part: it sees all the time, obeys at once, and
 can be interrupted during a motion. It trains on the corrections. In deployment the person is silent and nothing else
 changes. The product Skydive has no part in the system: it is closed, it cannot be trained, and it needs a web page between
 itself and the robot.
@@ -55,6 +55,27 @@ walks with matching words. A reviewer estimates 3 to 5 days of work for it and 3
 
 The commands go through a limiter: a hold of at least 0.5 s and the ranges of the training of the controller. The Unitree
 policy trained with commands that change each 10 s, so fast changes can make it fall.
+
+## 3a. The tasks: long and with many steps
+
+Munish set this on 2026-12-16: "The tasks need to be multistep and long horizon. Think like teaching a toddler to be potty
+trained, learn how to write etc." So a single action, such as "walk to the table", is not a task of the paper. It is a step.
+
+Both of his examples have a structure that the experiment can use:
+
+| Example | What is hard | Task for the humanoid (draft) |
+|---|---|---|
+| Potty training | The order: see the signal, go there, do each step, finish, go back. The child knows most single steps | **Routine.** 8 to 15 steps in a fixed order that only the person knows, with a signal that starts it. For example: the light turns on, walk to the shelf, crouch, press, wait, go to the sink, press, go back |
+| Learning to write | The motion itself. It grows from strokes to letters to words | **Writing.** The wrist draws strokes on a board, then letters, then a short word |
+
+- Routine is mostly "what comes next". Writing is mostly "how to move". So the two tasks test the two sides of the claim.
+- A teacher of a child helps a lot at first and less each day. The main curve of the paper is the same: how much help each
+  session needs, until the robot does the whole task alone.
+- Why length matters for the claim: with help during the attempt, the robot gets past an early mistake and practises
+  the later steps. With help after the attempt, it stops at the first mistake and the later steps get no practice. So the
+  gain of live speech must grow with the number of steps. This is a second prediction that a test can prove false.
+- Presses and drawing need a controller that moves the wrist to a point. SONIC takes wrist targets. The simple walking
+  policy of day 1 does not. This makes SONIC necessary, or another whole-body controller with wrist targets.
 
 ## 4. The first test: two days, no humanoid
 
@@ -79,8 +100,8 @@ hypothesis is dropped.
 |---|---|---|
 | Dec 17 to 19 | The test of section 4. Beside it: the humanoid walks in MuJoCo | Section 4. The walk does not depend on it |
 | Dec 20 to 24 | The fast model follows spoken words on the humanoid | A spoken word changes the motion in less than 0.5 s while the training runs on the same GPU, and the robot does not fall |
-| Dec 26 to Jan 2 | One humanoid task, all arms, 10 seeds | The result of section 4 holds on the humanoid |
-| Jan 3 to 11 | More tasks, at least one that needs height or hands. Changed delays and errors. A few real voices | The result holds on most tasks |
+| Dec 26 to Jan 2 | The routine on the humanoid, all arms, 10 seeds | The result of section 4 holds on the humanoid |
+| Jan 3 to 11 | The second task (writing). Routines of several lengths. Changed delays and errors. A few real voices | The result holds on both tasks, or the paper says where it stops |
 | Jan 12 | Results freeze | |
 | Jan 14 | Abstract due | |
 | Jan 22 | Paper due | |
