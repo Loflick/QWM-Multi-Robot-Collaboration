@@ -63,7 +63,7 @@ class World:
         post = spec.worldbody.add_body(pos=[far * np.cos(angle), far * np.sin(angle), 0],
                                        quat=[np.cos(angle / 2), 0, 0, np.sin(angle / 2)])
         post.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.03, 0.07, height / 2 + 0.04], pos=[0.05, 0, height / 2 + 0.04],
-                      rgba=[0.35, 0.35, 0.35, 1])
+                      rgba=[*(0.6 * np.array(POSTS[color])), 1])  # the camera at the head often sees only the post
         button = post.add_body(name=color, pos=[-0.02, 0, height])
         button.add_joint(name=color, type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[1, 0, 0], range=[0, 0.03],
                          limited=mujoco.mjtLimited.mjLIMITED_TRUE, stiffness=150, damping=8, armature=0.05)

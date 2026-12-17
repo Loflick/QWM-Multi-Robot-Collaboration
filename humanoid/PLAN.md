@@ -116,6 +116,10 @@ Go on if live speech needs at least 25% less human time than late speech at both
 the cost range that is real for a humanoid. That range must come from a published source before the run. If not, the
 hypothesis is dropped.
 
+State on 2026-12-17: the 2D robot is not good enough for this test. With perfect words it does only 60% and 44% of the
+routines (`TALK_TEST.md`). The humanoid body does almost all of them (`ROUTINE.md`), it is fast on the CPU, and its task is
+the real one. Proposal: run this test on the humanoid and stop the 2D test. Munish decides.
+
 ## 5. Timeline
 
 | Dates | Work | Gate |
