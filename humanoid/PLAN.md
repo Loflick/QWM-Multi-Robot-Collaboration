@@ -59,15 +59,17 @@ policy trained with commands that change each 10 s, so fast changes can make it 
 ## 3a. The tasks: long and with many steps
 
 Munish set this on 2026-12-16: "The tasks need to be multistep and long horizon. Think like teaching a toddler to be potty
-trained, learn how to write etc." So a single action, such as "walk to the table", is not a task of the paper. It is a step.
+trained, learn how to write etc." And later: "These all have to be long horizon complex tasks though." So a single action, such as "walk to the table", is not a task of the paper. It is a step.
 
 Both of his examples have a structure that the experiment can use:
 
 | Example | What is hard | Task for the humanoid (draft) |
 |---|---|---|
-| Potty training | The order: see the signal, go there, do each step, finish, go back. The child knows most single steps | **Routine.** 8 to 15 steps in a fixed order that only the person knows, with a signal that starts it. For example: the light turns on, walk to the shelf, crouch, press, wait, go to the sink, press, go back |
-| Learning to write | The motion itself. It grows from strokes to letters to words | **Writing.** The wrist draws strokes on a board, then letters, then a short word |
+| Potty training | The order: see the signal, go there, do each step, finish, go back. The child knows most single steps | **Routine.** 12 or more steps in a fixed order that only the person knows, with a signal that starts it. For example: the light turns on, walk to the shelf, crouch, press, wait, go to the sink, press, go back |
+| Learning to write | The motion itself. It grows from strokes to letters to words | **Writing.** Walk to the board, take the pen, write a word, put the pen back. The practice grows from strokes to letters to words |
 
+- Only whole tasks count as results: the full routine, or a full written word that starts with the walk to the board. Single
+  strokes, letters, and single steps are practice and are not results. My proposal for the lower limit is 12 steps and 2 minutes.
 - Routine is mostly "what comes next". Writing is mostly "how to move". So the two tasks test the two sides of the claim.
 - A teacher of a child helps a lot at first and less each day. The main curve of the paper is the same: how much help each
   session needs, until the robot does the whole task alone.
@@ -101,7 +103,7 @@ first and the third are my proposals.
 
 The 2D world of this repository is fast and works. This test can end the idea before a large build.
 
-- First the robot learns to follow a small set of words. The test task is a changed task: the silent robot solves it in less
+- First the robot learns to follow a small set of words. The test tasks are routines of 3, 6, and 12 deliveries with a hidden plan: the silent robot solves it in less
   than 50% of the scenes, and the robot with words in more than 90%.
 - Arms: live speech; the same speech with weight changes between attempts; the same speech after the attempt; showing.
 - A scripted person speaks or shows. It has a reaction delay of 0.5 or 1 s and makes errors. "After" gets the exact moment.

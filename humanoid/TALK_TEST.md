@@ -17,36 +17,40 @@ Prior work that came up after the plan was accepted, read in part:
 
 So a plain "talking wins" is a weak claim. The open part is when it wins. This test has three kinds of change for that.
 
-## 2. The world and the changed tasks
+## 2. The world and the routines
 
-The task Deliver of `qwm/workshop.py`, body `omni`, 3 crates, no pillar, 0.25 s for a step, at most 300 steps. The robot
-sees its place, the crate that it holds, the gap to each crate and each marked spot, and the gap of each crate to each spot.
-Small gaps come in a second, finer scale. It does not see a wall, and it does not see which spot belongs to which crate.
+Munish set this on 2026-12-16: "These all have to be long horizon complex tasks though." So only the long routines give results.
+
+The world is Deliver of `qwm/workshop.py`, body `omni`, 3 crates, no pillar, 0.25 s for a step. It has six marks: three spots, and three
+homes where the crates start. A routine has rounds. In each round each crate goes to one mark that only the person knows. When the
+round is complete, a light changes and the next round has another order. Three more facts are hidden:
+
+- There is a wall with a door. The robot does not see the wall.
+- The true place is 0.7 m to the left of each mark.
+- The robot sees the light, but it does not know what the light means.
+
+| Routine | Deliveries | Time with exact words | Words | Solved with exact words |
+|---|---|---|---|---|
+| `routine3` | 3 | 31 s | about 38 | 99% |
+| `routine6` | 6 | 60 s | about 74 | 98% |
+| `routine12` | 12 | 120 s | about 148 | 96% |
+
+The numbers come from 256 scenes each. An attempt ends after 75, 135, or 255 s. The order of the crates inside a round is free.
+
+The robot sees its place, the crate that it holds, the light, the gap to each crate and each mark, and the gap of each crate to each
+mark. Small gaps come in a second, finer scale.
 
 Before the test the robot learns two things:
 
-- The base task with no word: crate k goes to spot k, and there is no wall.
-- 12 words: crate 1 to 3, spot 1 to 3, door, left, right, up, down, drop. A word holds until the next word. The practice of the
-  words uses every pair of a crate and a spot, with and without the wall. The robot never acts there without a word.
+- The base task with no word: crate k goes to spot k, there is no wall, and the light means nothing.
+- 15 words: crate 1 to 3, spot 1 to 3, home 1 to 3, door, left, right, up, down, drop. A word holds until the next word. The practice
+  uses random plans, with and without the wall. The robot never acts there without a word.
 
-Three tasks change one thing:
+The robot has two parts. The body turns a word into a motion and stays fixed after the practice. The habit picks the word when
+nobody speaks. All arms train only the habit, with the same loss on the action. So a shown action and an obeyed word give the
+same kind of label.
 
-| Task | What changes | Kind |
-|---|---|---|
-| `swap` | Each crate belongs to another spot | What to do |
-| `door` | A wall with a door is in the way. The robot does not see the wall | Which way to go |
-| `shift` | The true place is 0.7 m to the left of each marked spot | How exactly to do it |
-
-Three tasks are long routines. The user ordered long tasks with many steps on 2026-12-16. All three changes hold at the same time,
-and only the length differs. The crates that are not a part of the routine start in their true place.
-
-| Task | Crates to bring | Words that a person says for one full attempt |
-|---|---|---|
-| `routine1` | 1 | about 11 |
-| `routine2` | 2 | about 24 |
-| `routine3` | 3 | about 37 |
-
-The counts come from 512 scenes for each task, where the robot follows each word exactly.
+Three short tasks, `swap`, `door`, and `shift`, change one fact each. They only find faults of the code and are never a result.
 
 ## 3. The arms
 
@@ -76,59 +80,41 @@ against 13.1 s for hands. TWIST2 (arXiv 2511.02832) collects 100 demonstrations 
 
 ## 5. Measure and gate
 
-The main measure is the human time to 80% success with the person silent (100 scenes for each run). A run that does not
-reach it in the budget of 15 minutes counts as "not reached". The second measure is the mean success over the budget.
+The main measure is the human time until the silent robot does 80% of the whole routines without a fault (100 scenes for each run). A
+run that does not reach it in the budget counts as "not reached", and its time is the budget. The second measure is the share of
+the deliveries that the silent robot does.
 
-Checks before the runs count: the silent robot solves less than 50% of each changed task, and the robot with perfect words
-solves more than 90%. If a check fails, the task is changed and the change is written here.
+Checks before the runs count: the silent robot solves less than 50% of each routine, and the robot with perfect words solves more
+than 90%. If a check fails, the routine is changed and the change is written here.
 
-Go on with the hypothesis if both hold:
+Go on with the hypothesis if 1 and 2 hold:
 
-1. `live` needs at least 25% less human time than `after`, at both delays, in at least 2 of the 3 tasks with one change.
-2. `live` needs less human time than `show` with noise at a c of 2.9 or less, in at least 2 of the 3
-   tasks with one change.
+1. `live` needs at least 25% less human time than `after`, at both delays, on `routine12` and on one more length.
+2. `live` needs less human time than `show` with noise at a c of 2.9 or less, on `routine12` and on one more length.
+3. The prediction about length: the human time of `after` divided by the human time of `live` is larger on `routine12` than on
+   `routine3`, at both delays. If only 3 fails, live speech helps, but not more for a longer task, and the prediction is dropped.
 
-The long routines have their own rule, written before the first run:
-
-3. `live` needs at least 25% less human time than `after` on `routine3`, at both delays.
-4. The ratio of the human time of `after` to the human time of `live` is larger on `routine3` than on `routine1`, at both delays.
-
-If 3 holds and 4 does not, live speech helps, but not more for a longer task. Then the prediction about the length is dropped.
-If `after` does not reach 80% on a routine in the budget, the ratio uses the budget as its time. It is then a lower bound.
-
-Also written down: the help for each attempt (seconds with a word or with the person in control). It shows if the help fades.
-
-Also written down: `live` against `live_late`. If they are equal, the weight change during the motion is not a part of the claim.
+Also written down: the help for each attempt (seconds with a word or with the person in control), which shows if the help fades; and
+`live` against `live_late`. If they are equal, the weight change during the motion is not a part of the claim.
 
 ## 6. What this test cannot show
 
 `after` has a limit of 5 sentences and stops a stuck attempt. A long routine then shows only its first steps at the start. This is
-the reason for rule 4, and it is also a choice of this design. A person who resets the robot to a later step is not tested.
+the reason for rule 3, and it is also a choice of this design. A person who resets the robot to a later step is not tested.
 
 The person is a script, the words are perfect text, and the world is flat. The test can end the idea. It cannot prove it for a
 humanoid. The result for `show` depends on c, and c is not measured here.
 
-## 7. Checks on one seed before the run
+## 7. Faults of the first versions
 
-One network on the CPU, 24,000 practice steps, 100 scenes for each number. The base task with no word is at 95%.
+No GPU run used them.
 
-| Task | Silent | With words |
-|---|---|---|
-| `swap` | 0% | 99% |
-| `door` | 43% | 99% |
-| `shift` | 0% | 98% |
-| `routine1` | 0% | 96% |
-| `routine2` | 0% | 96% |
-| `routine3` | 0% | 89% (90.5% on 400 scenes) |
-
-`routine3` is at the limit of the check of 90%, and `door` is near its limit of 50%. The run with 10 seeds decides both.
-
-Three faults of the first version, now fixed:
-
-- The robot practised too few pairs of a crate and a spot. With words it solved 0% of `swap`.
+- The robot practised too few pairs of a crate and a spot. With words it solved 0% of `swap`. Now the plans are random.
 - The person said "drop" only within 0.2 m of the true place. The task accepts 0.35 m, so the robot and the person waited for
-  each other.
-- 12,000 practice steps are not enough. `swap` with words went from 74% to 99% with 24,000.
+  each other. Now the limit is 0.3 m.
+- 12,000 practice steps were not enough. Now there are 24,000.
+- One network learned the motion and the plan together. It needed more than 100,000 exact labels for `swap`, and 15 minutes of a person
+  give about 1,200. No arm learned anything. Now the body is fixed and only the habit learns.
 
 ## 8. Results
 
