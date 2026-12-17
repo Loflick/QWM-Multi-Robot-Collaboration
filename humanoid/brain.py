@@ -10,13 +10,13 @@ import numpy as np
 import torch
 from transformers import AutoModelForImageTextToText, AutoTokenizer
 
-from words import GAITS, Act
+from words import Act
 
 SIZE, PATCH, MERGE = 320, 16, 2
 PICTURE = "<|vision_start|>" + "<|image_pad|>" * (SIZE // PATCH // MERGE) ** 2 + "<|vision_end|>"
 STATE = "<|fim_pad|>"                    # the numbers of the body take the place of this token
-NAMES = list(GAITS)
-STATES, OUTPUTS = 11, len(NAMES) + 8     # gait, hand or no hand, move 2, face 2, hand 3
+STATES, OUTPUTS = 11, 9                  # low, hand or no hand, place 2, face 2, hand 3
+REACH = 1.0                              # metres: a place farther than this gives only its direction
 
 
 @dataclass(frozen=True)
@@ -33,20 +33,18 @@ def turn(v, angle: float) -> np.ndarray:
 
 
 def numbers(act: Act, here: np.ndarray, yaw: float) -> np.ndarray:
-    """A command in the frame of the body: gait (one of 4), hand up, move, face, hand."""
+    """A command in the frame of the body: low, hand up, place, face, hand. No place is the place of the body."""
+    place = np.zeros(2) if act.place is None else turn(np.array(act.place) - here, -yaw)
+    place = place * min(1.0, REACH / max(np.linalg.norm(place), 1e-6))
     hand = np.zeros(3) if act.hand is None else np.array([*turn(np.array(act.hand[:2]) - here, -yaw), act.hand[2] - 0.9])
-    gait = [float(act.gait == n) for n in NAMES]
-    return np.concatenate([gait, [act.hand is not None], turn(act.move, -yaw), turn(act.face, -yaw), hand]).astype(np.float32)
+    return np.concatenate([[act.low, act.hand is not None], place, turn(act.face, -yaw), hand]).astype(np.float32)
 
 
 def command(out: np.ndarray, here: np.ndarray, yaw: float) -> Act:
     """The opposite of `numbers`, for the output of the brain."""
-    n = len(NAMES)
-    unit = lambda v: tuple(turn(v / max(np.linalg.norm(v), 1e-6), yaw)) if np.linalg.norm(v) > 1e-6 else (np.cos(yaw), np.sin(yaw))
-    gait, hand = NAMES[int(np.argmax(out[:n]))], None
-    if out[n] > 0:
-        hand = (*(turn(out[n + 5:n + 7], yaw) + here), float(out[n + 7] + 0.9))
-    return Act(gait, unit(out[n + 1:n + 3]) if gait in ("step", "walk") else (0.0, 0.0), unit(out[n + 3:n + 5]), hand)
+    face = out[4:6] / np.linalg.norm(out[4:6]) if np.linalg.norm(out[4:6]) > 1e-6 else np.array([1.0, 0.0])
+    hand = (*(turn(out[6:8], yaw) + here), float(out[8] + 0.9)) if out[1] > 0 else None
+    return Act(tuple(turn(out[2:4], yaw) + here), bool(out[0] > 0), tuple(turn(face, yaw)), hand)
 
 
 class Patches(torch.nn.Module):
@@ -96,10 +94,12 @@ class Brain(torch.nn.Module):
 
 
 def loss(out: torch.Tensor, goal: torch.Tensor) -> torch.Tensor:
-    """Distance to the command of the teacher, for each sample. A direction or a hand that the command does not use is free."""
-    n = len(NAMES)
-    gait = torch.nn.functional.cross_entropy(out[:, :n], goal[:, :n].argmax(1), reduction="none")
-    up = torch.nn.functional.binary_cross_entropy_with_logits(out[:, n], goal[:, n], reduction="none")
-    far = torch.nn.functional.smooth_l1_loss(out[:, n + 1:], goal[:, n + 1:], reduction="none", beta=0.02)
-    moves = goal[:, n + 1:n + 3].abs().sum(1) > 0
-    return gait + up + moves * far[:, :2].sum(1) + far[:, 2:4].sum(1) + 10 * goal[:, n] * far[:, 4:].sum(1)
+    """Distance to the command of the teacher, for each sample. A hand that the command does not use is free.
+
+    The place has a squared error. Its best answer is the mean, so a brain that is not sure names a place between here
+    and there, and the robot moves. With an absolute error it names the place of the body, and the robot stands for ever.
+    """
+    flags = torch.nn.functional.binary_cross_entropy_with_logits(out[:, :2], goal[:, :2], reduction="none").sum(1)
+    place = torch.nn.functional.mse_loss(out[:, 2:4], goal[:, 2:4], reduction="none").sum(1)
+    far = torch.nn.functional.smooth_l1_loss(out[:, 4:], goal[:, 4:], reduction="none", beta=0.02)
+    return flags + 10 * place + far[:, :2].sum(1) + 10 * goal[:, 1] * far[:, 2:].sum(1)

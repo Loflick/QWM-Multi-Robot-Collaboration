@@ -2,7 +2,10 @@
 
 `Wish` is the meaning of the words since the last touch. `obey` turns a wish into one command for the next 0.2 s. It uses
 the exact places of the scene, so it is the teacher of the robot that sees only pictures. Its choice depends only on the
-state, the words, and the last command. It has no clock, because the robot that learns from it cannot see a clock.
+state and the words. It has no clock and no memory, because the robot that learns from it cannot see them.
+
+A command names the place to stand, not a gait. `Legs` turns the place into steps, and it holds the memory that a gait
+needs. A robot that learns to name a gait learns to say "stand" where it stands, and then it stands for ever.
 """
 from dataclasses import dataclass, replace
 
@@ -25,6 +28,8 @@ HOVER, AHEAD, FORCE, THROUGH = 0.14, 0.04, 0.10, 0.10  # metres: hand in front o
 #                                          after the contact; farthest aim of a push
 
 HAND_SPEED = 0.2                         # metres for each second
+NEAR, STAY, DOWN = 0.04, 0.10, 0.12      # metres from the place: a walking robot stops; a standing robot stays; a squatting
+#                                          robot stays. `obey` moves the hand to the board only inside STAY
 
 
 @dataclass(frozen=True)
@@ -90,8 +95,8 @@ def meaning(words: list[Word]) -> Wish:
 @dataclass(frozen=True)
 class Act:
     """One command in the frame of the world. The hand is the right hand; None lets the arm hang."""
-    gait: str = "stand"
-    move: tuple[float, float] = (0.0, 0.0)
+    place: tuple[float, float] | None = None  # where the pelvis stands; None: here
+    low: bool = False                    # squat at the place
     face: tuple[float, float] = (1.0, 0.0)
     hand: tuple[float, float, float] | None = None
 
@@ -101,22 +106,49 @@ def heading(d: mujoco.MjData) -> float:
     return float(np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
 
 
-class Limiter:
-    """Every robot and every person moves the body through this, at each control step.
+class Legs:
+    """Every robot and every person moves the body through this, at each control step. It is not learned.
 
+    It walks to the place of the command, stops there, and squats there. It keeps what a gait needs to remember: the
+    robot stops nearer to the place than it starts from, and a squat holds while the pelvis sways.
     A new direction each 0.1 s changes the walking speed, so a small change of direction or heading waits. A fast hand
     swings into the board, so the aim of the hand of a standing robot has a speed limit.
     """
 
     def __init__(self):
-        self.move, self.face, self.hand = None, None, None
+        self.gait, self.move, self.face, self.hand = "stand", None, None, None
 
-    def __call__(self, act: Act, palm: np.ndarray) -> tuple[Command, tuple | None]:
-        mode, speed, height = GAITS[act.gait]
-        if act.gait not in ("step", "walk"):
+    def _gait(self, act: Act, d: mujoco.MjData) -> tuple[str, tuple[float, float]]:
+        here, speed, height = d.qpos[:2], d.qvel[:2], d.qpos[2]
+        gap = np.zeros(2) if act.place is None else np.array(act.place) - here
+        far = float(np.linalg.norm(gap))
+        ahead = gap - COAST * speed      # the robot walks on for a moment after a stop
+        if self.gait == "squat":
+            # A squat moves the pelvis by up to 0.2 m. From a bad place the robot stands up and steps.
+            if act.low and not (height < 0.60 and far > DOWN):
+                return "squat", (0.0, 0.0)
+            return "stand", (0.0, 0.0)
+        walks = self.gait in ("step", "walk")
+        # A squat starts from a good place only, or the robot goes down and up for ever.
+        there = np.linalg.norm(ahead) <= NEAR if walks else far <= (0.07 if act.low else STAY)
+        # Too fast and at the place: a stop is faster than a turn back.
+        there = there or (far < 0.30 and np.linalg.norm(speed) > 0.2 and np.dot(gap, speed) < 0.02 * np.linalg.norm(speed))
+        if there:
+            return ("squat" if act.low else "stand"), (0.0, 0.0)
+        if height < 0.70 and not walks:  # a robot that is low stands up before it steps
+            return "stand", (0.0, 0.0)
+        # The fast gait is for a far place only. It stops less exactly, so a robot that stands near does not start it.
+        fast = far >= (0.6 if self.gait == "walk" else 0.8)
+        way = gap if fast else ahead
+        return ("walk" if fast else "step"), tuple(way / np.linalg.norm(way))
+
+    def __call__(self, act: Act, d: mujoco.MjData, palm: np.ndarray) -> tuple[Command, tuple | None]:
+        self.gait, move = self._gait(act, d)
+        mode, speed, height = GAITS[self.gait]
+        if self.gait not in ("step", "walk"):
             self.move = None
-        elif self.move is None or np.dot(act.move, self.move) < np.cos(0.17 if act.gait == "walk" else 0.5):
-            self.move = act.move
+        elif self.move is None or np.dot(move, self.move) < np.cos(0.17 if self.gait == "walk" else 0.5):
+            self.move = move
         if self.face is None or np.dot(act.face, self.face) < np.cos(0.1):
             self.face = act.face
         command = Command(mode, self.move or (0.0, 0.0), self.face, speed, height)
@@ -129,65 +161,61 @@ class Limiter:
         return command, (None, self.hand)
 
 
-def obey(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray, last: Act) -> Act:
+def obey(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray) -> Act:
     """Return the next command of a robot that does what the person said."""
     here, tall = d.qpos[:2], d.qpos[2] > 0.70
     ahead = (float(np.cos(heading(d))), float(np.sin(heading(d))))
     if wish.stop:
-        return Act("stand" if tall else "squat", face=ahead, hand=last.hand)
+        return Act(low=not tall, face=ahead, hand=tuple(palm))
     near = min(w.names, key=lambda c: np.linalg.norm(w.centre[c][:2] - here))
     if near != wish.goal and np.linalg.norm(w.centre[near][:2] - here) < LINE - 0.1:
         return _leave(near, w, here, palm, tall)
     if not wish.goal:
         return Act(face=ahead)
     if wish.goal == "mat":
-        return _walk(np.zeros(2), here) if np.linalg.norm(here) > MAT / 2 else Act(face=ahead)
-    return _touch(wish, w, d, palm, last)
-
-
-def _walk(goal: np.ndarray, here: np.ndarray) -> Act:
-    gap = np.linalg.norm(goal - here)
-    way = tuple((goal - here) / gap)
-    return Act("step" if gap < 0.6 else "walk", way, way)
+        far = np.linalg.norm(here)
+        return Act((0.0, 0.0), face=tuple(-here / far) if far > 0.3 else ahead)
+    return _touch(wish, w, d, palm)
 
 
 def _leave(color: str, w: World, here: np.ndarray, palm: np.ndarray, tall: bool) -> Act:
     out = w.out[color]
     left, up, front = w.on_board(color, palm)
     if front < HOVER and abs(left) < 0.3 and abs(up) < 0.3:  # first take the hand away from the board
-        return Act("stand" if tall else "squat", face=tuple(out), hand=tuple(w.off_board(color, left, up, front + AHEAD + 0.05)))
+        return Act(low=not tall, face=tuple(out), hand=tuple(w.off_board(color, left, up, front + AHEAD + 0.05)))
     side, _, away = w.on_board(color, np.array([*here, 0]))
-    return Act("step" if tall else "stand", tuple(-out), tuple(out), tuple(w.off_board(color, side - 0.20, 0, max(away - 0.25, HOVER + 0.04))))
+    return Act(tuple(w.off_board(color, side, 0, LINE)[:2]), face=tuple(out),
+               hand=tuple(w.off_board(color, side - 0.20, 0, max(away - 0.25, HOVER + 0.04))))
 
 
-def _touch(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray, last: Act) -> Act:
+def _touch(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray) -> Act:
     color, here, out = wish.goal, d.qpos[:2], w.out[wish.goal]
     level, face, low = w.centre[color][2], tuple(out), w.height[color] == "low"
     left, _, front = w.on_board(color, np.array([*here, level]))
+    line = w.off_board(color, SIDE, 0, LINE)[:2]
     if front > LINE + 0.25 or abs(left - SIDE) > 0.30:  # not in front of the board yet
-        return _walk(w.off_board(color, SIDE, 0, LINE)[:2], here)
-    yaw = heading(d)
+        far = np.linalg.norm(line - here)
+        return Act(tuple(line), face=tuple((line - here) / far) if far > 0.3 else face)
+    yaw, tall = heading(d), d.qpos[2] > 0.70
     # The waiting hand stays in front of the body and never comes near the board.
     ready = tuple(w.off_board(color, left - 0.20, 0, max(front - 0.25, HOVER + 0.04)))
-    if np.cos(yaw) * out[0] + np.sin(yaw) * out[1] < np.cos(0.25):
-        return Act(face=face)
-    # Lift the hand before the last steps, away from the board. It sways by 0.2 m during a step.
-    if last.gait != "squat" and abs(palm[2] - level) > (0.15 if front > LIFT else 0.30):
-        return Act(face=face, hand=ready) if front > LIFT else Act("step", tuple(-out), face)
-    if last.gait == "squat":  # a squat moves the pelvis by up to 0.2 m; from a bad place the robot stands up and steps
-        if d.qpos[2] < 0.60 and not (0.33 < front < 0.51 and abs(left - SIDE) < 0.12):
-            way = w.off_board(color, SIDE, 0, 0.42)[:2] - here
-            return Act("step", tuple(way / np.linalg.norm(way)), face, ready)
+    # On the line the robot turns to the board and lifts the hand. Closer, a hand that goes up hits the board, and it
+    # sways by 0.2 m during a step. So a robot with a low hand near the board goes back to the line.
+    turned = np.cos(yaw) * out[0] + np.sin(yaw) * out[1] >= np.cos(0.25)
+    lifted = abs(palm[2] - level) <= (0.15 if front > LIFT else 0.30)
+    if tall and not (turned and lifted):
+        return Act(tuple(line), face=face, hand=ready if turned and front > LIFT else None)
+    if low and d.qpos[2] <= 0.63:
+        place = w.off_board(color, SIDE, 0, 0.42)[:2]  # the middle of the places from which a squatting robot can reach
     else:
-        gap = w.off_board(color, SIDE, 0, OFF[w.height[color]])[:2] - here - COAST * d.qvel[:2]
-        if front < 0.42 and np.dot(d.qvel[:2], out) > 0.2:  # too fast and too near: a stop is faster than a turn back
-            return Act(face=face, hand=ready)
-        if np.linalg.norm(gap) > (0.06 if last.gait in ("step", "walk") else 0.10):
-            return Act("step", tuple(gap / np.linalg.norm(gap)), face, ready)
-    if low and d.qpos[2] > 0.63:  # the hand swings forward by 0.2 m while the robot goes down
-        return Act("squat", face=face, hand=tuple(w.off_board(color, left - 0.20, 0.05, max(front - 0.10, 0.25))))
+        place = w.off_board(color, SIDE, 0, OFF[w.height[color]])[:2]
+        far = np.linalg.norm(place - here)
+        if low and far < 0.20:           # the hand swings forward by 0.2 m while the robot goes down
+            return Act(tuple(place), True, face, tuple(w.off_board(color, left - 0.20, 0.05, max(front - 0.10, 0.25))))
+        if low or far > STAY or np.linalg.norm(d.qvel[:2]) > 0.15:
+            return Act(tuple(place), low, face, ready)
     side, up, gap = w.on_board(color, palm)
     pushing = wish.push and np.hypot(side - wish.left, up - wish.up) < 0.06 and gap < HOVER + 0.05
     # The fist touches the board at 0.06 to 0.08 m. From there the push needs force.
     aim = max(gap - (AHEAD if gap > 0.09 else FORCE), -THROUGH) if pushing else HOVER
-    return Act("squat" if low else "stand", face=face, hand=tuple(w.off_board(color, wish.left, wish.up, aim)))
+    return Act(tuple(place), low, face, tuple(w.off_board(color, wish.left, wish.up, aim)))

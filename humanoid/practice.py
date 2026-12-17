@@ -28,7 +28,7 @@ from check_sonic import Robot
 from person import LIMIT, Person
 from routine import World
 from sonic import HZ, Sonic
-from words import AMOUNT, TICK, WAYS, Act, Limiter, Word, heading, meaning, obey, speak
+from words import AMOUNT, TICK, WAYS, Legs, Word, heading, meaning, obey, speak
 
 PART = 16                                # samples in the memory of the GPU at one time
 SIZE = 320                               # pixels of the picture
@@ -43,13 +43,13 @@ class Attempt:
     def __init__(self, sonic: Sonic, folder: Path, seed: int, steps: int = 12, whims: float = 0.0, notes: bool = False):
         self.rng = np.random.default_rng([seed, 1])
         self.w = World(folder, seed, steps)
-        self.robot, self.limiter = Robot(copy.copy(sonic), self.w.m), Limiter()
+        self.robot, self.legs = Robot(copy.copy(sonic), self.w.m), Legs()
         self.person = Person(self.w, self.rng.uniform(0.3, 1.0), self.rng, whims)
         self.notes = [self._note(c) for c in self.w.order] if notes else []
         self.render = mujoco.Renderer(self.w.m, SIZE, SIZE)
         self.heard: list[Word] = []      # since the last touch, with the text that the hearing gives
         self.touched: list[str] = []
-        self.act, self.reason, self.since = Act(), "", 0.0
+        self.reason, self.since = "", 0.0
 
     def _note(self, color: str) -> list[Word]:
         """The words that bring the hand from the middle of a board to its spot."""
@@ -88,7 +88,7 @@ class Attempt:
         said = [replace(w, text=str(self.rng.choice(HEARD[w.text]))) for w in self.person.hear(d.time)]
         self.heard += [w for w in said if w.text]  # a word that the hearing misses does not count, and the person says it again
         self.person.look(d, palm, self.words())
-        self.teacher = obey(meaning(self.words()), self.w, d, palm, self.act)
+        self.teacher = obey(meaning(self.words()), self.w, d, palm)
         self.render.update_scene(d, camera="eyes")
         return self.render.render(), self.text(), self.state(), numbers(self.teacher, d.qpos[:2], heading(d))
 
@@ -96,9 +96,9 @@ class Attempt:
         """Drive with the output of the brain, or with the teacher when it is None."""
         from brain import command
         d = self.robot.d
-        self.act = self.teacher if out is None else command(out, d.qpos[:2], heading(d))
+        act = self.teacher if out is None else command(out, d.qpos[:2], heading(d))
         for _ in range(TICK):
-            if not self.robot.step(*self.limiter(self.act, self.robot.arms.palm(d, 1))):
+            if not self.robot.step(*self.legs(act, d, self.robot.arms.palm(d, 1))):
                 self.reason = "fell"
                 return
             self.w.update(d, self.robot.arms.palm(d, 1))
@@ -267,7 +267,11 @@ def main() -> None:
     seeds = itertools.count(PRACTICE + (int(time.time()) % 10**6 * 100 if a.load else 0))
     brain.body.activation_checkpointing_enable()  # 15 GiB in place of more than 22, for about 40% more time
     if a.load:
-        brain.load_state_dict(torch.load(a.load, weights_only=True))
+        old, now = torch.load(a.load, weights_only=True), brain.state_dict()
+        other = sorted(k for k in now if k not in old or old[k].shape != now[k].shape)
+        if other:                        # weights of an earlier form of the command: these layers start new
+            print(f"not loaded, because the form is different: {other}", flush=True)
+        brain.load_state_dict({k: v for k, v in old.items() if k in now and k not in other}, strict=False)
     new = [*brain.state.parameters(), *brain.head.parameters()]
     optimizer = torch.optim.AdamW([dict(params=brain.body.parameters(), times=1), dict(params=new, times=5)], lr=a.rate,
                                   weight_decay=0.01, fused=True)

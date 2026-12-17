@@ -86,8 +86,9 @@ The parts have not run together yet, so the gate is not passed yet.
 ## 5. The brain and its practice
 
 `brain.py` is Qwen3.5-0.8B with a small output layer. Each 0.2 s it gets one picture (320x320), the words since the last touch, the
-list of touched boards, and 23 numbers of the body. It gives one command: stand, step, walk, or squat; a direction; a heading; and a place
-for the right hand.
+list of touched boards, and 11 numbers of the body: place, heading, height, speed, and hand. It gives one command: the place to stand,
+low or not, a heading, and a place for the right hand. `Legs` in `words.py` turns the place into steps. `Legs` is not learned, and each
+robot of the comparison uses it.
 
 `practice.py` teaches it to obey, before any lesson. Robots run random routines with the person, and the person also says random words, so
 that the robot obeys each word and not only the useful ones. The exact program gives the right command at each moment, also when the brain
@@ -107,9 +108,49 @@ number of the gate is open.
 A trap: `decode_jpeg` of torchvision 0.24 on the GPU damaged other memory on the RTX 5090, and the weights became NaN. Eleven of eleven
 short runs failed with it, and three of three were good with decoding on the CPU. So the code decodes on the CPU.
 
+### 5.1 Three practice runs that failed, and what they showed
+
+| Run | Change | Result of the check (12 unseen scenes) |
+|---|---|---|
+| 1 | first form | weights NaN (the trap above) |
+| 2, 92 minutes | decoding on the CPU | 0 routines, 0 touches |
+| 3, 113 minutes | no last command in the input, the brain drives for 7 s at a time | 0 routines, 0 touches; some robots reach a board |
+
+In run 2 the brain got its last command as input. The next command is nearly always the same as the last, so the brain learned to
+repeat it. A robot that stood then stood for ever. The numbers on recorded data looked good for the same reason: 91% of the gaits right,
+4 degrees of direction error, 4.6 cm of hand error. They are not the skill of the brain.
+
+Run 3 has no last command in the input. On recorded data of the teacher the brain of run 3 has 78% of the gaits right, 10 degrees of
+direction error in a walk, 18 to 29 degrees in a step, and 9 to 11 cm of hand error. Scenes that it never saw and scenes of the first
+practice give the same numbers, so it does not remember rooms. When it drives, it walks to a board and then stands 0.5 to 0.9 m from
+it, while the teacher says "walk" or "step".
+
+Two causes are in the form of the command, not in the amount of practice:
+
+- The command named a gait. One wrong "stand" does not change the picture or the body, so the next answer is "stand" again.
+- The teacher used its last command to choose between "step" and "stand". When the brain drives, the brain cannot see that.
+
+### 5.2 The command names a place (2026-12-17)
+
+The command now names the place to stand. `Legs` walks to it, stops there, and squats there. `Legs` holds what a gait must remember,
+so the teacher `obey` uses only the state and the words. The teacher names the place of the present stage at each moment: the line
+in front of the board, then the place of the touch. So "stay here" is seldom the right answer. A robot that is 0.4 m from its place
+still sees 0.4 m to go. The loss of the place is a squared error, so a brain that is not sure names a place on the way, and the robot
+moves.
+
+The exact program with the new command against the old one, same scenes, same person:
+
+| Scenes | Old command | New command |
+|---|---|---|
+| 400 to 431 (used for the tuning) | 29 of 32 | 29 of 32 |
+| 600 to 631 (new) | 29 of 32 | 28 of 32 |
+
+Words and time for a routine are equal (46 to 47 words, 221 s). The failures are of the same two kinds as before: a touch beside the
+spot, and no touch for 60 s.
+
 ## 6. What is open
 
-- The first practice runs. Its result comes here.
+- The practice with the new command runs. Its result comes here.
 - The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
   (`heard.py`, `heard.json`): 80% exact, 0.5% silent, and 15% of the color words wrong ("red" becomes "read"). The voices are
   synthetic. The notes still use perfect text.

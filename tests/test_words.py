@@ -13,7 +13,7 @@ import numpy as np  # noqa: E402
 
 from heard import sentences  # noqa: E402
 from routine import BOARDS, World  # noqa: E402
-from words import Act, Limiter, Wish, Word, meaning, speak  # noqa: E402
+from words import Act, Legs, Wish, Word, meaning, speak  # noqa: E402
 
 
 def test_corrections_add_up_and_a_new_goal_clears_them():
@@ -50,16 +50,54 @@ def test_a_place_on_a_board_and_back():
     assert np.allclose(w.on_board("red", w.off_board("red", *place)), place)
 
 
+class Body:
+    """The numbers of a robot that `Legs` reads: place and heading, speed."""
+
+    def __init__(self, here=(0.0, 0.0), height=0.78, speed=(0.0, 0.0)):
+        self.qpos, self.qvel = np.array([*here, height, 1.0, 0.0, 0.0, 0.0]), np.array([*speed, 0.0])
+
+
 def test_the_hand_of_a_standing_robot_is_slow():
-    limiter, palm = Limiter(), np.zeros(3)
-    _, (_, hand) = limiter(Act(hand=(1.0, 0.0, 0.0)), palm)
+    _, (_, hand) = Legs()(Act(hand=(1.0, 0.0, 0.0)), Body(), np.zeros(3))
     assert np.linalg.norm(hand) == pytest.approx(0.2 / 50)
+
+
+def test_the_legs_walk_to_a_far_place_step_to_a_near_place_and_stand_at_the_place():
+    legs = Legs()
+    assert [legs(Act(place), Body(), np.zeros(3))[0].mode for place in ((2.0, 0.0), (0.3, 0.0), (0.03, 0.0), None)] == \
+        ["walk", "slow_walk", "idle", "idle"]
+    assert legs(Act((0.0, 2.0)), Body(), np.zeros(3))[0].move == pytest.approx((0.0, 1.0))
+
+
+def test_a_robot_that_stands_starts_later_than_a_robot_that_walks_stops():
+    legs, place = Legs(), Act((0.08, 0.0))
+    assert legs(place, Body(), np.zeros(3))[0].mode == "idle"
+    legs(Act((0.5, 0.0)), Body(), np.zeros(3))
+    assert legs(place, Body(), np.zeros(3))[0].mode == "slow_walk"
+
+
+def test_the_legs_squat_at_the_place_only_and_stand_up_from_a_bad_place():
+    legs, low = Legs(), Act((0.4, 0.0), low=True)
+    assert legs(low, Body(), np.zeros(3))[0].mode == "slow_walk"
+    assert legs(low, Body((0.39, 0.0)), np.zeros(3))[0].mode == "squat"
+    assert legs(low, Body((0.25, 0.0), 0.65), np.zeros(3))[0].mode == "squat"  # the pelvis sways on the way down
+    assert legs(low, Body((0.25, 0.0), 0.56), np.zeros(3))[0].mode == "idle"
+    assert legs(low, Body((0.25, 0.0), 0.60), np.zeros(3))[0].mode == "idle"   # not down again before it stands
+    assert legs(low, Body((0.25, 0.0), 0.78), np.zeros(3))[0].mode == "slow_walk"
+
+
+def test_a_fast_robot_at_its_place_stops_and_does_not_turn_back():
+    legs = Legs()
+    legs(Act((0.5, 0.0)), Body(), np.zeros(3))
+    assert legs(Act((0.5, 0.0)), Body((0.49, 0.0), speed=(0.4, 0.0)), np.zeros(3))[0].mode == "idle"
 
 
 def test_a_command_in_the_frame_of_the_body_and_back():
     pytest.importorskip("transformers")
     from brain import command, numbers
-    act = Act("step", (0.6, 0.8), (0.0, 1.0), (1.0, 2.0, 1.1))
+    act = Act((0.9, 0.1), True, (0.0, 1.0), (1.0, 2.0, 1.1))
     here, yaw = np.array([0.5, -0.3]), 0.7
-    back = command(np.where(np.arange(12) == 4, 1.0, numbers(act, here, yaw)), here, yaw)
-    assert back.gait == "step" and np.allclose([*back.move, *back.face, *back.hand], [*act.move, *act.face, *act.hand], atol=1e-5)
+    back = command(numbers(act, here, yaw), here, yaw)
+    assert back.low and np.allclose([*back.place, *back.face, *back.hand], [*act.place, *act.face, *act.hand], atol=1e-5)
+    far = numbers(Act((30.5, -0.3)), here, 0.0)
+    assert np.allclose(far[2:4], (1.0, 0.0)) and not numbers(Act(), here, yaw)[:4].any()

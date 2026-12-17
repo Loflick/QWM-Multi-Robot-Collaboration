@@ -18,7 +18,7 @@ import numpy as np
 from check_sonic import FPS, Robot
 from routine import Film, World
 from sonic import HZ, Sonic
-from words import AMOUNT, HOVER, LINE, TICK, WAYS, Act, Limiter, Word, heading, meaning, obey, speak
+from words import AMOUNT, HOVER, LINE, TICK, WAYS, Legs, Word, heading, meaning, obey, speak
 
 SAY = {"go": 1.2, "home": 1.0, "move": 0.6, "push": 0.3, "back": 0.6, "stop": 0.3, "on": 0.4}  # seconds to say it
 LISTEN = 0.1      # seconds from the end of a word to its text
@@ -90,15 +90,15 @@ class Person:
 
 def attempt(sonic: Sonic, world: World, delay: float, film=None) -> dict:
     """One routine with an exact program that obeys the words."""
-    robot, person, limiter = Robot(sonic, world.m), Person(world, delay, np.random.default_rng(world.seed)), Limiter()
-    d, heard, act, at, reason, since = robot.d, [], Act(), 0, "", 0.0
+    robot, person, legs = Robot(sonic, world.m), Person(world, delay, np.random.default_rng(world.seed)), Legs()
+    d, heard, at, reason, since = robot.d, [], 0, "", 0.0
     while not reason and not world.done(d):
         palm = robot.arms.palm(d, 1)
         heard += person.hear(d.time)
         person.look(d, palm, heard)
-        act = obey(meaning(heard), world, d, palm, act)
+        act = obey(meaning(heard), world, d, palm)
         for _ in range(TICK):
-            if not robot.step(*limiter(act, robot.arms.palm(d, 1))):
+            if not robot.step(*legs(act, d, robot.arms.palm(d, 1))):
                 reason = "fell"
                 break
             world.update(d, robot.arms.palm(d, 1))
