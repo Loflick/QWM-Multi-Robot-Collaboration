@@ -1,6 +1,7 @@
 # Humanoid simulation stack for the live-command direction
 
-Status: research only. No command in this file has run. Every command is "not tested".
+Status: the setup works on the first machine since 2026-12-17 (section 6). Text that section 6 does not name as
+tested is research only.
 Date of the research: 2026-12-16. `<repo>` is this repository. `<env>` is a new virtual
 environment. `<work>` is a new folder outside `<repo>`. The existing project `.venv` stays unchanged.
 
@@ -102,7 +103,8 @@ model reads frames and commands at its own slower rate and writes planner comman
 Network speed is not known; times assume 20 to 50 MB/s (estimate).
 
 State on 2026-12-17: steps 0, 1, 2 (unitree_rl_gym at `276801e` only), C1, C2, and D1 ran and passed on the first
-machine. Steps S1 and H1 are not tested.
+machine. SONIC works too, but not by step S1: see "SONIC without TensorRT" below. Steps S1 and H1 are not tested, and
+nothing needs them now.
 
 - `humanoid/demo_walk.py` walks the G1 through four goals in 27.1 s of robot time, with no fall, in one run. This
   is a check of the setup and not a result.
@@ -113,6 +115,41 @@ machine. Steps S1 and H1 are not tested.
   with `MUJOCO_GL=egl`. Left: the view from outside. Right: the camera at the head, with the two hands.
 
 ![The G1 walks, and what its camera sees](first_walk.jpg)
+
+### SONIC without TensorRT (2026-12-17)
+
+`humanoid/sonic.py` is our port of the SONIC planner path to Python and ONNX Runtime. It needs no TensorRT, ROS,
+Docker, or CUDA, and it runs in one process. The original runs in threads on wall-clock time. Our port moves only when
+the simulator moves, so a run repeats exactly, and we can charge the thinking time of a model in robot time.
+`humanoid/arms.py` moves the hands to points in the world.
+
+| Check (`humanoid/check_sonic.py`) | Result |
+|---|---|
+| `stress`: 20 random command sequences of 60 s (walk, strafe, turn, carry, squat) | 0 falls |
+| `reach`: 24 random hand points, half of them in a squat | 0 falls; median error 0.8 cm; 20 of 24 below 3 cm |
+| `film`: two places, both hands to points, squat, stand | pass; errors 0.3 to 2.0 cm |
+| Speed | about 5 times real time with 4 CPU threads; 0 GPU memory; a plan takes about 45 ms, a control step about 3 ms |
+
+These are checks of the setup and not results. Limits:
+
+- We did not compare the port with the original program, because the original is not built here.
+- The hands follow a point, not an orientation. The fingers have no control yet. No object is in the scene yet.
+- A caller that changes the direction ten times in one second gets a walk that is about 50% faster than the same
+  command with one plan in each second (0.8 m/s asked: 1.05 against 0.68 m/s). Each plan starts exactly on the old
+  one, so this is a property of the planner and not a fault of the port. Each arm of an experiment must use the same
+  rule for a new direction. If not, an arm with more commands looks faster for a wrong reason.
+
+Setup: the environment of step 1, then in `<work>/sonic`:
+```
+GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/NVlabs/GR00T-WholeBodyControl.git   # 1e1ec4f
+cd GR00T-WholeBodyControl && git lfs pull --include="gear_sonic/data/robot_model/model_data/g1/**" && cd ..
+mkdir models && cd models      # huggingface.co/nvidia/GEAR-SONIC at 6733128, 0.9 GB
+for f in model_encoder.onnx model_decoder.onnx planner_sonic.onnx; do
+  curl -sSfLO https://huggingface.co/nvidia/GEAR-SONIC/resolve/6733128a3d8a523b1418b06bca3cdf61c8b0987f/$f; done
+MUJOCO_GL=egl python <repo>/humanoid/check_sonic.py film --sonic <work>/sonic --out <work>/sonic_demo
+```
+
+![Two places, both hands up, squat, stand. Right: the camera at the head](sonic_check.jpg)
 
 Step 0. Check the GPU is free. `nvidia-smi --query-compute-apps=pid,used_memory --format=csv`.
 Expected: no training process. Fail: training still running; wait.
@@ -193,8 +230,7 @@ Step H1 (fallback if S1 fails). holosoma 29-DoF in MuJoCo: `bash scripts/setup_m
 1. SONIC deploy targets Ubuntu 20.04 to 24.04 and CUDA 12 paths; this machine has Ubuntu 26.04
    and CUDA 13.1. Docker (CUDA 12.4.1 image) is the fallback; CUDA 12.4 predates Blackwell, so
    kernels for sm_120 may be missing (not verified). This is the largest risk.
-2. TensorRT must be exactly 10.13 and its TAR needs a login. Without it, SONIC needs our own
-   ONNX Runtime port of the planner and controller loop: several days.
+2. Closed on 2026-12-17: our ONNX Runtime port works, so TensorRT is not necessary.
 3. SONIC was trained in Isaac Lab; MuJoCo sim2sim is documented but drift on our own scenes is unmeasured.
 4. The day-one policy (unitree_rl_gym) has 12 leg DoF and arms fixed; it shows the loop, not the final body.
 5. The Windows machine: MuJoCo and Warp have Windows wheels, mjlab needs WSL, SONIC deploy and

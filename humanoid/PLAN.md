@@ -46,7 +46,7 @@ itself and the robot.
 | Part | First choice | Fallback |
 |---|---|---|
 | Simulator and body | MuJoCo, Unitree G1 | None needed |
-| Walking controller | Unitree policy on day 1, then SONIC | holosoma |
+| Whole-body controller | SONIC, in our own port without TensorRT | holosoma |
 | Hearing | Nemotron Speech Streaming, 80 ms pieces | Voxtral Realtime |
 | Fast model | A small vision-language model with an action output, about 0.8B | A frozen image encoder with a small trained head |
 
@@ -147,11 +147,11 @@ first machine. With 10 seeds it is more, and the second machine takes a part.
 
 ## 7. Setup
 
-`STACK.md` section 6 has the commands, none tested. They start after the GPU run of the night ends, in a new environment
-outside this repository. SONIC needs TensorRT 10.13.
+`STACK.md` section 6 has the commands. Since 2026-12-17 the G1 walks, strafes, squats, and moves both hands to points with
+SONIC, in our own port (`sonic.py`, `arms.py`). It needs no TensorRT and no GPU.
 
-Work split: the first machine (Linux) has SONIC and the live loop. The second machine (Windows) runs arms with the simple
-walking policy or the 2D world. All arms of one comparison use one controller on one machine.
+Work split: the first machine (Linux) has SONIC and the live loop. The port is plain Python, so it
+probably runs on the second machine (Windows) too. That is not tested. All arms of one comparison use one controller on one machine.
 
 ## 8. What the two reviewers changed
 
