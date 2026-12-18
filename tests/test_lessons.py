@@ -14,6 +14,7 @@ from lessons import label, quiet  # noqa: E402
 from person import WAIT, Person  # noqa: E402
 from routine import World  # noqa: E402
 from sonic import HZ  # noqa: E402
+from table import points, reached, read  # noqa: E402
 from words import TICK  # noqa: E402
 
 
@@ -97,3 +98,16 @@ def test_an_eager_person_speaks_at_once():
     person = Person(room(), 0.5, np.random.default_rng(0))
     person.look(Robot(), np.array([0.2, -0.2, 0.8]), [])
     assert [w.color for _, w in person.on_the_way] == ["red"]
+
+
+def test_the_table_counts_a_second_of_control_at_its_cost(tmp_path):
+    record = tmp_path / "show_900.jsonl"
+    record.write_text('{"kind": "alone", "done": 3, "of": 12, "human": 300.0, "shown": 120.0}\n'
+                      '{"kind": "attempt", "words": 0}\n'
+                      '{"kind": "alone", "done": 10, "of": 12, "human": 600.0, "shown": 300.0}\n{"kind": "alo')
+    rows, cut = read(record)
+    assert (len(rows), cut) == (3, 1)                # a job that stops can cut the last line
+    assert points(rows, 1.0) == [(5.0, 0.25), (10.0, 10 / 12)]
+    assert points(rows, 2.0) == [(7.0, 0.25), (15.0, 10 / 12)]
+    assert reached(points(rows, 2.0), 0.8) == 15.0
+    assert reached(points(rows, 1.0), 0.9) is None
