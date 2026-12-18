@@ -237,12 +237,51 @@ The exact program with the old push and with the signal, on the same 36 scenes (
 | Old push | 28 of 36 | 25 of 36 |
 | Signal | 33 of 36 | 32 of 36 |
 
+### 5.7 The practice with the press signal (2026-12-18)
+
+Practice 8: 202 minutes from the weights of section 5.5, with the press signal and with the note of the present step only. The exact
+program drives in the first round. I stopped it at 202 of 360 planned minutes, because the notes then got a new form (section 5.8).
+Checks on 12 unseen scenes during the run:
+
+| Minutes | With speech: whole routines | With speech: touches | With notes: whole routines | With notes: touches |
+|---|---|---|---|---|
+| 34 | 4 | 7.8 | 2 | 6.8 |
+| 77 | 8 | 9.1 | 5 | 7.6 |
+| 118 | 8 | 9.1 | 10 | 10.2 |
+| 159 | 9 | 10.1 | 6 | 7.3 |
+| 202 | 8 | 9.4 | 11 | 11.3 |
+
+The loss fell from 0.41 to 0.16. The last weights on the 36 scenes that no run used (700 to 735):
+
+| | With speech | With notes |
+|---|---|---|
+| Brain of section 5.5 | 23 of 36, 9.6 touches | 0 of 36, 5.4 touches |
+| Brain of practice 8 | 27 of 36, 10.1 touches | 22 of 36, 9.1 touches |
+| Exact program | 33 of 36 | 32 of 36 |
+
+With speech, 8 of the 9 failures are "no touch for 60 s": the robot stands or searches, and it does not touch wrongly. With notes,
+9 failures are a touch 6 to 14 cm beside a spot, and 5 are "no touch". With speech the person corrects the hand. With notes nobody does.
+
+### 5.8 Notes as the robot heard them (2026-12-18)
+
+A note of sections 5.5 to 5.7 was clean text that the program made from the hidden spot: "red, small left, push". A robot in a lesson
+has only what it heard. So a note is now the list of the sentences of a person who talked the robot through the step, as the hearing
+model gives them: "go to the read board behind you. a bit more to the left. yes push it". The words about the side ("behind you") are
+old when the robot reads the note. Three notes of ten have a wrong first correction and its repair. One half of the practice attempts
+has notes (before: 35%), and each practice attempt starts with a random heading and up to 15 cm from the middle of the mat.
+
+The exact program with these notes on the same 36 scenes: 33 of 36 with speech and 30 of 36 with notes. A short test shows that the
+brain of practice 8 already reads some of these notes. Practice 9 goes on from its weights with the new notes, for 4 hours.
+
 ## 6. What is open
 
-- The practice goes on from the weights of section 5.5, with the new notes and the press signal. Its result comes here.
+- Practice 9 runs. Its result comes here.
+- The lessons have code and no result (`LESSONS.md`, `lessons.py`).
+- Munish decided on 2026-12-18 to compare two views: all round, and the forward camera only ("I guess we can A/B test 360 view vs only
+  forward."). The second brain gets a black strip in place of the views to the sides and to the back. It runs after the first lessons.
 - The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
   (`heard.py`, `heard.json`): 80% exact, 0.5% silent, and 15% of the color words wrong ("red" becomes "read"). The voices are
-  synthetic. The notes still use perfect text.
+  synthetic.
 - The two failures of the last check are one wrong touch and one slow search for a spot.
 - The comparison `notes` can be strong: the order and the rough spots are easy to write down. If it is as good as the lessons, the claim
   about training falls (`PLAN.md` section 3b).
