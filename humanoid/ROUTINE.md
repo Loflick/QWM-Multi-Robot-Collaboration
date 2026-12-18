@@ -187,9 +187,39 @@ The fix:
 - The practice starts from the original weights.
 - Each round prints the loss of some samples, and their loss with the pictures of other samples. Equal numbers mean a blind brain.
 
+### 5.5 The first practice of a brain that sees (2026-12-18)
+
+Practice 6: 203 minutes from the original weights, 168000 labelled moments, 13 rounds. Checks on 12 unseen scenes during the run:
+
+| Minutes | With speech: whole routines | With speech: touches | With notes: whole routines | With notes: touches |
+|---|---|---|---|---|
+| 42 | 0 | 0.2 | 0 | 0.0 |
+| 85 | 1 | 3.5 | 0 | 1.1 |
+| 132 | 8 | 10.1 | 0 | 2.3 |
+| 180 | 4 | 7.9 | 0 | 4.0 |
+| 203 | 8 | 9.8 | 0 | 4.1 |
+
+The loss fell in each round after the first, to 0.24. With the pictures of other samples it is 12, so the brain uses the picture.
+A check of 12 scenes is not exact: 4 and 8 routines are both possible for the same brain.
+
+The last weights and the exact program on 36 scenes that no run used (700 to 735):
+
+| | With speech | With notes |
+|---|---|---|
+| Brain | 23 of 36, 9.6 touches | 0 of 36, 5.4 touches |
+| Exact program | 28 of 36, 10.8 touches | 25 of 36, 9.7 touches |
+
+The exact program is the upper limit, and it is below 90%. So the gate "nearly always" must be read against it, and its own failures
+(a touch 6 to 7 cm beside the spot, no touch for 60 s) limit each later result.
+
+The failures of the brain with notes, in a second run on the same 36 scenes: 15 times it touched another board on the spot of that
+board (less than 6 cm), 12 times it touched 6 cm or more beside a spot, and 9 times it did not touch for 60 s. The notes had the words
+of all 12 steps, and the brain often took the note of another step. This is a fault of reading, and it makes the comparison `notes`
+weak for the wrong reason. The text already has the number of the step, so the notes now show the words of the present step only.
+
 ## 6. What is open
 
-- The practice with the new command runs. Its result comes here.
+- The practice goes on from the weights of section 5.5, with the new notes. The brain with speech is at 64% and the exact program at 78% on the same scenes.
 - The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
   (`heard.py`, `heard.json`): 80% exact, 0.5% silent, and 15% of the color words wrong ("red" becomes "read"). The voices are
   synthetic. The notes still use perfect text.

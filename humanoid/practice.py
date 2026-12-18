@@ -4,7 +4,7 @@ Robots run random routines with the scripted person. At each command the exact p
 brain drives. So the brain also sees its own mistakes (DAgger). Practice uses scenes from 10000 and checks use 500 to 599.
 
 The words arrive as the hearing model gives them, with its errors (`heard.py`). A part of the attempts has notes: the words for
-each step as text from the start, and the person is silent. The robot of the comparison `notes` needs this. With no words and no
+the present step as text, and the person is silent. The robot of the comparison `notes` needs this. With no words and no
 notes the robot leaves the board and waits.
 
 Usage: practice.py --sonic <folder> --model <folder of Qwen3.5-0.8B> --out <folder> [--hours 3] [--load <file>]
@@ -67,8 +67,11 @@ class Attempt:
         return note + self.heard
 
     def text(self) -> str:
-        notes = " ".join(f"{i + 1}: {', '.join(w.text for w in n)}." for i, n in enumerate(self.notes))
-        return (f"{'Notes: ' + notes + ' ' if notes else ''}Step {len(self.touched) + 1}. "
+        """The note of the present step only. With the notes of all steps, the brain often took the note of another step."""
+        at, note = len(self.touched), ""
+        if self.notes:
+            note = f"Note: {', '.join(w.text for w in self.notes[at]) if at < len(self.notes) else 'go back to the mat'}. "
+        return (f"{note}Step {at + 1}. "
                 f"Touched: {', '.join(self.touched) or 'nothing'}. Heard: {'. '.join(w.text for w in self.heard) or 'nothing'}.")
 
     def state(self) -> np.ndarray:
