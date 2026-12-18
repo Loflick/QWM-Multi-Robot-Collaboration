@@ -273,10 +273,48 @@ has notes (before: 35%), and each practice attempt starts with a random heading 
 The exact program with these notes on the same 36 scenes: 33 of 36 with speech and 30 of 36 with notes. A short test shows that the
 brain of practice 8 already reads some of these notes. Practice 9 goes on from its weights with the new notes, for 4 hours.
 
+### 5.9 Practice 9, and a push that the body does (2026-12-18)
+
+Practice 9 ran for 261 minutes from the weights of practice 8. The loss fell from 0.24 to 0.08. On the 36 scenes its weights did 20 and
+22 routines with speech and 21 and 25 with notes, in two runs. Different scenes failed in the two runs, so a failure is a rare slip
+and not a scene that the brain cannot do. Each 100 steps had 4 to 5 failures. The exact program had 1 to 2.
+
+The traces of the failed attempts show one cause. The place of the hand is right: the aim of the brain is 1 to 2 cm from the aim of the
+exact program, also with notes. The moment of the push is wrong. The press output crosses 0 by a small amount (0.0 to 0.5; a sure press
+is 4 to 7) before the hand is at its place, or while the robot still moves. The hand then hits the board some centimetres beside the
+spot. The exact program had the same thin limit: it started a push with the palm up to 6 cm from the spot, and the task allows 6 cm.
+In some poses the arm stays 3 to 6 cm from its aim.
+
+Three changes, all in code that each robot and each person uses:
+
+1. A press of the brain counts above the output 2 (`words.SURE`).
+2. The push is a motion of the body (`Legs._push`). The command says only that the robot must push. The body starts the push when the
+   robot stands still and the palm is within 3 cm of the line of the push. It keeps that line until the hand is back. A palm that
+   leaves the line by 4 cm goes back and does not touch.
+3. A step can take 120 s (before: 60 s). A push that does not start costs about 40 s, and the second try of the person then fits.
+
+A fourth change did not work and is not in the code: a correction that moves the aim of the arm until the palm is at its place. The arm
+code has such a correction already. Two of them make the arm swing, and the hand hits the board when the place is out of reach.
+
+Whole routines of 36, on scenes 700 to 735, with the weights of practice 9 and no new practice:
+
+| | exact program, speech | exact program, notes | brain, speech | brain, notes |
+|---|---|---|---|---|
+| before | 33 | 30 | 20, 22 | 21, 25 |
+| change 1 | | | 28 | 27 |
+| changes 1 and 2 | 30 | 32 | 27 | 28 |
+| changes 1, 2, and 3 | 36 | 33 | 34 | 31 |
+
+With change 2 a wrong touch becomes a push that does not start, and with change 3 the step gets a second try. The failures that stay
+with notes are touches 6 to 12 cm beside the spot. Each number is one run of 36 scenes, and two runs of the same setting differ by up
+to 4.
+
 ## 6. What is open
 
-- Practice 9 runs. Its result comes here.
-- The lessons have code and no result (`LESSONS.md`, `lessons.py`).
+- The first lessons run with the weights of practice 9 (`LESSONS.md`).
+- The goal "80% of whole routines alone" is near the ceiling of the task: the exact program does 33 of 36 with notes. Munish decides if
+  the goal stays.
+- The brain did not practise with the push of section 5.9. Its press labels now start earlier. A new practice can make it better.
 - Munish decided on 2026-12-18 to compare two views: all round, and the forward camera only ("I guess we can A/B test 360 view vs only
   forward."). The second brain gets a black strip in place of the views to the sides and to the back. It runs after the first lessons.
 - The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
