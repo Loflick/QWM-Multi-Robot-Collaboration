@@ -72,6 +72,7 @@ class Learner:
                                            weight_decay=0.01, fused=True)
         self.kept: list[list[tuple]] = [[] for _ in range(steps + 1)]  # for each step, and for the way home
         self.fresh: list[tuple] = []     # not yet used for training
+        self.stands: set[int] = set()    # the steps whose kept samples say "stand" (`forget`)
         self.losses: list[float] = []
 
     def keep(self, step: int, moments: list[tuple], note: str | None) -> None:
@@ -88,12 +89,16 @@ class Learner:
             parts = [think(self.teacher, looks[i:i + 16]) for i in range(0, len(looks), 16)]
             labels = [label(y) for part in parts for y in part]
         samples = [(pack(m[0]), quiet(m[1]), m[2], y) for m, y in zip(moments, labels)]
+        if step in self.stands:          # the person taught the step again: "stand" and the new labels disagree in the same places
+            self.kept[step] = []
+            self.stands.discard(step)
         self.kept[step] = [*self.kept[step], *samples][-KEPT:]
         self.fresh += samples
 
     def forget(self, step: int, moments: list[tuple]) -> None:
         """The robot touched wrongly alone in this step. It learns to stand here, so that the person can teach the step."""
         self.kept[step] = [(pack(m[0]), quiet(m[1]), m[2], STAND) for m in moments][-KEPT:]
+        self.stands.add(step)
         self.fresh += self.kept[step]
 
     def train(self) -> None:

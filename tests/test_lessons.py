@@ -10,7 +10,7 @@ sys.path.insert(0, str(HUMANOID))
 
 import numpy as np  # noqa: E402
 
-from lessons import label, quiet  # noqa: E402
+from lessons import STAND, Learner, label, quiet  # noqa: E402
 from person import SLOW, WAIT, Person  # noqa: E402
 from routine import World  # noqa: E402
 from sonic import HZ  # noqa: E402
@@ -131,3 +131,14 @@ def test_the_time_of_a_step_starts_again_at_a_touch():
     person.touched(SLOW)
     person.look(Robot(here=(0.6, 0.0), time=SLOW + 1), np.array([0.8, -0.2, 0.8]), [])
     assert not person.on_the_way
+
+
+def test_a_step_that_the_robot_does_again_drops_its_stand_labels():
+    learner = Learner.__new__(Learner)
+    learner.kept, learner.fresh, learner.stands = [[], []], [], set()
+    out = np.array([-2.0, 3.0, 0.4, -0.2, 3.0, 4.0, 0.3, 0.1, 0.2, 2.5])
+    moment = (np.zeros((8, 8, 3), np.uint8), "Step 1. Touched: nothing. Heard: nothing.", np.zeros(11, np.float32), out, False, None)
+    learner.forget(0, [moment, moment])
+    assert all((x[3] == STAND).all() for x in learner.kept[0])
+    learner.keep(0, [moment], None)
+    assert len(learner.kept[0]) == 1 and learner.kept[0][0][3][1] == 1 and not learner.stands
