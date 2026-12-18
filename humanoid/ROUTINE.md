@@ -161,6 +161,32 @@ The picture now has two parts: the view ahead as before (320x320), and below it 
 back, and to the right. The real G1 has a sensor that sees all round, so the input is fair. The picture is 20% larger for the brain.
 The loss of the heading is now a squared error, for the same reason as the place.
 
+### 5.4 Each practice until now had a blind brain (2026-12-17)
+
+The practice with the view all round (99 minutes) gave 0 routines again. In a traced attempt the robot stands 0.7 to 0.9 m from the
+right board, with the right heading and the hand ready, while the teacher says "0.3 to 0.5 m ahead". All that it needs is in the
+picture. So I gave the brain a black picture, and a picture of another moment. The command did not change in the second decimal.
+
+| | Difference of the picture layers between two pictures | Difference of the command |
+|---|---|---|
+| Before any practice | 2.6 | 0.23 |
+| After practice 5 | 0.29 | 0.00007 |
+
+The picture reaches the model, and the pipeline is exact (the same numbers as the image processor of the model, to 6e-8). The cause
+is the training. The first picture layer has weights near 0.005. Adam moves each weight by about the rate at each step, and there was
+no warm-up. After the short test run of the first day the largest change of a picture weight was 0.001, and the picture layers told
+pictures apart 70 times less. Each later run started from such weights or made its own.
+
+So the results of sections 5.1 to 5.3 are results of a brain that had the words and the body only. The three faults found there are
+real, and their fixes stay. They could not show an effect.
+
+The fix:
+
+- The picture layers do not learn. After a short run they are equal to the original, and the practice needs 13 GiB in place of 15.
+- The rate of the other layers grows from zero in the first 200 steps.
+- The practice starts from the original weights.
+- Each round prints the loss of some samples, and their loss with the pictures of other samples. Equal numbers mean a blind brain.
+
 ## 6. What is open
 
 - The practice with the new command runs. Its result comes here.

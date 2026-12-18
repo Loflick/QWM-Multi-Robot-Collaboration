@@ -216,16 +216,36 @@ def slopes(brain, rows: list[tuple]) -> tuple[float, float]:
     return total, torch.nn.utils.clip_grad_norm_(brain.parameters(), 1.0).item()
 
 
-def train(brain, optimizer, data: list[tuple], steps: int, batch: int, rate: float, rng) -> float:
+def blind(brain, rows: list[tuple]) -> tuple[float, float]:
+    """Return the loss of some samples, and their loss when each sample gets the picture of another sample.
+
+    A brain that uses the picture has a much larger second number. Equal numbers mean a blind brain: it then learns
+    from the words and the body only, and no check of the weights shows that.
+    """
+    import torch
+    from torchvision.io import decode_jpeg
+    from brain import loss
+    brain.eval()
+    values = []
+    with torch.inference_mode(), torch.autocast("cuda", torch.bfloat16):
+        pictures = torch.stack([decode_jpeg(torch.frombuffer(bytearray(x[0]), dtype=torch.uint8)) for x in rows]).cuda()
+        states, goals = (torch.from_numpy(np.stack([x[k] for x in rows])).cuda() for k in (2, 3))
+        for shown in (pictures, pictures.roll(len(rows) // 2, 0)):
+            values.append(loss(brain(shown, [x[1] for x in rows], states).float(), goals).mean().item())
+    return values[0], values[1]
+
+
+def train(brain, optimizer, data: list[tuple], steps: int, batch: int, rate: float, rng, warm: int = 0) -> float:
     """Change the weights. Return the mean loss.
 
-    The training stops at a number that is not finite, so that it does not save damaged weights.
+    The training stops at a number that is not finite, so that it does not save damaged weights. In the first `warm`
+    steps the rate grows from zero: the first steps of Adam are large in each weight, and the output layer is still random.
     """
     brain.train()  # without this the checkpointing does nothing
     losses = []
-    for group in optimizer.param_groups:
-        group["lr"] = rate * group["times"]
     for step in range(steps):
+        for group in optimizer.param_groups:
+            group["lr"] = rate * group["times"] * min(1.0, (step + 1) / max(warm, 1))
         # Small parts with texts of about the same length need less memory and less padding.
         rows = sorted((data[i] for i in rng.integers(len(data), size=batch)), key=lambda x: len(x[1]))
         value, size = slopes(brain, rows)
@@ -273,8 +293,13 @@ def main() -> None:
             print(f"not loaded, because the form is different: {other}", flush=True)
         brain.load_state_dict({k: v for k, v in old.items() if k in now and k not in other}, strict=False)
         del old, now
+    # The picture layers do not learn. Their first layer has weights near 0.005, and Adam moves each weight by about the
+    # rate at each step. Some dozen steps made all pictures look alike, and each earlier practice had a blind brain.
+    for q in brain.body.visual.parameters():
+        q.requires_grad_(False)
     new = [*brain.state.parameters(), *brain.head.parameters()]
-    optimizer = torch.optim.AdamW([dict(params=brain.body.parameters(), times=1), dict(params=new, times=5)], lr=a.rate,
+    learns = [q for q in brain.body.parameters() if q.requires_grad]
+    optimizer = torch.optim.AdamW([dict(params=learns, times=1), dict(params=new, times=5)], lr=a.rate,
                                   weight_decay=0.01, fused=True)
     robots, data, start = Robots(a.sonic, a.workers, a.robots), [], time.time()
     for k in itertools.count():
@@ -285,8 +310,10 @@ def main() -> None:
         collected, t = time.time() - t, time.time()
         data, spent = data[-300000:], (time.time() - start) / 3600 / a.hours
         rate = a.rate * float(np.clip(1.1 - spent, 0.1, 1.0))
-        value = train(brain, optimizer, data, a.steps, a.batch, rate, rng)
-        print(f"round {k}: {len(data)} samples, loss {value:.3f}, {collected:.0f} s robots, {time.time() - t:.0f} s training, "
+        value = train(brain, optimizer, data, a.steps, a.batch, rate, rng, warm=0 if k else 200)
+        right, wrong = blind(brain, [data[i] for i in rng.integers(len(data), size=PART)])
+        print(f"round {k}: {len(data)} samples, loss {value:.3f}, with other pictures {wrong:.3f} against {right:.3f}, "
+              f"{collected:.0f} s robots, {time.time() - t:.0f} s training, "
               f"{torch.cuda.max_memory_allocated() / 2**30:.1f} GiB, {(time.time() - start) / 60:.0f} min", flush=True)
         torch.save(brain.state_dict(), a.out / "brain.new")
         (a.out / "brain.new").replace(a.out / "brain.pt")
