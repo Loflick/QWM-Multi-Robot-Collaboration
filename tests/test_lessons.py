@@ -11,7 +11,7 @@ sys.path.insert(0, str(HUMANOID))
 import numpy as np  # noqa: E402
 
 from lessons import label, quiet  # noqa: E402
-from person import WAIT, Person  # noqa: E402
+from person import SLOW, WAIT, Person  # noqa: E402
 from routine import World  # noqa: E402
 from sonic import HZ  # noqa: E402
 from table import points, reached, read  # noqa: E402
@@ -116,3 +116,18 @@ def test_the_table_counts_a_second_of_control_at_its_cost(tmp_path):
 def test_a_press_that_is_not_sure_is_no_press():
     y = label(np.array([-2.0, 3.0, 0.4, -0.2, 3.0, 4.0, 0.3, 0.1, 0.2, 1.5]))
     assert list(y[[0, 1, 9]]) == [0, 1, 0]
+
+
+def test_a_patient_person_steps_in_when_a_step_takes_too_long():
+    person = Person(room(), 0.5, np.random.default_rng(0), patient=True)
+    person.look(Robot(here=(0.3, 0.0), time=SLOW - 1), np.array([0.5, -0.2, 0.8]), [])  # the robot moves: it does not stand
+    assert not person.on_the_way
+    person.look(Robot(here=(0.6, 0.0), time=SLOW + 1), np.array([0.8, -0.2, 0.8]), [])
+    assert [w.color for _, w in person.on_the_way] == ["red"]
+
+
+def test_the_time_of_a_step_starts_again_at_a_touch():
+    person = Person(room(), 0.5, np.random.default_rng(0), patient=True)
+    person.touched(SLOW)
+    person.look(Robot(here=(0.6, 0.0), time=SLOW + 1), np.array([0.8, -0.2, 0.8]), [])
+    assert not person.on_the_way

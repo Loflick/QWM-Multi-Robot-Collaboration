@@ -24,6 +24,7 @@ SAY = {"go": 1.2, "home": 1.0, "move": 0.6, "push": 0.3, "back": 0.6, "stop": 0.
 LISTEN = 0.1      # seconds from the end of a word to its text
 SETTLE = 0.8      # seconds that the person watches the hand after a word
 STALL = 20.0      # seconds without a new word or a touch: the person says "step back" and starts again
+SLOW = 30.0       # seconds of one step without a touch: a patient person steps in. A robot that knows the step needs about 11 s
 WAIT, WRONG = 2, 1.2  # a patient person: seconds that the robot stands; metres to a wrong board that the robot faces
 LIMIT = 120.0     # seconds without a touch: the attempt ends. A second try of a step that fails takes about 40 s
 
@@ -37,12 +38,13 @@ class Person:
         self.whims = whims     # share of the words that are random. For practice, so that the robot obeys each word
         self.on_the_way: list[tuple[float, Word]] = []
         self.quiet = 0.0       # the person says nothing before this time
+        self.since = 0.0       # the start of the present step
         self.places: list[np.ndarray] = []  # of the hand, in the last second
         self.said = 0
 
     def touched(self, now: float) -> None:
         """A step ended. A patient person watches the next step from its start: the robot stood while it pressed."""
-        self.quiet, self.spoke, self.stood = max(self.quiet, now), False, []
+        self.quiet, self.spoke, self.stood, self.since = max(self.quiet, now), False, [], now
 
     def hear(self, now: float) -> list[Word]:
         """Return the words that arrive now."""
@@ -77,8 +79,11 @@ class Person:
             self.quiet = arrival + SETTLE
 
     def needs(self, d: mujoco.MjData, moved: float) -> bool:
-        """The robot stands with a still hand for some seconds, or it goes to a board that is not the next one."""
+        """The robot stands with a still hand for some seconds, it goes to a board that is not the next one, or the step
+        takes too long: a robot that moves and does not get on needs help too."""
         w, here = self.w, d.qpos[:2]
+        if d.time > self.since + SLOW:
+            return True
         stands = len(self.stood) == WAIT * HZ // TICK and np.ptp(self.stood, axis=0).max() < 0.05 and moved < 0.03
         if w.at == len(w.order):
             return bool(stands)
