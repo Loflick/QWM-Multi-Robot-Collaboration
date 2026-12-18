@@ -50,15 +50,19 @@ class Person:
         self.on_the_way = [(t, w) for t, w in self.on_the_way if t > now]
         return ready
 
-    def look(self, d: mujoco.MjData, palm: np.ndarray, heard: list[Word]) -> None:
-        """Watch the robot for one tick and speak if it needs help."""
+    def watch(self, d: mujoco.MjData, palm: np.ndarray) -> float:
+        """Keep the last places of the robot. Return how far its hand moved in the last second."""
         self.places = [*self.places, palm.copy()][-HZ // TICK:]
-        moved = np.ptp(self.places, axis=0).max()
         yaw = heading(d)
         self.stood = [*self.stood, np.array([*d.qpos[:2], np.cos(yaw), np.sin(yaw)])][-WAIT * HZ // TICK:]
+        return float(np.ptp(self.places, axis=0).max())
+
+    def look(self, d: mujoco.MjData, palm: np.ndarray, heard: list[Word]) -> None:
+        """Watch the robot for one tick and speak if it needs help."""
+        moved = self.watch(d, palm)
         if self.on_the_way or d.time < self.quiet:
             return
-        if self.patient and not self.spoke and not self._needs(d, moved):
+        if self.patient and not self.spoke and not self.needs(d, moved):
             return
         word = self._next(d, palm, heard, moved)
         if self.rng.random() < self.whims * (1.0 if word else 0.1):
@@ -72,7 +76,7 @@ class Person:
             self.on_the_way.append((arrival, word))
             self.quiet = arrival + SETTLE
 
-    def _needs(self, d: mujoco.MjData, moved: float) -> bool:
+    def needs(self, d: mujoco.MjData, moved: float) -> bool:
         """The robot stands with a still hand for some seconds, or it goes to a board that is not the next one."""
         w, here = self.w, d.qpos[:2]
         stands = len(self.stood) == WAIT * HZ // TICK and np.ptp(self.stood, axis=0).max() < 0.05 and moved < 0.03

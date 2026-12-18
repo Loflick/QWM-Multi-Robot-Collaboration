@@ -3,14 +3,20 @@
 The person is patient. It speaks in a step only when the robot stands or goes to a wrong board, and then it talks the robot
 through the step. The words of a step that ends with a right touch are the note of this step.
 
-  notes      No training. The robot has the note of each step in its input.
-  live       The robot trains at each right touch, on the moments of that step.
-  live_late  The same training, after the attempt.
+  notes       No training. The robot has the note of each step in its input.
+  live        The robot trains at each right touch, on the moments of that step.
+  live_late   The same training, after the attempt.
+  show        The person says nothing. It takes the control when the robot needs help, until the touch. The robot trains
+              at each right touch, on the moments in which the person had the control.
+  show_rough  The same, with an error of the person: 3 cm at the hand and 10 degrees in the heading.
 
-The label of a moment is the command that the practised brain gives when it has the note of the step. The input of the label
-has no words. So the robot learns to do alone what the words made it do. A step that the robot did alone keeps its commands.
-A step in which the robot touched wrongly alone is forgotten: the note goes, or the label becomes "stand", and the person
-teaches the step again.
+The label of a moment with speech is the command that the practised brain gives when it has the note of the step. The label
+of a moment that the person shows is the command of the person. The input of the label has no words. So the robot learns to
+do alone what the person made it do. A step that the robot did alone keeps its commands. A step in which the robot touched
+wrongly alone is forgotten: the note goes, or the label becomes "stand", and the person teaches the step again.
+
+The record of an attempt has its seconds, and the seconds in which the person had the control. A second of showing can
+cost more than a second of watching, and the reader of the record sets this cost.
 
 After each 5 minutes of human time the robot tries 12 times alone, from other starts. These attempts cost no human time.
 
@@ -27,9 +33,10 @@ from pathlib import Path
 
 import numpy as np
 
-from practice import PRACTICE, Robots, collect, pack, slopes, think
+from practice import PRACTICE, VIEW, Robots, collect, pack, slopes, think
 
-ARMS = ("notes", "live", "live_late")
+ARMS = {"notes": "patient", "live": "patient", "live_late": "patient", "show": "shows", "show_rough": "shows roughly"}  # the person
+TICK = 0.2                               # seconds of one moment
 STAND = np.array([0, 0, 0, 0, 1, 0, 0, 0, 0, 0], np.float32)  # the command "stand here, hand down", as a label
 KEPT = 600                               # samples that the robot keeps for one step
 
@@ -67,8 +74,13 @@ class Learner:
         self.losses: list[float] = []
 
     def keep(self, step: int, moments: list[tuple], note: str | None) -> None:
-        """Keep the moments of one step that ended right. `note` is None when the robot did the step alone."""
-        if note is None:
+        """Keep the moments of one step that ended right. `note` is None when the person said nothing.
+
+        A moment is (picture, text, state, output of the robot, the person had the control, command of the person)."""
+        if any(m[4] for m in moments):   # the moments before the person took the control were wrong, and nobody gave them a label
+            moments = [m for m in moments if m[4]]
+            labels = [m[5] for m in moments]
+        elif note is None:
             labels = [label(m[3]) for m in moments]
         else:
             looks = [(m[0], note + quiet(m[1]), m[2]) for m in moments]
@@ -109,27 +121,28 @@ class Learner:
 def teach(robots: Robots, brain, a, number: int, notes: list[list], learner: Learner | None) -> dict:
     """One attempt with the person. Change the notes, or train. Return the record of the attempt."""
     rest = [None] * (robots.n - 1)
-    new = dict(seed=a.seed, steps=a.steps, start=number, person="patient", notes=[list(n) for n in notes])
-    look, reason, touches, talk, seconds = robots([(None, new), *rest])[0]
-    moments, taught, words = [], [], 0   # the moments of the present step: (picture, text, state, output)
+    new = dict(seed=a.seed, steps=a.steps, start=number, person=ARMS[a.arm], notes=[list(n) for n in notes])
+    look, reason, touches, talk, seconds, shown = robots([(None, new), *rest])[0]
+    moments, taught, words, showing = [], [], 0, 0  # the moments of the present step, as `Learner.keep` needs them
     while True:
         if talk is not None:             # a step ended right: a touch, or the robot is home
             step = a.steps if reason == "done" else touches - 1
-            if talk:
+            if talk or any(m[4] for m in moments):
                 taught.append(step)
                 words += len(talk)
                 notes[step] = talk if a.arm == "notes" else []
             if learner:
                 learner.keep(step, moments, "Note: " + ". ".join(w.text for w in talk) + ". " if talk else None)
-                if a.arm == "live":
+                if a.arm != "live_late":
                     learner.train()
             moments = []
         if reason:
             break
         out = think(brain, [look[:3]])[0]
-        moments.append((*look[:3], out))
-        look, reason, touches, talk, seconds = robots([(out, None), *rest])[0]
-    alone = moments and moments[-1][1].endswith("Heard: nothing.")
+        moments.append((*look[:3], out, shown, look[3]))
+        showing += shown
+        look, reason, touches, talk, seconds, shown = robots([(out, None), *rest])[0]
+    alone = moments and moments[-1][1].endswith("Heard: nothing.") and not moments[-1][4]
     if reason.startswith("touched") and alone:  # the person could not help in time. The robot must not do this again
         notes[touches] = []
         if learner:
@@ -137,7 +150,7 @@ def teach(robots: Robots, brain, a, number: int, notes: list[list], learner: Lea
     if learner:
         learner.train()
     return dict(kind="attempt", number=number, seconds=round(seconds, 1), touches=touches, reason=reason, taught=taught,
-                words=words, forgot=bool(reason.startswith("touched") and alone))
+                words=words, shown=round(showing * TICK, 1), forgot=bool(reason.startswith("touched") and alone))
 
 
 def alone(robots: Robots, brain, a, notes: list[list], first: int) -> dict:
@@ -163,7 +176,7 @@ def main() -> None:
     p.add_argument("--model", type=Path, required=True)
     p.add_argument("--load", type=Path, required=True, help="the weights of the practice")
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--arm", choices=ARMS, required=True)
+    p.add_argument("--arm", choices=list(ARMS), required=True)
     p.add_argument("--seed", type=int, required=True, help="the room and its routine")
     p.add_argument("--steps", type=int, default=12)
     p.add_argument("--minutes", type=float, default=30.0, help="human time of the lesson")
@@ -173,6 +186,7 @@ def main() -> None:
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--rate", type=float, default=2e-5)
     p.add_argument("--old", type=int, default=3000, help="samples of practice that go into the batches")
+    p.add_argument("--view", choices=VIEW, default="around", help="as in the practice of the weights")
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--robots", type=int, default=6, help="for each worker")
     a = p.parse_args()
@@ -199,27 +213,27 @@ def main() -> None:
         print(json.dumps(row)[:300], flush=True)
 
     write(dict(kind="lesson", **{k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}))
-    robots, rng, learner = Robots(a.sonic, a.workers, a.robots), np.random.default_rng([a.seed, 7]), None
+    robots, rng, learner = Robots(a.sonic, a.workers, a.robots, a.view), np.random.default_rng([a.seed, 7]), None
     if trains:
         brain.body.activation_checkpointing_enable()
         seeds = itertools.count(PRACTICE + 10**8 + 1000 * a.seed)
         old = [x for x in collect(robots, brain, a.old, 0.7, rng, seeds) if not x[1].endswith("Heard: nothing.") or "Note: " in x[1]]
         learner = Learner(brain, old, a.steps, a, rng)
         write(dict(kind="old", samples=len(old)))
-    notes, human, tests, start = [[] for _ in range(a.steps + 1)], 0.0, 0, time.time()
+    notes, human, shown, tests, start = [[] for _ in range(a.steps + 1)], 0.0, 0.0, 0, time.time()
 
     def test() -> None:
         nonlocal tests
         row = alone(robots, brain, a, notes, 10**6 + 100 * tests)
         tests += 1
-        write(dict(row, human=round(human, 1), wall=round(time.time() - start), training=learner.done if learner else 0,
+        write(dict(row, human=round(human, 1), shown=round(shown, 1), wall=round(time.time() - start), training=learner.done if learner else 0,
                    loss=round(float(np.mean(learner.losses[-50:])), 3) if learner and learner.losses else None,
                    notes=sum(bool(n) for n in notes)))
 
     test()
     for number in itertools.count():
         row = teach(robots, brain, a, number, notes, learner)
-        before, human = human, human + row["seconds"]
+        before, human, shown = human, human + row["seconds"], shown + row["shown"]
         write(dict(row, human=round(human, 1), wall=round(time.time() - start)))
         if human // (60 * a.every) > before // (60 * a.every) or human >= 60 * a.minutes:
             test()

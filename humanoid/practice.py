@@ -30,12 +30,15 @@ from check_sonic import Robot
 from person import LIMIT, Person
 from routine import Eyes, World
 from sonic import HZ, Sonic
-from words import AMOUNT, TICK, WAYS, Legs, Word, heading, meaning, obey, speak
+from words import AMOUNT, TICK, WAYS, Legs, Wish, Word, heading, meaning, obey, speak
 
 PART = 16                                # samples in the memory of the GPU at one time
 THREADS = ThreadPoolExecutor(4)          # for the pictures of a batch
 HEARD = json.loads((Path(__file__).parent / "heard.json").read_text())  # sentence -> what the hearing model gives
 CHECKS, PRACTICE = 500, 10000            # first seeds
+PERSONS = ("eager", "patient", "none", "shows", "shows roughly")
+ROUGH = (0.03, np.deg2rad(10))           # a person who shows roughly: error of the hand in metres, and of the heading
+VIEW = ("around", "ahead")               # what the robot sees: all round, or only ahead (the strip of the picture is black)
 SHIFT = 0.15                             # metres: the farthest start from the middle of the mat, on each axis
 
 
@@ -43,20 +46,25 @@ class Attempt:
     """One robot, one scene, one person. `look` gives the input of the brain and the label; `move` runs 0.2 s."""
 
     def __init__(self, sonic: Sonic, folder: Path, seed: int, steps: int = 12, whims: float = 0.0, notes: bool | list = False,
-                 start: int | None = None, person: str = "eager"):
+                 start: int | None = None, person: str = "eager", view: str = "around"):
         """`notes`: True makes a note for each step; a list gives them, and an empty note is a step that the robot does
         not know. `start`: a number gives the robot a random heading and a place on the mat. `person`: "eager" speaks at
-        once, as in the practice; "patient" speaks when the robot needs it; "none" is no person."""
-        if person not in ("eager", "patient", "none"):
+        once, as in the practice; "patient" speaks when the robot needs it; "none" is no person; "shows" says nothing
+        and takes the control when the robot needs it, until the next touch; "shows roughly" does this with errors."""
+        if person not in PERSONS:
             raise ValueError(f"no person of the kind {person!r}")
+        if view not in VIEW:
+            raise ValueError(f"no view of the kind {view!r}")
         self.rng = np.random.default_rng([seed, 1] if start is None else [seed, 1, start])
         self.w = World(folder, seed, steps)
         yaw, place = (0.0, (0.0, 0.0)) if start is None else (self.rng.uniform(-np.pi, np.pi), self.rng.uniform(-SHIFT, SHIFT, 2))
         self.robot, self.legs = Robot(copy.copy(sonic), self.w.m, yaw, place), Legs()
         self.person = Person(self.w, self.rng.uniform(0.3, 1.0), self.rng, whims, patient=person == "patient")
-        self.alone = person == "none"
+        self.alone, self.shows, self.rough = person == "none", person.startswith("shows"), person == "shows roughly"
+        self.takes: float | None = None  # the time at which the person who shows has the control, in the present step
+        self.shown, self.error = False, np.zeros(3)  # the person has the control now; its error in this step
         self.notes = [*map(self._note, self.w.order), self._said([Word("home")])] if notes is True else list(notes or [])
-        self.eyes = Eyes(self.w.m)
+        self.eyes = Eyes(self.w.m, around=view == "around")
         self.heard: list[Word] = []      # since the last touch, with the text that the hearing gives
         self.talk: list[Word] | None = None  # the words of the step that ended in the last move
         self.touched: list[str] = []
@@ -111,6 +119,8 @@ class Attempt:
         """Return the picture, the text, the state, and the command of the teacher."""
         from brain import numbers
         d, palm = self.robot.d, self.robot.arms.palm(self.robot.d, 1)
+        if self.shows:
+            return self._show(d, palm)
         if not self.alone:
             said = [replace(w, text=str(self.rng.choice(HEARD[w.text]))) for w in self.person.hear(d.time)]
             self.heard += [w for w in said if w.text]  # a word that the hearing misses does not count, and the person says it again
@@ -119,11 +129,27 @@ class Attempt:
         self.teacher = obey(meaning(self.words()), self.w, d, palm)
         return self.eyes(d), self.text(), self.state(), numbers(self.teacher, d.qpos[:2], heading(d))
 
+    def _show(self, d, palm) -> tuple:
+        """The look of a robot with a person who shows. The label is the command of the person, who knows each spot."""
+        from brain import numbers, turn
+        at, moved = len(self.touched), self.person.watch(d, palm)
+        if self.takes is None and d.time >= self.person.quiet and self.person.needs(d, moved):
+            self.takes = d.time + self.person.delay
+            if self.rough:
+                way = self.rng.uniform(0, 2 * np.pi)
+                self.error = np.array([ROUGH[0] * np.cos(way), ROUGH[0] * np.sin(way), self.rng.choice([-1, 1]) * ROUGH[1]])
+        self.shown = self.takes is not None and d.time >= self.takes
+        color = self.w.order[at] if at < len(self.w.order) else "mat"
+        spot = self.w.spot.get(color, np.zeros(2)) + self.error[:2]
+        act = obey(Wish(color, float(spot[0]), float(spot[1]), push=color != "mat"), self.w, d, palm)
+        self.teacher = replace(act, face=tuple(turn(act.face, self.error[2])))
+        return self.eyes(d), self.text(), self.state(), numbers(self.teacher, d.qpos[:2], heading(d))
+
     def move(self, out: np.ndarray | None) -> None:
         """Drive with the output of the brain, or with the teacher when it is None."""
         from brain import command
         d = self.robot.d
-        act = self.teacher if out is None else command(out, d.qpos[:2], heading(d))
+        act = self.teacher if out is None or self.shown else command(out, d.qpos[:2], heading(d))
         self.talk = None
         for _ in range(TICK):
             if not self.robot.step(*self.legs(act, d, self.robot.arms.palm(d, 1))):
@@ -134,16 +160,17 @@ class Attempt:
             self.talk = self.heard
             self.touched, self.heard, self.since = [*self.touched, self.w.last or self.w.order[self.w.at - 1]], [], d.time
             self.person.touched(d.time)
+            self.takes, self.error = None, np.zeros(3)
         self.reason = self.w.failed or ("no touch" if d.time > self.since + LIMIT else "done" if self.w.done(d) else "")
         if self.reason == "done":
             self.talk = self.heard       # of the way home
 
 
-def worker(pipe, folder: Path, number: int, robots: int) -> None:
+def worker(pipe, folder: Path, number: int, robots: int, view: str) -> None:
     """Run some robots in threads. They share the networks of SONIC. One message in, one message out, for each 0.2 s.
 
     In: one job for each robot, (output of the brain or None, new attempt or None), or None for a robot that rests.
-    Out: (look, reason, touches, words of a step that ended, seconds of the attempt), or None.
+    Out: (look, reason, touches, words of a step that ended, seconds of the attempt, the person has the control), or None.
     """
     sonic, attempts = Sonic(folder / "models", gpu=True, threads=1), [None] * robots
     with ThreadPoolExecutor(robots) as pool:
@@ -152,20 +179,20 @@ def worker(pipe, folder: Path, number: int, robots: int) -> None:
                 if job and job[1]:
                     if attempts[i]:
                         attempts[i].eyes.close()
-                    attempts[i] = Attempt(sonic, folder, **job[1])
+                    attempts[i] = Attempt(sonic, folder, view=view, **job[1])
             list(pool.map(lambda i: attempts[i].move(jobs[i][0]) if jobs[i] and not jobs[i][1] else None, range(robots)))
-            pipe.send([(a.look(), a.reason, len(a.touched), a.talk, a.robot.d.time) if job else None
+            pipe.send([(a.look(), a.reason, len(a.touched), a.talk, a.robot.d.time, a.shown) if job else None
                        for a, job in zip(attempts, jobs)])
 
 
 class Robots:
     """All robots of all workers, in step."""
 
-    def __init__(self, folder: Path, workers: int, robots: int):
+    def __init__(self, folder: Path, workers: int, robots: int, view: str = "around"):
         context, self.robots, self.pipes = mp.get_context("spawn"), robots, []
         for k in range(workers):
             ours, theirs = context.Pipe()
-            context.Process(target=worker, args=(theirs, folder, k, robots), daemon=True).start()
+            context.Process(target=worker, args=(theirs, folder, k, robots, view), daemon=True).start()
             self.pipes.append(ours)
         self.n = workers * robots
 
@@ -313,7 +340,7 @@ def measure(a) -> None:
         brain = Brain(a.model).cuda()
         brain.load_state_dict(torch.load(a.load, weights_only=True, map_location="cpu"))
     a.out.mkdir(parents=True, exist_ok=True)
-    robots = Robots(a.sonic, a.workers, a.robots)
+    robots = Robots(a.sonic, a.workers, a.robots, a.view)
     for notes in (False, True):
         results = check(robots, brain, a.measure, notes, first=a.first)
         print(summary(results, notes), flush=True)
@@ -336,6 +363,7 @@ def main() -> None:
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--rate", type=float, default=3e-5)
     p.add_argument("--checks", type=int, default=12, help="scenes of one check")
+    p.add_argument("--view", choices=VIEW, default="around", help="ahead: the robot does not see to the sides and to the back")
     p.add_argument("--measure", type=int, help="no practice: count the whole routines on this number of scenes")
     p.add_argument("--first", type=int, default=CHECKS, help="first scene of a measurement")
     a = p.parse_args()
@@ -376,7 +404,7 @@ def main() -> None:
     learns = [q for q in brain.body.parameters() if q.requires_grad]
     optimizer = torch.optim.AdamW([dict(params=learns, times=1), dict(params=new, times=5)], lr=a.rate,
                                   weight_decay=0.01, fused=True)
-    robots, data, start = Robots(a.sonic, a.workers, a.robots), [], time.time()
+    robots, data, start = Robots(a.sonic, a.workers, a.robots, a.view), [], time.time()
     for k in itertools.count():
         t = time.time()
         torch.cuda.empty_cache()

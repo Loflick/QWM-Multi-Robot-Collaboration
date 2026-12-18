@@ -114,18 +114,19 @@ def _look(yaw: float, down: float) -> np.ndarray:
 class Eyes:
     """The picture of the robot: the view ahead, and below it a strip with the views to the left, to the back, and to the right."""
 
-    def __init__(self, m: mujoco.MjModel, wide: int = 320, strip: int = 64):
-        self.wide = wide
+    def __init__(self, m: mujoco.MjModel, wide: int = 320, strip: int = 64, around: bool = True):
+        self.wide, self.strip, self.around = wide, strip, around  # not around: the strip is black, the robot sees ahead only
         self.ahead, self.round = mujoco.Renderer(m, wide, wide), mujoco.Renderer(m, strip, -(-wide // 3))
 
     def __call__(self, d: mujoco.MjData) -> np.ndarray:
         """Return height x width x 3, uint8. The height is `wide + strip`."""
         views = []
-        for name in VIEWS:
+        for name in VIEWS if self.around else ["eyes"]:
             eye = self.ahead if name == "eyes" else self.round
             eye.update_scene(d, camera=name)
             views.append(eye.render())
-        return np.concatenate([views[0], np.concatenate(views[1:], axis=1)[:, :self.wide]])
+        below = np.concatenate(views[1:], axis=1)[:, :self.wide] if self.around else np.zeros((self.strip, self.wide, 3), np.uint8)
+        return np.concatenate([views[0], below])
 
     def close(self) -> None:
         self.ahead.close()

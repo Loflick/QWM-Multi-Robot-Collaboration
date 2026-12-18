@@ -1,8 +1,8 @@
 # The lessons: talking against showing on the humanoid
 
 Status: design of 2026-12-17, changed on 2026-12-18 before the first lesson. No lesson has run. `PLAN.md` section 4 orders this test
-and has its gate. The task is in `ROUTINE.md`. The code is `lessons.py`, with the arms `notes`, `live`, and `live_late`. The arms
-`after` and `show` have no code yet.
+and has its gate. The task is in `ROUTINE.md`. The code is `lessons.py`, with the arms `notes`, `live`, `live_late`, `show`, and
+`show_rough`. The arm `after` has no code yet.
 
 ## 1. The question
 
@@ -26,7 +26,7 @@ whole routine alone, with the person silent? We compare live speech, late speech
 | `live` | Speaks when the robot visibly needs it | The moments of each step that ended right, each with a label | At each right touch |
 | `live_late` | The same | The same | After the attempt |
 | `after` | Watches. Then says one sentence for each wrong part, at most 5, with the exact moment | Not designed in detail | After the attempt |
-| `show` | Takes the control when the robot visibly needs it | The commands of the person | During the attempt |
+| `show` | Says nothing. Takes the control when the robot visibly needs it, until the touch | The moments in which the person had the control, with its commands | At each right touch |
 | `notes` | Speaks as in `live` | The words of each step as a note in the input | Never |
 
 ### 3.1 The note of a step
@@ -56,7 +56,25 @@ The rule: when the robot touches wrongly in a step in which the person said noth
 
 In the next attempt the robot stands at this step, and the person teaches the step again.
 
-### 3.4 The training
+### 3.4 The person who shows
+
+The person takes the control at the same moments at which the person of `live` starts to speak (section 4), after the same reaction
+time. It keeps the control until the touch. Its commands have the same form as the commands of the brain, and they go through the same
+fixed rule of the body (`Legs`). The person knows each spot, so the commands of `show` are exact. In `show_rough` each step has an
+error of 3 cm at the hand and of 10 degrees in the heading.
+
+- The label of a moment is the command of the person. The moments of the step before the person took the control get no label: they
+  were wrong, and nobody said what was right. This is a difference to speech that the method gives, and the paper says so: the words
+  of a step also tell what was right earlier in the step, at no cost for the person.
+- A step that the robot did alone keeps its commands, and a wrong touch alone is forgotten, as in `live`.
+- The record has the seconds of each attempt and the seconds in which the person had the control. The human time at the cost c is
+  the first number plus c - 1 times the second number. The tests alone come after each 5 minutes of attempts, at each cost.
+
+In a dry run with a robot that only stands, the person shows the whole routine in 169 s and has the control for 126 s of them. The
+person who talks needs 292 to 311 s for the same routine. So at the cost 1 a shown routine takes 0.56 of the time of a spoken one, and
+at the cost 2 they take the same time.
+
+### 3.5 The training
 
 One training step for each 4 kept moments. A batch of 32 has 8 new samples, 8 samples of the whole lesson, and 16 samples of the practice
 in other rooms. The old samples keep the robot from forgetting how to obey. They have words or a note: a sample with no words says
@@ -80,8 +98,8 @@ board. A robot that gets the first words of a step in the middle of the step did
 - The reaction is 0.3 to 1.0 s, then the time to say the words, then the text as the hearing model gives it, with its errors.
 - The person does not say "stop" at a wrong press. Its reaction and the word take 0.9 to 1.4 s, and a press takes about as long.
 
-Human time is the time of the attempts with the person. The attempts alone cost none. For `show`, a second of showing counts c times,
-and each result is given for all c from 1 to 10. The sources for c are in `TALK_TEST.md` section 4.
+Human time is the time of the attempts with the person. The attempts alone cost none. For `show`, a second of showing counts c times
+(section 3.4), and each result is given for all c from 1 to 10. The sources for c are in `TALK_TEST.md` section 4.
 
 ## 5. What decides
 
@@ -122,6 +140,12 @@ One lesson has 30 minutes of human time: about 7 attempts and 9000 moments. The 
 the clock, so 30 minutes. Seven tests alone with 12 robots take about 4 minutes each. The training of `live` has about 2250 steps of
 0.42 s, so 16 minutes. One lesson of `live` takes about 75 minutes, and one of `notes` about 60. The first comparison with 3 seeds takes
 about 7 hours. The measurement of the first lesson replaces this estimate.
+
+## 7a. Two views
+
+Munish decided on 2026-12-18 to compare two views of the robot ("I guess we can A/B test 360 view vs only forward."). `--view ahead`
+makes the strip of the picture black, in the practice and in the lessons. The robot then sees 90 degrees ahead, and it has no memory.
+A second brain practises with this view, and both brains are measured on the same scenes.
 
 ## 8. Open, for Munish and Logan
 
