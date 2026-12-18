@@ -19,6 +19,7 @@ HEIGHTS = {"low": 0.65, "middle": 0.90, "high": 1.10}
 SIZE = 0.16                              # metres: half of the side of a board
 SPOT, CENTRE, TOUCH = 0.11, 0.08, 0.06   # metres: the farthest spot, the nearest one, and the allowed error
 PRESSED, MAT = 0.015, 0.35               # metres: travel of a board; radius of the mat
+VIEWS = {"eyes": 0.0, "left": np.pi / 2, "back": np.pi, "right": -np.pi / 2}  # cameras and their directions
 LEAVE = 0.8                              # metres: at this distance the last board can count again
 
 
@@ -31,9 +32,11 @@ class World:
         spec.visual.global_.offwidth, spec.visual.global_.offheight = 640, 480
         spec.worldbody.add_geom(name="mat", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[MAT, 0.002, 0], rgba=[0.8, 0.8, 0.8, 1],
                                 contype=0, conaffinity=0)
-        # A wide camera beside the camera of the G1, which sees only the floor and the hands.
-        spec.body("torso_link").add_camera(name="eyes", pos=[0.08, 0, 0.45], fovy=90,
-                                           quat=_look_down(np.deg2rad(30)))
+        # Wide cameras beside the camera of the G1, which sees only the floor and the hands. They see all round: a robot
+        # with no memory cannot go to a board that it does not see.
+        for name, yaw in VIEWS.items():
+            spec.body("torso_link").add_camera(name=name, pos=[0.08 * np.cos(yaw), 0.10 * np.sin(yaw), 0.45],
+                                               fovy=90 if name == "eyes" else 67, quat=_look(yaw, np.deg2rad(30)))
         turn, self.out, self.height, self.spot = rng.uniform(-np.pi, np.pi), {}, {}, {}
         for i, color in enumerate(str(c) for c in rng.permutation(list(BOARDS))):
             angle, self.height[color] = turn + i * np.pi / 3 + rng.uniform(-0.15, 0.15), list(HEIGHTS)[i % 3]
@@ -99,12 +102,34 @@ class World:
         return not self.failed and self.at == len(self.order) and np.linalg.norm(d.qpos[:2]) < MAT
 
 
-def _look_down(angle: float) -> np.ndarray:
-    """Return the rotation of a camera that looks forward (x) and down by `angle`."""
-    forward, left = np.array([np.cos(angle), 0, -np.sin(angle)]), np.array([0, 1.0, 0])
+def _look(yaw: float, down: float) -> np.ndarray:
+    """Return the rotation of a camera that looks to the left of forward (x) by `yaw` and down by `down`."""
+    forward = np.array([np.cos(yaw) * np.cos(down), np.sin(yaw) * np.cos(down), -np.sin(down)])
+    left = np.array([-np.sin(yaw), np.cos(yaw), 0])
     axes, q = np.stack([-left, np.cross(forward, left), -forward], axis=1), np.zeros(4)
     mujoco.mju_mat2Quat(q, axes.ravel())
     return q
+
+
+class Eyes:
+    """The picture of the robot: the view ahead, and below it a strip with the views to the left, to the back, and to the right."""
+
+    def __init__(self, m: mujoco.MjModel, wide: int = 320, strip: int = 64):
+        self.wide = wide
+        self.ahead, self.round = mujoco.Renderer(m, wide, wide), mujoco.Renderer(m, strip, -(-wide // 3))
+
+    def __call__(self, d: mujoco.MjData) -> np.ndarray:
+        """Return height x width x 3, uint8. The height is `wide + strip`."""
+        views = []
+        for name in VIEWS:
+            eye = self.ahead if name == "eyes" else self.round
+            eye.update_scene(d, camera=name)
+            views.append(eye.render())
+        return np.concatenate([views[0], np.concatenate(views[1:], axis=1)[:, :self.wide]])
+
+    def close(self) -> None:
+        self.ahead.close()
+        self.round.close()
 
 
 class Film:

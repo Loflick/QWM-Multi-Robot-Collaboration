@@ -3,7 +3,6 @@
 It is Qwen3.5-0.8B with a small output layer, and it writes no text. A command is in the frame of the body, so the same
 picture gives the same command at each place of the room.
 """
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -12,19 +11,11 @@ from transformers import AutoModelForImageTextToText, AutoTokenizer
 
 from words import Act
 
-SIZE, PATCH, MERGE = 320, 16, 2
-PICTURE = "<|vision_start|>" + "<|image_pad|>" * (SIZE // PATCH // MERGE) ** 2 + "<|vision_end|>"
+HIGH, WIDE, PATCH, MERGE = 384, 320, 16, 2  # the picture of `routine.Eyes`
+PICTURE = "<|vision_start|>" + "<|image_pad|>" * ((HIGH // PATCH // MERGE) * (WIDE // PATCH // MERGE)) + "<|vision_end|>"
 STATE = "<|fim_pad|>"                    # the numbers of the body take the place of this token
 STATES, OUTPUTS = 11, 9                  # low, hand or no hand, place 2, face 2, hand 3
 REACH = 1.0                              # metres: a place farther than this gives only its direction
-
-
-@dataclass(frozen=True)
-class Look:
-    """What the brain gets for one command."""
-    picture: np.ndarray                  # SIZE x SIZE x 3, uint8
-    text: str
-    state: np.ndarray
 
 
 def turn(v, angle: float) -> np.ndarray:
@@ -74,11 +65,13 @@ class Brain(torch.nn.Module):
         self.slot, self.image = (self.words.convert_tokens_to_ids(t) for t in (STATE, "<|image_pad|>"))
 
     def forward(self, pictures: torch.Tensor, texts: list[str], states: torch.Tensor) -> torch.Tensor:
-        """`pictures` is uint8, batch x 3 x SIZE x SIZE. Return batch x OUTPUTS."""
-        device, n = pictures.device, SIZE // PATCH
+        """`pictures` is uint8, batch x 3 x HIGH x WIDE. Return batch x OUTPUTS."""
+        if pictures.shape[1:] != (3, HIGH, WIDE):
+            raise ValueError(f"the brain needs pictures of 3 x {HIGH} x {WIDE}, not of {tuple(pictures.shape[1:])}")
+        device, rows, cols = pictures.device, HIGH // PATCH, WIDE // PATCH
         x = pictures.float() / 127.5 - 1
         # The order of the model: blocks of 2 x 2 patches, and each picture two times (it expects two moments).
-        x = x.reshape(-1, 3, n // MERGE, MERGE, PATCH, n // MERGE, MERGE, PATCH).permute(0, 2, 5, 3, 6, 1, 4, 7)
+        x = x.reshape(-1, 3, rows // MERGE, MERGE, PATCH, cols // MERGE, MERGE, PATCH).permute(0, 2, 5, 3, 6, 1, 4, 7)
         x = x.reshape(-1, 3, 1, PATCH, PATCH).expand(-1, -1, 2, -1, -1).flatten(1)
         t = self.words([PICTURE + text + STATE for text in texts], return_tensors="pt", padding=True).to(device)
         feeling = self.size * torch.nn.functional.layer_norm(self.state(states), (self.head[1].in_features,))
@@ -87,7 +80,7 @@ class Brain(torch.nn.Module):
         try:
             hidden = self.body(input_ids=t["input_ids"], attention_mask=t["attention_mask"], pixel_values=x,
                                mm_token_type_ids=(t["input_ids"] == self.image).long(),
-                               image_grid_thw=torch.tensor([[1, n, n]] * len(texts), device=device), use_cache=False)
+                               image_grid_thw=torch.tensor([[1, rows, cols]] * len(texts), device=device), use_cache=False)
         finally:
             hook.remove()
         return self.head(hidden.last_hidden_state[:, -1].float())
@@ -96,10 +89,12 @@ class Brain(torch.nn.Module):
 def loss(out: torch.Tensor, goal: torch.Tensor) -> torch.Tensor:
     """Distance to the command of the teacher, for each sample. A hand that the command does not use is free.
 
-    The place has a squared error. Its best answer is the mean, so a brain that is not sure names a place between here
-    and there, and the robot moves. With an absolute error it names the place of the body, and the robot stands for ever.
+    The place and the heading have a squared error. Its best answer is the mean, so a brain that is not sure names a
+    place between here and there, and the robot moves. With an absolute error it names the place and the heading of the
+    body, and the robot stands for ever.
     """
     flags = torch.nn.functional.binary_cross_entropy_with_logits(out[:, :2], goal[:, :2], reduction="none").sum(1)
     place = torch.nn.functional.mse_loss(out[:, 2:4], goal[:, 2:4], reduction="none").sum(1)
-    far = torch.nn.functional.smooth_l1_loss(out[:, 4:], goal[:, 4:], reduction="none", beta=0.02)
-    return flags + 10 * place + far[:, :2].sum(1) + 10 * goal[:, 1] * far[:, 2:].sum(1)
+    face = torch.nn.functional.mse_loss(out[:, 4:6], goal[:, 4:6], reduction="none").sum(1)
+    hand = torch.nn.functional.smooth_l1_loss(out[:, 6:], goal[:, 6:], reduction="none", beta=0.02).sum(1)
+    return flags + 10 * place + 3 * face + 10 * goal[:, 1] * hand

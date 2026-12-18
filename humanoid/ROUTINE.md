@@ -85,7 +85,7 @@ The parts have not run together yet, so the gate is not passed yet.
 
 ## 5. The brain and its practice
 
-`brain.py` is Qwen3.5-0.8B with a small output layer. Each 0.2 s it gets one picture (320x320), the words since the last touch, the
+`brain.py` is Qwen3.5-0.8B with a small output layer. Each 0.2 s it gets one picture (320x384, section 5.3), the words since the last touch, the
 list of touched boards, and 11 numbers of the body: place, heading, height, speed, and hand. It gives one command: the place to stand,
 low or not, a heading, and a place for the right hand. `Legs` in `words.py` turns the place into steps. `Legs` is not learned, and each
 robot of the comparison uses it.
@@ -147,6 +147,19 @@ The exact program with the new command against the old one, same scenes, same pe
 
 Words and time for a routine are equal (46 to 47 words, 221 s). The failures are of the same two kinds as before: a touch beside the
 spot, and no touch for 60 s.
+
+### 5.3 The robot sees all round (2026-12-17)
+
+The first practice with the new command (42 minutes) gave the first right touch: 1 touch in 12 scenes, no whole routine. The robots
+move, and then they stand again. In two traced attempts the robot stands when the board of the step is 80 to 140 degrees to the side.
+
+The camera saw 90 degrees ahead, and the brain has no memory. So a board at the side is not in the input at all. The teacher knows
+each place and says "turn", but the brain cannot know to which side. The best answer that it can learn is the mean: the heading of the
+body, and no step. No amount of practice changes this, with the old command or with the new one.
+
+The picture now has two parts: the view ahead as before (320x320), and below it a strip of 320x64 with the views to the left, to the
+back, and to the right. The real G1 has a sensor that sees all round, so the input is fair. The picture is 20% larger for the brain.
+The loss of the heading is now a squared error, for the same reason as the place.
 
 ## 6. What is open
 

@@ -26,12 +26,11 @@ from PIL import Image
 
 from check_sonic import Robot
 from person import LIMIT, Person
-from routine import World
+from routine import Eyes, World
 from sonic import HZ, Sonic
 from words import AMOUNT, TICK, WAYS, Legs, Word, heading, meaning, obey, speak
 
 PART = 16                                # samples in the memory of the GPU at one time
-SIZE = 320                               # pixels of the picture
 THREADS = ThreadPoolExecutor(4)          # for the pictures of a batch
 HEARD = json.loads((Path(__file__).parent / "heard.json").read_text())  # sentence -> what the hearing model gives
 CHECKS, PRACTICE = 500, 10000            # first seeds
@@ -46,7 +45,7 @@ class Attempt:
         self.robot, self.legs = Robot(copy.copy(sonic), self.w.m), Legs()
         self.person = Person(self.w, self.rng.uniform(0.3, 1.0), self.rng, whims)
         self.notes = [self._note(c) for c in self.w.order] if notes else []
-        self.render = mujoco.Renderer(self.w.m, SIZE, SIZE)
+        self.eyes = Eyes(self.w.m)
         self.heard: list[Word] = []      # since the last touch, with the text that the hearing gives
         self.touched: list[str] = []
         self.reason, self.since = "", 0.0
@@ -89,8 +88,7 @@ class Attempt:
         self.heard += [w for w in said if w.text]  # a word that the hearing misses does not count, and the person says it again
         self.person.look(d, palm, self.words())
         self.teacher = obey(meaning(self.words()), self.w, d, palm)
-        self.render.update_scene(d, camera="eyes")
-        return self.render.render(), self.text(), self.state(), numbers(self.teacher, d.qpos[:2], heading(d))
+        return self.eyes(d), self.text(), self.state(), numbers(self.teacher, d.qpos[:2], heading(d))
 
     def move(self, out: np.ndarray | None) -> None:
         """Drive with the output of the brain, or with the teacher when it is None."""
@@ -119,7 +117,7 @@ def worker(pipe, folder: Path, number: int, robots: int) -> None:
             for i, (_, new) in enumerate(jobs):
                 if new:
                     if attempts[i]:
-                        attempts[i].render.close()
+                        attempts[i].eyes.close()
                     attempts[i] = Attempt(sonic, folder, **new)
             list(pool.map(lambda i: None if jobs[i][1] else attempts[i].move(jobs[i][0]), range(robots)))
             pipe.send([(a.look(), a.reason, len(a.touched)) for a in attempts])
@@ -244,6 +242,7 @@ def main() -> None:
     p.add_argument("--model", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--load", type=Path, help="weights of an earlier practice")
+    p.add_argument("--teacher-first", action="store_true", help="the loaded brain cannot drive yet, for example after a change of the picture")
     p.add_argument("--hours", type=float, default=3.0)
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--robots", type=int, default=6, help="for each worker")
@@ -281,7 +280,7 @@ def main() -> None:
     for k in itertools.count():
         t = time.time()
         torch.cuda.empty_cache()
-        first = not k and (not a.load or bool(other))  # a brain with a new output layer cannot drive yet
+        first = not k and (not a.load or bool(other) or a.teacher_first)  # a brain with a new output layer cannot drive yet
         data += collect(robots, brain, a.samples * (2 if first else 1), 0.0 if first else 0.7, rng, seeds)
         collected, t = time.time() - t, time.time()
         data, spent = data[-300000:], (time.time() - start) / 3600 / a.hours
