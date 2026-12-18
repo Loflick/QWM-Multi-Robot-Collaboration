@@ -14,7 +14,7 @@ from words import Act
 HIGH, WIDE, PATCH, MERGE = 384, 320, 16, 2  # the picture of `routine.Eyes`
 PICTURE = "<|vision_start|>" + "<|image_pad|>" * ((HIGH // PATCH // MERGE) * (WIDE // PATCH // MERGE)) + "<|vision_end|>"
 STATE = "<|fim_pad|>"                    # the numbers of the body take the place of this token
-STATES, OUTPUTS = 11, 9                  # low, hand or no hand, place 2, face 2, hand 3
+STATES, OUTPUTS = 11, 10                 # low, hand or no hand, place 2, face 2, hand 3, press
 REACH = 1.0                              # metres: a place farther than this gives only its direction
 
 
@@ -24,18 +24,18 @@ def turn(v, angle: float) -> np.ndarray:
 
 
 def numbers(act: Act, here: np.ndarray, yaw: float) -> np.ndarray:
-    """A command in the frame of the body: low, hand up, place, face, hand. No place is the place of the body."""
+    """A command in the frame of the body: low, hand up, place, face, hand, press. No place is the place of the body."""
     place = np.zeros(2) if act.place is None else turn(np.array(act.place) - here, -yaw)
     place = place * min(1.0, REACH / max(np.linalg.norm(place), 1e-6))
     hand = np.zeros(3) if act.hand is None else np.array([*turn(np.array(act.hand[:2]) - here, -yaw), act.hand[2] - 0.9])
-    return np.concatenate([[act.low, act.hand is not None], place, turn(act.face, -yaw), hand]).astype(np.float32)
+    return np.concatenate([[act.low, act.hand is not None], place, turn(act.face, -yaw), hand, [act.press]]).astype(np.float32)
 
 
 def command(out: np.ndarray, here: np.ndarray, yaw: float) -> Act:
     """The opposite of `numbers`, for the output of the brain."""
     face = out[4:6] / np.linalg.norm(out[4:6]) if np.linalg.norm(out[4:6]) > 1e-6 else np.array([1.0, 0.0])
     hand = (*(turn(out[6:8], yaw) + here), float(out[8] + 0.9)) if out[1] > 0 else None
-    return Act(tuple(turn(out[2:4], yaw) + here), bool(out[0] > 0), tuple(turn(face, yaw)), hand)
+    return Act(tuple(turn(out[2:4], yaw) + here), bool(out[0] > 0), tuple(turn(face, yaw)), hand, bool(hand and out[9] > 0))
 
 
 class Patches(torch.nn.Module):
@@ -93,8 +93,9 @@ def loss(out: torch.Tensor, goal: torch.Tensor) -> torch.Tensor:
     place between here and there, and the robot moves. With an absolute error it names the place and the heading of the
     body, and the robot stands for ever.
     """
-    flags = torch.nn.functional.binary_cross_entropy_with_logits(out[:, :2], goal[:, :2], reduction="none").sum(1)
+    yes = [0, 1, 9]
+    flags = torch.nn.functional.binary_cross_entropy_with_logits(out[:, yes], goal[:, yes], reduction="none").sum(1)
     place = torch.nn.functional.mse_loss(out[:, 2:4], goal[:, 2:4], reduction="none").sum(1)
     face = torch.nn.functional.mse_loss(out[:, 4:6], goal[:, 4:6], reduction="none").sum(1)
-    hand = torch.nn.functional.smooth_l1_loss(out[:, 6:], goal[:, 6:], reduction="none", beta=0.02).sum(1)
+    hand = torch.nn.functional.smooth_l1_loss(out[:, 6:9], goal[:, 6:9], reduction="none", beta=0.02).sum(1)
     return flags + 10 * place + 3 * face + 10 * goal[:, 1] * hand

@@ -87,7 +87,7 @@ The parts have not run together yet, so the gate is not passed yet.
 
 `brain.py` is Qwen3.5-0.8B with a small output layer. Each 0.2 s it gets one picture (320x384, section 5.3), the words since the last touch, the
 list of touched boards, and 11 numbers of the body: place, heading, height, speed, and hand. It gives one command: the place to stand,
-low or not, a heading, and a place for the right hand. `Legs` in `words.py` turns the place into steps. `Legs` is not learned, and each
+low or not, a heading, a place for the right hand, and press or not. `Legs` in `words.py` turns the place into steps and does the press. `Legs` is not learned, and each
 robot of the comparison uses it.
 
 `practice.py` teaches it to obey, before any lesson. Robots run random routines with the person, and the person also says random words, so
@@ -217,9 +217,29 @@ board (less than 6 cm), 12 times it touched 6 cm or more beside a spot, and 9 ti
 of all 12 steps, and the brain often took the note of another step. This is a fault of reading, and it makes the comparison `notes`
 weak for the wrong reason. The text already has the number of the step, so the notes now show the words of the present step only.
 
+### 5.6 The press is a signal (2026-12-18)
+
+A practice of 6 hours from the weights of section 5.5 became worse: after 32 minutes 0 of 12 routines with speech, and the loss rose
+from 0.33 to 0.68. I stopped it after 55 minutes. In two traced attempts the brain does all of the step right: it walks to the board,
+turns, squats at a low board, and moves the hand as the words say. At "push" its hand stays 4 to 5 cm short, and the board does not
+move.
+
+The command named the place of the hand, and for a push this place was 4 to 10 cm ahead of the hand. The error of the brain is of the
+same size. So the push was the one part of the task where a small error gives no result at all.
+
+The command now has a signal "press". `Legs` then moves the hand ahead from its place at 0.1 m/s, in the direction of the heading,
+until the signal ends. The brain names the place in front of the board and says when to press.
+
+The exact program with the old push and with the signal, on the same 36 scenes (700 to 735):
+
+| | With speech | With notes |
+|---|---|---|
+| Old push | 28 of 36 | 25 of 36 |
+| Signal | 33 of 36 | 32 of 36 |
+
 ## 6. What is open
 
-- The practice goes on from the weights of section 5.5, with the new notes. The brain with speech is at 64% and the exact program at 78% on the same scenes.
+- The practice goes on from the weights of section 5.5, with the new notes and the press signal. Its result comes here.
 - The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
   (`heard.py`, `heard.json`): 80% exact, 0.5% silent, and 15% of the color words wrong ("red" becomes "read"). The voices are
   synthetic. The notes still use perfect text.

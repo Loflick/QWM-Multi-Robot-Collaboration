@@ -62,6 +62,15 @@ def test_the_hand_of_a_standing_robot_is_slow():
     assert np.linalg.norm(hand) == pytest.approx(0.2 / 50)
 
 
+def test_a_press_moves_the_hand_ahead_and_the_end_of_the_press_takes_it_back():
+    legs, palm, act = Legs(), np.array([1.0, 0.0, 0.9]), Act(face=(0.0, 2.0), hand=(1.0, 0.0, 0.9), press=True)
+    for _ in range(50):
+        _, (_, hand) = legs(act, Body(), palm)
+    assert hand == pytest.approx((1.0, 0.1, 0.9))  # one second at the speed of a press, in the direction of the face
+    _, (_, hand) = legs(Act(hand=(1.0, 0.0, 0.9)), Body(), palm)
+    assert hand[1] < 0.1
+
+
 def test_the_legs_walk_to_a_far_place_step_to_a_near_place_and_stand_at_the_place():
     legs = Legs()
     assert [legs(Act(place), Body(), np.zeros(3))[0].mode for place in ((2.0, 0.0), (0.3, 0.0), (0.03, 0.0), None)] == \
@@ -95,9 +104,9 @@ def test_a_fast_robot_at_its_place_stops_and_does_not_turn_back():
 def test_a_command_in_the_frame_of_the_body_and_back():
     pytest.importorskip("transformers")
     from brain import command, numbers
-    act = Act((0.9, 0.1), True, (0.0, 1.0), (1.0, 2.0, 1.1))
+    act = Act((0.9, 0.1), True, (0.0, 1.0), (1.0, 2.0, 1.1), True)
     here, yaw = np.array([0.5, -0.3]), 0.7
     back = command(numbers(act, here, yaw), here, yaw)
-    assert back.low and np.allclose([*back.place, *back.face, *back.hand], [*act.place, *act.face, *act.hand], atol=1e-5)
+    assert back.low and back.press and np.allclose([*back.place, *back.face, *back.hand], [*act.place, *act.face, *act.hand], atol=1e-5)
     far = numbers(Act((30.5, -0.3)), here, 0.0)
     assert np.allclose(far[2:4], (1.0, 0.0)) and not numbers(Act(), here, yaw)[:4].any()

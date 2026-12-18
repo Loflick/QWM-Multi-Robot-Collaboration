@@ -24,10 +24,11 @@ OFF, SIDE = {"low": 0.38, "middle": 0.40, "high": 0.40}, 0.14              # met
 COAST = 0.30                             # seconds: after a stop the robot walks on for about this long
 LINE = 0.90                              # metres from the board: here the robot turns to it and lifts the hand
 LIFT = 0.62                              # metres from the board: closer than this, a hand that goes up hits the board
-HOVER, AHEAD, FORCE, THROUGH = 0.14, 0.04, 0.10, 0.10  # metres: hand in front of the board; lead of a push before and
-#                                          after the contact; farthest aim of a push
+HOVER, AHEAD, THROUGH = 0.14, 0.04, 0.10  # metres: hand in front of the board; step of the hand away from a board;
+#                                          farthest reach of a press behind the front of the board
 
 HAND_SPEED = 0.2                         # metres for each second
+PRESS_SPEED = 0.1                        # metres for each second: the hand of a press
 NEAR, STAY, DOWN = 0.04, 0.10, 0.12      # metres from the place: a walking robot stops; a standing robot stays; a squatting
 #                                          robot stays. `obey` moves the hand to the board only inside STAY
 
@@ -99,6 +100,7 @@ class Act:
     low: bool = False                    # squat at the place
     face: tuple[float, float] = (1.0, 0.0)
     hand: tuple[float, float, float] | None = None
+    press: bool = False                  # push the hand ahead from its place, until the command ends
 
 
 def heading(d: mujoco.MjData) -> float:
@@ -116,7 +118,7 @@ class Legs:
     """
 
     def __init__(self):
-        self.gait, self.move, self.face, self.hand = "stand", None, None, None
+        self.gait, self.move, self.face, self.hand, self.depth = "stand", None, None, None, 0.0
 
     def _gait(self, act: Act, d: mujoco.MjData) -> tuple[str, tuple[float, float]]:
         here, speed, height = d.qpos[:2], d.qvel[:2], d.qpos[2]
@@ -153,11 +155,16 @@ class Legs:
             self.face = act.face
         command = Command(mode, self.move or (0.0, 0.0), self.face, speed, height)
         if act.hand is None:
-            self.hand = None
+            self.hand, self.depth = None, 0.0
             return command, None
-        way = np.array(act.hand) - (palm if self.hand is None else self.hand)
+        # A press is a motion of the body, not a place that the command names: the place of a press is some centimetres
+        # behind the board, and a command with an error of that size does not press at all.
+        self.depth = min(self.depth + PRESS_SPEED / HZ, HOVER + THROUGH) if act.press else 0.0
+        ahead = np.array([*act.face, 0.0]) / np.hypot(*act.face)
+        aim = np.array(act.hand) + self.depth * ahead
+        way = aim - (palm if self.hand is None else self.hand)
         limit = np.inf if self.move else HAND_SPEED / HZ
-        self.hand = np.array(act.hand) - way * max(0.0, 1 - limit / max(np.linalg.norm(way), 1e-9))
+        self.hand = aim - way * max(0.0, 1 - limit / max(np.linalg.norm(way), 1e-9))
         return command, (None, self.hand)
 
 
@@ -216,6 +223,4 @@ def _touch(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray) -> Act:
             return Act(tuple(place), low, face, ready)
     side, up, gap = w.on_board(color, palm)
     pushing = wish.push and np.hypot(side - wish.left, up - wish.up) < 0.06 and gap < HOVER + 0.05
-    # The fist touches the board at 0.06 to 0.08 m. From there the push needs force.
-    aim = max(gap - (AHEAD if gap > 0.09 else FORCE), -THROUGH) if pushing else HOVER
-    return Act(tuple(place), low, face, tuple(w.off_board(color, wish.left, wish.up, aim)))
+    return Act(tuple(place), low, face, tuple(w.off_board(color, wish.left, wish.up, HOVER)), pushing)

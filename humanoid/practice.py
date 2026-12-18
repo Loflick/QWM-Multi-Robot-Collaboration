@@ -292,8 +292,12 @@ def main() -> None:
     if a.load:
         old, now = torch.load(a.load, weights_only=True, map_location="cpu"), brain.state_dict()  # a copy on the GPU costs 3 GiB
         other = sorted(k for k in now if k not in old or old[k].shape != now[k].shape)
-        if other:                        # weights of an earlier form of the command: these layers start new
-            print(f"not loaded, because the form is different: {other}", flush=True)
+        more = [k for k in other if k in old and old[k].shape[1:] == now[k].shape[1:] and len(old[k]) < len(now[k])]
+        for k in more:                   # the command got numbers at its end: the old numbers keep their weights
+            old[k] = torch.cat([old[k], now[k][len(old[k]):].cpu()])
+        other = [k for k in other if k not in more]
+        if other or more:                # weights of an earlier form of the command
+            print(f"start new, because the form is different: {other}; longer now: {more}", flush=True)
         brain.load_state_dict({k: v for k, v in old.items() if k in now and k not in other}, strict=False)
         del old, now
     # The picture layers do not learn. Their first layer has weights near 0.005, and Adam moves each weight by about the
