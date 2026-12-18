@@ -14,3 +14,8 @@
 2026-12-17 22:45:23 reach learn seed 5: train 20000 steps, commit 8ceae05
 2026-12-18 00:02:42 reach learnall seed 5: train 20000 steps, commit 8ceae05
 2026-12-18 01:18:28 reach seed 6: collect the prior data
+2026-12-18 01:19:16 reach none seed 6: train 20000 steps, commit 8ceae05
+2026-12-18 02:34:49 reach end seed 6: train 20000 steps, commit 8ceae05
+2026-12-18 03:49:13 reach learn seed 6: train 20000 steps, commit 8ceae05
+2026-12-18 05:05:32 reach learnall seed 6: train 20000 steps, commit 8ceae05
+2026-12-18 06:20:57 all done
