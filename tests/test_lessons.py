@@ -1,0 +1,99 @@
+"""Checks of the lessons for the humanoid. Run with the environment of `humanoid/STACK.md`."""
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("onnxruntime")
+HUMANOID = Path(__file__).parents[1] / "humanoid"
+sys.path.insert(0, str(HUMANOID))
+
+import numpy as np  # noqa: E402
+
+from lessons import label, quiet  # noqa: E402
+from person import WAIT, Person  # noqa: E402
+from routine import World  # noqa: E402
+from sonic import HZ  # noqa: E402
+from words import TICK  # noqa: E402
+
+
+def test_the_quiet_text_has_no_note_and_no_words():
+    text = "Note: go to the read board, behind you. a bit left. push. Step 3. Touched: red, blue. Heard: no, a bit higher."
+    assert quiet(text) == "Step 3. Touched: red, blue. Heard: nothing."
+    assert quiet("Step 1. Touched: nothing. Heard: nothing.") == "Step 1. Touched: nothing. Heard: nothing."
+
+
+def test_a_label_has_whole_flags_and_a_heading_of_length_one():
+    y = label(np.array([-2.0, 3.0, 0.4, -0.2, 3.0, 4.0, 0.3, 0.1, 0.2, 0.5]))
+    assert list(y[[0, 1, 9]]) == [0, 1, 1] and np.allclose(y[4:6], (0.6, 0.8)) and np.allclose(y[2:4], (0.4, -0.2))
+
+
+def test_a_label_has_no_press_without_a_hand_and_a_heading_for_a_zero_output():
+    y = label(np.array([1.0, -1.0, 0, 0, 0, 0, 0, 0, 0, 2.0]))
+    assert list(y[[0, 1, 9]]) == [1, 0, 0] and list(y[4:6]) == [1, 0]
+
+
+class Robot:
+    """The numbers of a robot that the person reads: place, heading, time."""
+
+    def __init__(self, here=(0.0, 0.0), yaw=0.0, time=10.0):
+        self.qpos, self.time = np.array([*here, 0.78, np.cos(yaw / 2), 0.0, 0.0, np.sin(yaw / 2)]), time
+
+
+def room() -> World:
+    w = World.__new__(World)
+    w.names, w.order, w.at = ["red", "blue", "green"], ["red", "blue"], 0
+    w.centre = {"red": np.array([2.0, 0.0, 0.9]), "blue": np.array([0.0, 2.0, 0.9]), "green": np.array([-2.0, 0.0, 0.9])}
+    return w
+
+
+def watch(person: Person, robot: Robot, seconds: float) -> None:
+    for _ in range(int(seconds * HZ / TICK)):
+        person.look(robot, np.array([0.2, -0.2, 0.8]), [])
+
+
+def test_a_patient_person_waits_until_the_robot_stands_for_some_seconds():
+    person = Person(room(), 0.5, np.random.default_rng(0), patient=True)
+    watch(person, Robot(), WAIT - 0.4)
+    assert not person.on_the_way
+    watch(person, Robot(), 0.4)
+    assert [w.color for _, w in person.on_the_way] == ["red"] and person.spoke
+
+
+def test_a_patient_person_waits_again_after_a_touch():
+    person = Person(room(), 0.5, np.random.default_rng(0), patient=True)
+    watch(person, Robot(), WAIT - 0.2)
+    person.touched(10.0)
+    watch(person, Robot(), WAIT - 0.2)
+    assert not person.on_the_way
+    watch(person, Robot(), 0.2)
+    assert person.on_the_way
+
+
+def test_a_patient_person_is_silent_while_the_robot_walks_to_the_right_board():
+    person = Person(room(), 0.5, np.random.default_rng(0), patient=True)
+    for k in range(20):
+        person.look(Robot(here=(0.05 * k, 0.0)), np.array([0.2 + 0.05 * k, -0.2, 0.8]), [])
+    assert not person.on_the_way
+
+
+def test_a_patient_person_speaks_when_the_robot_faces_a_wrong_board_from_near():
+    person = Person(room(), 0.5, np.random.default_rng(0), patient=True)
+    person.look(Robot(here=(0.0, 0.5), yaw=np.pi / 2), np.array([0.2, 0.3, 0.8]), [])   # 1.5 m from blue
+    assert not person.on_the_way
+    person.look(Robot(here=(0.0, 1.0), yaw=np.pi / 2), np.array([0.2, 0.8, 0.8]), [])   # 1.0 m from blue
+    assert [w.color for _, w in person.on_the_way] == ["red"]
+
+
+def test_the_board_of_the_last_touch_is_not_a_wrong_board():
+    w = room()
+    w.at = 1                             # red is done, blue is next
+    person = Person(w, 0.5, np.random.default_rng(0), patient=True)
+    person.look(Robot(here=(1.4, 0.0)), np.array([1.6, -0.2, 0.8]), [])  # 0.6 m from red, and the robot faces it
+    assert not person.on_the_way
+
+
+def test_an_eager_person_speaks_at_once():
+    person = Person(room(), 0.5, np.random.default_rng(0))
+    person.look(Robot(), np.array([0.2, -0.2, 0.8]), [])
+    assert [w.color for _, w in person.on_the_way] == ["red"]

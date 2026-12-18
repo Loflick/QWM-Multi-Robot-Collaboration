@@ -1,7 +1,8 @@
 # The lessons: talking against showing on the humanoid
 
-Status: draft design of 2026-12-17, written before any code and before any result. `PLAN.md` section 4 orders this test and has its
-gate. The task is in `ROUTINE.md`.
+Status: design of 2026-12-17, changed on 2026-12-18 before the first lesson. No lesson has run. `PLAN.md` section 4 orders this test
+and has its gate. The task is in `ROUTINE.md`. The code is `lessons.py`, with the arms `notes`, `live`, and `live_late`. The arms
+`after` and `show` have no code yet.
 
 ## 1. The question
 
@@ -11,7 +12,7 @@ whole routine alone, with the person silent? We compare live speech, late speech
 ## 2. One lesson
 
 - One seed is one room with one routine: the places, the order, and the hidden spots stay the same in all attempts. The robot starts each
-  attempt on the mat, with a random heading and a small random shift.
+  attempt on the mat, with a random heading and a shift of at most 15 cm.
 - All arms start from the same practised brain (`practice.py`). It never saw this room.
 - The robot tries the routine again and again. An attempt ends at a wrong touch, at a fall, after 60 s without a touch, or when the routine
   is complete.
@@ -22,68 +23,107 @@ whole routine alone, with the person silent? We compare live speech, late speech
 
 | Arm | What the person does | What the robot keeps | Weights change |
 |---|---|---|---|
-| `live` | Speaks when the robot visibly needs it | Its own commands while it obeyed | During the attempt |
+| `live` | Speaks when the robot visibly needs it | The moments of each step that ended right, each with a label | At each right touch |
 | `live_late` | The same | The same | After the attempt |
-| `after` | Watches. Then says one sentence for each wrong part, at most 5, with the exact moment | The commands that the brain gives when it gets these words at these moments | After the attempt |
+| `after` | Watches. Then says one sentence for each wrong part, at most 5, with the exact moment | Not designed in detail | After the attempt |
 | `show` | Takes the control when the robot visibly needs it | The commands of the person | During the attempt |
-| `notes` | Speaks as in `live` | The words of each step as text in the input | Never |
+| `notes` | Speaks as in `live` | The words of each step as a note in the input | Never |
 
-One rule gives the label in all arms that train: **the input without the words of the person, and the command that was right at that moment.**
-In `live` this is the command of the robot itself with the words in its input. So the robot learns to do alone what it did with help.
-A moment in which the robot acted alone and the person did not object also counts.
+### 3.1 The note of a step
 
-All arms get the same number of training steps for each labelled moment, the same batch, and the same share of old practice samples. The
-old samples keep the robot from forgetting how to obey.
+The words that the robot hears in a step that ends with a right touch are the note of this step. The robot keeps them as it heard them,
+with the errors of the hearing. A newer note of a step replaces the older one. The way home after the last touch has a note too.
+
+### 3.2 The label
+
+One rule gives the label in the arms that train: **the input has no words and no note, and the label is the command that the practised
+brain gives at this moment when it has the note of the step.** So the robot learns to do alone what the words made it do.
+
+- The labels come from a copy of the practised brain that does not change. A brain that trains on its own labels can drift.
+- All moments of the step get this label, also the moments before the person spoke. A label then says "go to the spot" from the start
+  of the step, and not "go to the middle of the board and wait for a correction".
+- A step that the robot did alone keeps the commands that the robot gave.
+- The first design used the commands of the robot itself while it obeyed, and it dropped the 2 s before each word. It was not built:
+  its labels disagree in one step, before and after each correction.
+
+### 3.3 A wrong touch of a robot that acts alone
+
+A wrong touch ends the attempt, and the person cannot stop a press in time. So the robot would repeat the fault in each attempt.
+The rule: when the robot touches wrongly in a step in which the person said nothing, the robot forgets this step.
+
+- `notes`: the note of the step goes.
+- `live`, `live_late`: the moments of the step get the label "stand here, hand down", and they replace the older samples of the step.
+
+In the next attempt the robot stands at this step, and the person teaches the step again.
+
+### 3.4 The training
+
+One training step for each 4 kept moments. A batch of 32 has 8 new samples, 8 samples of the whole lesson, and 16 samples of the practice
+in other rooms. The old samples keep the robot from forgetting how to obey. They have words or a note: a sample with no words says
+"wait", and the lesson teaches the opposite for this room. The picture layers do not learn, as in the practice.
 
 ## 4. The person
 
-The person sees the robot and not its commands. It speaks, or takes the control, when one of these is visible:
+The person sees the robot and not its commands or its notes. It is silent in a step until one of these is visible:
 
-| What the person sees | What it says |
+| What the person sees | What it does |
 |---|---|
-| The robot stands for 2 s and its hand is not at a board | "go to the red board, behind you" |
-| The robot is closer than 1.2 m to a wrong board and faces it | "no, the red one, on your left" |
-| The hand is still in front of the right board, beside the spot | "higher", "a bit left" |
-| The hand is still in front of the spot for 1.5 s | "push" |
-| A push or a search takes longer than 20 s | "step back" |
+| The body and the hand of the robot are still for 2 s | Talks the robot through the step |
+| The robot is closer than 1.2 m to a board that is not the next one, and it faces this board | The same |
 
-- The reaction is 0.5 s or 1 s, then the time to say the words, then the text as the hearing model gives it, with its errors.
-- In some runs each tenth word is wrong.
-- The person who shows reacts with the same delay. It moves the robot through the same limiter. Two qualities: exact, and with an error
-  of 3 cm at the hand and 10 degrees in the direction.
+"Talks the robot through the step" is the person of the practice: "go to the red board, behind you", then "higher" or "a bit left"
+while the hand is still and beside the spot, then "push". It starts with the board also when the robot already stands at the right
+board. A robot that gets the first words of a step in the middle of the step did not occur in the practice.
 
-Human time is the time of watching, plus the time to say sentences after the attempt. A second of showing counts c times, and each result
-is given for all c from 1 to 10. The sources for c are in `TALK_TEST.md` section 4.
+- The board that the robot touched last does not count as a wrong board. A robot that stays there stands, and the first row holds.
+- The 2 s start again at each touch. The robot stands while it presses, and this time does not count for the next step.
+- The reaction is 0.3 to 1.0 s, then the time to say the words, then the text as the hearing model gives it, with its errors.
+- The person does not say "stop" at a wrong press. Its reaction and the word take 0.9 to 1.4 s, and a press takes about as long.
+
+Human time is the time of the attempts with the person. The attempts alone cost none. For `show`, a second of showing counts c times,
+and each result is given for all c from 1 to 10. The sources for c are in `TALK_TEST.md` section 4.
 
 ## 5. What decides
 
 The main measure is the human time until the silent robot does 80% of the whole routines. The rules of `PLAN.md` section 4 hold. Two more
-rules, written now:
+rules:
 
 1. If `notes` needs the same or less human time than `live`, the claim about training falls, and the paper says so.
-2. Before the test: the practised brain alone solves less than 50% of the routines (it must need the lesson), and with the person it solves
-   more than 90%. If not, there is no test.
+2. Before the test: the practised brain alone solves less than 50% of the routines (it must need the lesson), and with the person it
+   solves nearly as many as the exact program does with the same words. The exact program does 33 of 36 (`ROUTINE.md` section 5.6).
 
 Because rule 1 can end the claim, `live` and `notes` run first, with 3 seeds. These seeds are for the design and do not count later.
+
+### 5.1 What I expect, written before the first lesson
+
+`notes` reaches its level after the first whole routine with the person, with no training. `live` learns from the brain that has the
+notes (section 3.2), so in the first attempts it cannot be better than `notes`. It can be better later in two ways: the training fits
+the brain to this one room, and a trained robot does not need to read a note with errors of the hearing.
+
+So I expect that `notes` needs less human time than `live` in this task, and that rule 1 ends the claim about training here. The claim
+"talking is faster than showing" does not need the training: a robot with notes also learns from speech. The task "Writing" is
+different: a correction of a motion ("rounder") has no meaning as a note without the motion that it corrects.
 
 ## 6. What can go wrong
 
 | Failure | Answer |
 |---|---|
-| The robot forgets how to obey during a lesson | Old practice samples in each batch. Check obedience after each lesson |
-| The words arrive late, so the first moments have the wrong label | A moment counts as approved only if no word arrives in the next 2 s |
-| The robot learns from its own wrong commands while it obeys | It is part of `live`, and the paper reports it. `show` with errors has the same problem |
-| `notes` gets perfect text and `live` gets heard text | `notes` gets the heard text too. The practice must then use heard notes |
+| The robot forgets how to obey during a lesson | Old practice samples in each batch. The attempts with the person show it: the person must then say more |
+| A hearing error is in a note or in a label | The robot goes wrong, the person teaches the step again, and the new note replaces the old one |
+| The robot presses at a wrong place in each attempt | Section 3.3 |
+| `notes` gets perfect text and `live` gets heard text | Both get heard text. The practice uses notes in this form since 2026-12-18 |
+| The brain with the note is wrong, so the label is wrong | `live` cannot be better than its labels. The attempts alone of `notes` in the same room show how good they are |
+| The 12 attempts alone are equal | Each has its own start, and the test reports each attempt |
 | The lesson needs too much GPU time | See section 7 |
 
 ## 7. Cost on this machine, estimated
 
-One lesson has 30 minutes of human time and about 9000 labelled moments. One training step of 16 samples takes about 0.25 s. With one step
-for each 4 moments, the training takes 10 minutes, the robot time 10 minutes, and the attempts alone 10 minutes. So one arm with one seed
-takes about 30 minutes, and 5 arms with 10 seeds take about 25 hours for one routine length. The measurement of the first lesson replaces this
-estimate.
+One lesson has 30 minutes of human time: about 7 attempts and 9000 moments. The robot of the lesson runs alone at about the speed of
+the clock, so 30 minutes. Seven tests alone with 12 robots take about 4 minutes each. The training of `live` has about 2250 steps of
+0.42 s, so 16 minutes. One lesson of `live` takes about 75 minutes, and one of `notes` about 60. The first comparison with 3 seeds takes
+about 7 hours. The measurement of the first lesson replaces this estimate.
 
 ## 8. Open, for Munish and Logan
 
-- Is the routine with hidden spots the right first task? The order alone can be said in one sentence (`ROUTINE.md` section 1).
+- Is the routine with hidden spots the right first task? A note can hold all of it (section 5.1).
 - Who are the real people later, and does the university have a rule for tests with people?

@@ -26,8 +26,9 @@ TURN = 0.17                       # rad: the robot gets a new direction when the
 class Robot:
     """The G1 in its scene with SONIC. One call of `step` is one control step."""
 
-    def __init__(self, sonic: Sonic, m: mujoco.MjModel, yaw: float = 0.0):
+    def __init__(self, sonic: Sonic, m: mujoco.MjModel, yaw: float = 0.0, place=(0.0, 0.0)):
         self.m, self.d, self.body, self.sonic = m, mujoco.MjData(m), Body(m), sonic
+        self.d.qpos[:2] = place
         self.d.qpos[3:7] = [np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]
         self.body.stand(self.d)
         mujoco.mj_forward(m, self.d)

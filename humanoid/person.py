@@ -24,17 +24,25 @@ SAY = {"go": 1.2, "home": 1.0, "move": 0.6, "push": 0.3, "back": 0.6, "stop": 0.
 LISTEN = 0.1      # seconds from the end of a word to its text
 SETTLE = 0.8      # seconds that the person watches the hand after a word
 STALL = 20.0      # seconds without a new word or a touch: the person says "step back" and starts again
+WAIT, WRONG = 2, 1.2  # a patient person: seconds that the robot stands; metres to a wrong board that the robot faces
 LIMIT = 60.0      # seconds without a touch: the attempt ends
 
 
 class Person:
-    def __init__(self, world: World, delay: float, rng: np.random.Generator, whims: float = 0.0):
+    def __init__(self, world: World, delay: float, rng: np.random.Generator, whims: float = 0.0, patient: bool = False):
         self.w, self.delay, self.rng = world, delay, rng
+        self.patient = patient  # speak in a step only after the robot visibly needs it. For the lessons
+        self.spoke = False     # in the present step
+        self.stood: list[np.ndarray] = []  # place and heading of the body, in the last 2 seconds
         self.whims = whims     # share of the words that are random. For practice, so that the robot obeys each word
         self.on_the_way: list[tuple[float, Word]] = []
         self.quiet = 0.0       # the person says nothing before this time
         self.places: list[np.ndarray] = []  # of the hand, in the last second
         self.said = 0
+
+    def touched(self, now: float) -> None:
+        """A step ended. A patient person watches the next step from its start: the robot stood while it pressed."""
+        self.quiet, self.spoke, self.stood = max(self.quiet, now), False, []
 
     def hear(self, now: float) -> list[Word]:
         """Return the words that arrive now."""
@@ -46,7 +54,11 @@ class Person:
         """Watch the robot for one tick and speak if it needs help."""
         self.places = [*self.places, palm.copy()][-HZ // TICK:]
         moved = np.ptp(self.places, axis=0).max()
+        yaw = heading(d)
+        self.stood = [*self.stood, np.array([*d.qpos[:2], np.cos(yaw), np.sin(yaw)])][-WAIT * HZ // TICK:]
         if self.on_the_way or d.time < self.quiet:
+            return
+        if self.patient and not self.spoke and not self._needs(d, moved):
             return
         word = self._next(d, palm, heard, moved)
         if self.rng.random() < self.whims * (1.0 if word else 0.1):
@@ -55,9 +67,23 @@ class Person:
             goal = self.w.centre.get(word.color, np.zeros(3))[:2] - d.qpos[:2]
             word = speak(word, self.rng, np.arctan2(goal[1], goal[0]) - heading(d))
             self.said += 1
+            self.spoke = True
             arrival = d.time + self.delay + SAY[word.kind] + LISTEN
             self.on_the_way.append((arrival, word))
             self.quiet = arrival + SETTLE
+
+    def _needs(self, d: mujoco.MjData, moved: float) -> bool:
+        """The robot stands with a still hand for some seconds, or it goes to a board that is not the next one."""
+        w, here = self.w, d.qpos[:2]
+        stands = len(self.stood) == WAIT * HZ // TICK and np.ptp(self.stood, axis=0).max() < 0.05 and moved < 0.03
+        if w.at == len(w.order):
+            return bool(stands)
+        for color in w.names:  # the robot may stand at the board that it touched last; then it stands, and this counts
+            to = w.centre[color][:2] - here
+            faces = np.cos(np.arctan2(to[1], to[0]) - heading(d)) > 0.7
+            if color not in (w.order[w.at], w.order[w.at - 1] if w.at else "") and np.linalg.norm(to) < WRONG and faces:
+                return True
+        return bool(stands)
 
     def _whim(self) -> Word:
         pick = lambda options: str(self.rng.choice(list(options)))
