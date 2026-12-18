@@ -112,6 +112,8 @@ rules:
 
 Because rule 1 can end the claim, `live` and `notes` run first, with 3 seeds. These seeds are for the design and do not count later.
 
+`table.py <folder>` prints the tests alone of each lesson and the human time to the 80%. `--cost c` counts a second of control as c seconds.
+
 ### 5.1 What I expect, written before the first lesson
 
 `notes` reaches its level after the first whole routine with the person, with no training. `live` learns from the brain that has the
