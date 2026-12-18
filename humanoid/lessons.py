@@ -34,6 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from practice import PRACTICE, VIEW, Robots, collect, pack, slopes, think
+from words import SURE
 
 ARMS = {"notes": "patient", "live": "patient", "live_late": "patient", "show": "shows", "show_rough": "shows roughly"}  # the person
 TICK = 0.2                               # seconds of one moment
@@ -49,7 +50,7 @@ def quiet(text: str) -> str:
 def label(out: np.ndarray) -> np.ndarray:
     """The output of a brain as the label of a sample: each yes or no as 1 or 0, the heading with the length 1."""
     y = out.astype(np.float32).copy()
-    y[[0, 1, 9]] = y[[0, 1, 9]] > 0
+    y[[0, 1, 9]] = y[[0, 1, 9]] > (0, 0, SURE)  # as `brain.command` reads them
     y[9] *= y[1]                         # no press without a hand
     size = np.linalg.norm(y[4:6])
     y[4:6] = y[4:6] / size if size > 1e-6 else (1, 0)

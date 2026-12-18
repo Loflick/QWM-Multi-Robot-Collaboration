@@ -9,7 +9,7 @@ import numpy as np
 import torch
 from transformers import AutoModelForImageTextToText, AutoTokenizer
 
-from words import Act
+from words import Act, SURE
 
 HIGH, WIDE, PATCH, MERGE = 384, 320, 16, 2  # the picture of `routine.Eyes`
 PICTURE = "<|vision_start|>" + "<|image_pad|>" * ((HIGH // PATCH // MERGE) * (WIDE // PATCH // MERGE)) + "<|vision_end|>"
@@ -35,7 +35,7 @@ def command(out: np.ndarray, here: np.ndarray, yaw: float) -> Act:
     """The opposite of `numbers`, for the output of the brain."""
     face = out[4:6] / np.linalg.norm(out[4:6]) if np.linalg.norm(out[4:6]) > 1e-6 else np.array([1.0, 0.0])
     hand = (*(turn(out[6:8], yaw) + here), float(out[8] + 0.9)) if out[1] > 0 else None
-    return Act(tuple(turn(out[2:4], yaw) + here), bool(out[0] > 0), tuple(turn(face, yaw)), hand, bool(hand and out[9] > 0))
+    return Act(tuple(turn(out[2:4], yaw) + here), bool(out[0] > 0), tuple(turn(face, yaw)), hand, bool(hand and out[9] > SURE))
 
 
 class Patches(torch.nn.Module):

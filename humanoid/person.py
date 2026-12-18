@@ -25,7 +25,7 @@ LISTEN = 0.1      # seconds from the end of a word to its text
 SETTLE = 0.8      # seconds that the person watches the hand after a word
 STALL = 20.0      # seconds without a new word or a touch: the person says "step back" and starts again
 WAIT, WRONG = 2, 1.2  # a patient person: seconds that the robot stands; metres to a wrong board that the robot faces
-LIMIT = 60.0      # seconds without a touch: the attempt ends
+LIMIT = 120.0     # seconds without a touch: the attempt ends. A second try of a step that fails takes about 40 s
 
 
 class Person:

@@ -71,6 +71,33 @@ def test_a_press_moves_the_hand_ahead_and_the_end_of_the_press_takes_it_back():
     assert hand[1] < 0.1
 
 
+def test_a_push_waits_for_a_palm_on_its_line_and_for_a_body_that_is_still():
+    act = Act(face=(0.0, 2.0), hand=(1.0, 0.0, 0.9), press=True)
+    for palm, body in ((np.array([1.05, 0.0, 0.9]), Body()), (np.array([1.0, 0.0, 0.9]), Body(speed=(0.4, 0.0)))):
+        legs = Legs()
+        for _ in range(50):
+            _, (_, hand) = legs(act, body, palm)
+        assert hand == pytest.approx((1.0, 0.0, 0.9))
+
+
+def test_a_push_keeps_its_line_when_the_command_changes_for_a_moment():
+    legs, palm = Legs(), np.array([1.0, 0.0, 0.9])
+    for _ in range(25):
+        legs(Act(face=(0.0, 1.0), hand=(1.0, 0.0, 0.9), press=True), Body(), palm)
+    _, (_, hand) = legs(Act(face=(0.0, 1.0), hand=(1.07, 0.0, 0.85)), Body(), palm)     # no press, and another place
+    assert hand[[0, 2]] == pytest.approx((1.0, 0.9)) and 0.03 < hand[1] < 0.05           # back on the line, not sideways
+    _, (_, hand) = legs(Act(face=(0.0, 1.0), hand=(1.07, 0.0, 0.85), press=True), Body(), palm)
+    assert hand[[0, 2]] == pytest.approx((1.0, 0.9)) and hand[1] > 0.045                 # the same push goes on
+
+
+def test_a_palm_that_leaves_the_line_of_a_push_goes_back():
+    legs, act = Legs(), Act(face=(0.0, 1.0), hand=(1.0, 0.0, 0.9), press=True)
+    for _ in range(25):
+        _, (_, before) = legs(act, Body(), np.array([1.0, 0.0, 0.9]))
+    _, (_, after) = legs(act, Body(), np.array([1.05, 0.04, 0.9]))
+    assert after[1] < before[1]
+
+
 def test_the_legs_walk_to_a_far_place_step_to_a_near_place_and_stand_at_the_place():
     legs = Legs()
     assert [legs(Act(place), Body(), np.zeros(3))[0].mode for place in ((2.0, 0.0), (0.3, 0.0), (0.03, 0.0), None)] == \
@@ -106,7 +133,9 @@ def test_a_command_in_the_frame_of_the_body_and_back():
     from brain import command, numbers
     act = Act((0.9, 0.1), True, (0.0, 1.0), (1.0, 2.0, 1.1), True)
     here, yaw = np.array([0.5, -0.3]), 0.7
-    back = command(numbers(act, here, yaw), here, yaw)
+    out = numbers(act, here, yaw)
+    out[[0, 1, 9]] = 20 * out[[0, 1, 9]] - 10    # a label is 0 or 1, and the brain gives a sure yes as a large number
+    back = command(out, here, yaw)
     assert back.low and back.press and np.allclose([*back.place, *back.face, *back.hand], [*act.place, *act.face, *act.hand], atol=1e-5)
     far = numbers(Act((30.5, -0.3)), here, 0.0)
     assert np.allclose(far[2:4], (1.0, 0.0)) and not numbers(Act(), here, yaw)[:4].any()

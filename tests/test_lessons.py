@@ -25,7 +25,7 @@ def test_the_quiet_text_has_no_note_and_no_words():
 
 
 def test_a_label_has_whole_flags_and_a_heading_of_length_one():
-    y = label(np.array([-2.0, 3.0, 0.4, -0.2, 3.0, 4.0, 0.3, 0.1, 0.2, 0.5]))
+    y = label(np.array([-2.0, 3.0, 0.4, -0.2, 3.0, 4.0, 0.3, 0.1, 0.2, 2.5]))
     assert list(y[[0, 1, 9]]) == [0, 1, 1] and np.allclose(y[4:6], (0.6, 0.8)) and np.allclose(y[2:4], (0.4, -0.2))
 
 
@@ -111,3 +111,8 @@ def test_the_table_counts_a_second_of_control_at_its_cost(tmp_path):
     assert points(rows, 2.0) == [(7.0, 0.25), (15.0, 10 / 12)]
     assert reached(points(rows, 2.0), 0.8) == 15.0
     assert reached(points(rows, 1.0), 0.9) is None
+
+
+def test_a_press_that_is_not_sure_is_no_press():
+    y = label(np.array([-2.0, 3.0, 0.4, -0.2, 3.0, 4.0, 0.3, 0.1, 0.2, 1.5]))
+    assert list(y[[0, 1, 9]]) == [0, 1, 0]

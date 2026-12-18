@@ -29,6 +29,9 @@ HOVER, AHEAD, THROUGH = 0.14, 0.04, 0.10  # metres: hand in front of the board; 
 
 HAND_SPEED = 0.2                         # metres for each second
 PRESS_SPEED = 0.1                        # metres for each second: the hand of a press
+SURE = 2.0                               # a press counts above this output of the brain. Between 0 and 2 the brain is
+                                         # not sure, and such a press is often too early
+ARRIVED, ASIDE = 0.03, 0.04              # metres between the palm and the line of a push: a push starts; a push goes back
 NEAR, STAY, DOWN = 0.04, 0.10, 0.12      # metres from the place: a walking robot stops; a standing robot stays; a squatting
 #                                          robot stays. `obey` moves the hand to the board only inside STAY
 
@@ -118,7 +121,7 @@ class Legs:
     """
 
     def __init__(self):
-        self.gait, self.move, self.face, self.hand, self.depth = "stand", None, None, None, 0.0
+        self.gait, self.move, self.face, self.hand, self.depth, self.line = "stand", None, None, None, 0.0, None
 
     def _gait(self, act: Act, d: mujoco.MjData) -> tuple[str, tuple[float, float]]:
         here, speed, height = d.qpos[:2], d.qvel[:2], d.qpos[2]
@@ -144,6 +147,30 @@ class Legs:
         way = gap if fast else ahead
         return ("walk" if fast else "step"), tuple(way / np.linalg.norm(way))
 
+    def _push(self, act: Act, d: mujoco.MjData, palm: np.ndarray) -> np.ndarray:
+        """Return the aim of the hand. A push is a motion of the body, not a place that the command names.
+
+        The command says only that the robot must push. The body starts the push when it stands still and the palm is on
+        the line through the place of the hand. It keeps that line until the hand is back: a command that changes for a
+        moment does not move the hand sideways. A palm that leaves the line goes back and does not touch.
+        """
+        ahead = np.array([*act.face, 0.0]) / np.hypot(*act.face)
+        if self.line is None:
+            off = palm - np.array(act.hand)
+            still = self.gait in ("stand", "squat") and np.linalg.norm(d.qvel[:2]) < 0.15 and abs(d.qvel[2]) < 0.05
+            on_line = np.linalg.norm(off - (off @ ahead) * ahead) < ARRIVED and abs(off @ ahead) < 0.10
+            if not (act.press and still and on_line):
+                return np.array(act.hand)
+            self.line = (np.array(act.hand), ahead)
+        start, ahead = self.line
+        off = palm - start
+        forward = act.press and np.linalg.norm(off - (off @ ahead) * ahead) < ASIDE
+        self.depth = min(self.depth + PRESS_SPEED / HZ, HOVER + THROUGH) if forward else self.depth - HAND_SPEED / HZ
+        if self.depth <= 0:
+            self.depth, self.line = 0.0, None
+            return np.array(act.hand)
+        return start + self.depth * ahead
+
     def __call__(self, act: Act, d: mujoco.MjData, palm: np.ndarray) -> tuple[Command, tuple | None]:
         self.gait, move = self._gait(act, d)
         mode, speed, height = GAITS[self.gait]
@@ -155,13 +182,9 @@ class Legs:
             self.face = act.face
         command = Command(mode, self.move or (0.0, 0.0), self.face, speed, height)
         if act.hand is None:
-            self.hand, self.depth = None, 0.0
+            self.hand, self.depth, self.line = None, 0.0, None
             return command, None
-        # A press is a motion of the body, not a place that the command names: the place of a press is some centimetres
-        # behind the board, and a command with an error of that size does not press at all.
-        self.depth = min(self.depth + PRESS_SPEED / HZ, HOVER + THROUGH) if act.press else 0.0
-        ahead = np.array([*act.face, 0.0]) / np.hypot(*act.face)
-        aim = np.array(act.hand) + self.depth * ahead
+        aim = self._push(act, d, palm)
         way = aim - (palm if self.hand is None else self.hand)
         limit = np.inf if self.move else HAND_SPEED / HZ
         self.hand = aim - way * max(0.0, 1 - limit / max(np.linalg.norm(way), 1e-9))
@@ -221,6 +244,5 @@ def _touch(wish: Wish, w: World, d: mujoco.MjData, palm: np.ndarray) -> Act:
             return Act(tuple(place), True, face, tuple(w.off_board(color, left - 0.20, 0.05, max(front - 0.10, 0.25))))
         if low or far > STAY or np.linalg.norm(d.qvel[:2]) > 0.15:
             return Act(tuple(place), low, face, ready)
-    side, up, gap = w.on_board(color, palm)
-    pushing = wish.push and np.hypot(side - wish.left, up - wish.up) < 0.06 and gap < HOVER + 0.05
-    return Act(tuple(place), low, face, tuple(w.off_board(color, wish.left, wish.up, HOVER)), pushing)
+    # The body starts the push when the palm is at the place (`Legs._push`).
+    return Act(tuple(place), low, face, tuple(w.off_board(color, wish.left, wish.up, HOVER)), wish.push)
