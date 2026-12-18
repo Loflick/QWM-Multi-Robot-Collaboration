@@ -27,10 +27,10 @@ import numpy as np
 from PIL import Image
 
 from check_sonic import Robot
-from person import LIMIT, Person
+from person import LIMIT, STALL, Person
 from routine import Eyes, World
 from sonic import HZ, Sonic
-from words import AMOUNT, TICK, WAYS, Legs, Wish, Word, heading, meaning, obey, speak
+from words import AMOUNT, LINE, TICK, WAYS, Legs, Wish, Word, heading, meaning, obey, speak
 
 PART = 16                                # samples in the memory of the GPU at one time
 THREADS = ThreadPoolExecutor(4)          # for the pictures of a batch
@@ -63,6 +63,7 @@ class Attempt:
         self.alone, self.shows, self.rough = person == "none", person.startswith("shows"), person == "shows roughly"
         self.takes: float | None = None  # the time at which the person who shows has the control, in the present step
         self.shown, self.error = False, np.zeros(3)  # the person has the control now; its error in this step
+        self.back, self.tried = False, 0.0  # the person who shows steps the robot back; the start of its present try
         self.notes = [*map(self._note, self.w.order), self._said([Word("home")])] if notes is True else list(notes or [])
         self.eyes = Eyes(self.w.m, around=view == "around")
         self.heard: list[Word] = []      # since the last touch, with the text that the hearing gives
@@ -141,7 +142,17 @@ class Attempt:
         self.shown = self.takes is not None and d.time >= self.takes
         color = self.w.order[at] if at < len(self.w.order) else "mat"
         spot = self.w.spot.get(color, np.zeros(2)) + self.error[:2]
-        act = obey(Wish(color, float(spot[0]), float(spot[1]), push=color != "mat"), self.w, d, palm)
+        wish = Wish(color, float(spot[0]), float(spot[1]), push=color != "mat")
+        if self.shown and color != "mat":
+            # A push that does not land: the person steps the robot back and comes again, as a person who talks says "step back".
+            near = min(np.linalg.norm(c[:2] - d.qpos[:2]) for c in self.w.centre.values())
+            if self.back and near >= LINE - 0.1:
+                self.back, self.tried = False, d.time
+            elif not self.back and d.time > max(self.tried, self.takes) + STALL + 10:
+                self.back = True
+            if self.back:
+                wish = Wish()
+        act = obey(wish, self.w, d, palm)
         self.teacher = replace(act, face=tuple(turn(act.face, self.error[2])))
         return self.eyes(d), self.text(), self.state(), numbers(self.teacher, d.qpos[:2], heading(d))
 
@@ -160,7 +171,7 @@ class Attempt:
             self.talk = self.heard
             self.touched, self.heard, self.since = [*self.touched, self.w.last or self.w.order[self.w.at - 1]], [], d.time
             self.person.touched(d.time)
-            self.takes, self.error = None, np.zeros(3)
+            self.takes, self.error, self.back, self.tried = None, np.zeros(3), False, 0.0
         self.reason = self.w.failed or ("no touch" if d.time > self.since + LIMIT else "done" if self.w.done(d) else "")
         if self.reason == "done":
             self.talk = self.heard       # of the way home
