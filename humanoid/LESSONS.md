@@ -1,6 +1,7 @@
 # The lessons: talking against showing on the humanoid
 
-Status: design of 2026-12-17, changed on 2026-12-18 before the first lesson. No lesson has run. `PLAN.md` section 4 orders this test
+Status: design of 2026-12-17, changed on 2026-12-18. The first lessons ran on 2026-12-18 (section 9). They are for the design and do
+not count. `PLAN.md` section 4 orders this test
 and has its gate. The task is in `ROUTINE.md`. The code is `lessons.py`, with the arms `notes`, `live`, `live_late`, `show`, and
 `show_rough`. The arm `after` has no code yet.
 
@@ -148,6 +149,59 @@ about 7 hours. The measurement of the first lesson replaces this estimate.
 Munish decided on 2026-12-18 to compare two views of the robot ("I guess we can A/B test 360 view vs only forward."). `--view ahead`
 makes the strip of the picture black, in the practice and in the lessons. The robot then sees 90 degrees ahead, and it has no memory.
 A second brain practises with this view, and both brains are measured on the same scenes.
+
+## 9. The first lessons (2026-12-18)
+
+Weights: practice 9 (`ROUTINE.md` section 5.9). One lesson is 30 minutes of human time in one room. After each 5 minutes the silent
+robot tries 12 times from other starts. The numbers are the share of whole routines alone.
+
+### 9.1 The robot with notes
+
+| room | 0 min | 5 | 11 | 18 | 21 | 28 | 33 | attempts | words |
+|---|---|---|---|---|---|---|---|---|---|
+| 900 | 0% | 58% | 75% | 75% | 83% | 50% | 67% | 11 | 134 |
+| 901 | 0% | 50% | 75% | 42% | 58% | 50% | 75% | 10 | 124 |
+| 902 | 0% | 58% | 0% | 67% | 0% | 17% | 67% | 12 | 99 |
+
+The first talk through a routine takes 5 minutes and about 49 words, and the silent robot then does one half of the routines. It does
+not get steady after that. Three causes:
+
+- In rooms 900 and 901 the robot failed 53 of 144 attempts alone after the first lesson, and 45 of these were a step with no touch. The
+  same step fails again and again in one room. A trace shows the cause: the robot can stop up to 10 cm from its place and stay
+  (`words.STAY`). From there the arm reaches the board only just, and the exact program changes between "push" and "get ready". A
+  limit of 6 cm made the exact program a little worse (34 and 32 of 36), so it is not in the code.
+- When the person steps in, the new note takes the place of the old one. A new note can be worse.
+- One bad note for an early step fails all 12 attempts (room 902, 0% two times).
+
+These three lessons ran before the person got the rule of section 9.3.
+
+### 9.2 The robot that the person shows
+
+Room 900, one training step for each 4 kept moments: 0% at each test in 31.5 minutes of human time, of which the person had the control
+for 15.7 minutes (14 attempts, 1102 training steps). The robot goes to a board and touches it, but 6 to 13 cm beside the spot, or it
+does not touch. The loss stayed at 0.4 to 0.7. This lesson had the fault of section 9.3, so it is not a fair result yet.
+
+### 9.3 Faults of the design that the first lessons showed
+
+1. The patient person did not help a robot that moves and does not get on: it does not stand, and it does not face a wrong board. Two
+   attempts of the first lesson with live training had no word in 120 s. The person now also steps in after 30 s of one step
+   (`person.SLOW`).
+2. After a wrong touch alone the samples of the step say "stand". When the person taught the step again, the new labels came on top of
+   them, and the two disagree in the same places. A step that is taught again now drops its "stand" samples.
+3. The robots that train saw each moment of a lesson about 4 times. The practice needed far more. `--ratio 1` gives four times as many
+   training steps; its first lessons run now.
+4. The first lesson with live training (before fix 1) had 0 of 12 at 10 and at 15 minutes. After one routine the robot went to the right
+   first board and pushed at its middle. It learns the board before the spot, and a touch beside the spot ends the attempt.
+
+### 9.4 What this means for the plan
+
+- `live` gets its labels from the brain that has the notes (section 3.2). So `live` can be as good as `notes` and not better, and
+  rule 1 of section 5 ends the claim about training in this task by design. The comparison that can go both ways is speech against
+  showing: `notes` against `show`.
+- The goal "80% of whole routines alone" is at the ceiling of the task. The exact program does 33 of 36 with notes, and one hard step
+  in a room holds a robot under 80%. A measure by steps, or a lower goal, shows the learning better. Munish decides.
+- The training of a lesson costs time on the GPU that the measure does not count. The paper must name the training steps for each
+  minute of human time.
 
 ## 8. Open, for Munish and Logan
 
