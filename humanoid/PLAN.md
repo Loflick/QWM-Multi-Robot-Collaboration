@@ -5,7 +5,7 @@ Status: accepted by Munish on 2026-12-16 ("The hypothesis makes sense."), with o
 section 8 lists what they found.
 
 Munish gave the narrative on 2026-12-16: "using human input through voice and the 'robots' visual perception it can
-be trained faster in real time and deployed consistently using this architecture model." He then added: "We need that
+be trained faster in real time and deployed consistently using this architecture model." Munish then added: "We need that
 skydive like model or functionality though."
 
 ## 1. What is taken and what is open
@@ -53,8 +53,8 @@ itself and the robot.
 The fast model must understand words such as "left" and "lower" before the first correction. It learns this from scripted
 walks with matching words. A reviewer estimates 3 to 5 days of work for it and 3 to 5 GPU hours.
 
-The commands go through a limiter: a hold of at least 0.5 s and the ranges of the training of the controller. The Unitree
-policy trained with commands that change each 10 s, so fast changes can make it fall.
+The commands go through one fixed rule of the body (`Legs` in `words.py`, `ROUTINE.md` section 5.2): a command names a place, a
+heading, a place of the hand, and a press, and the rule chooses the gait. All arms use it.
 
 ## 3a. The tasks: long and with many steps
 

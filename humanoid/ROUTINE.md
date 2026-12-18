@@ -282,7 +282,6 @@ brain of practice 8 already reads some of these notes. Practice 9 goes on from i
 - The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
   (`heard.py`, `heard.json`): 80% exact, 0.5% silent, and 15% of the color words wrong ("red" becomes "read"). The voices are
   synthetic.
-- The two failures of the last check are one wrong touch and one slow search for a spot.
 - The comparison `notes` can be strong: the order and the rough spots are easy to write down. If it is as good as the lessons, the claim
   about training falls (`PLAN.md` section 3b).
 - The room has no obstacles. The task "Writing" is not started.
