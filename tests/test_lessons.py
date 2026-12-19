@@ -113,6 +113,14 @@ def test_the_table_counts_a_second_of_control_at_its_cost(tmp_path):
     assert reached(points(rows, 1.0), 0.9) is None
 
 
+def test_the_table_counts_right_touches_when_asked():
+    rows = [{"kind": "lesson", "steps": 12},
+            {"kind": "alone", "done": 0, "of": 2, "touches": [9, 3], "human": 300.0}]
+    assert points(rows, 1.0, touches=True) == [(5.0, 0.5)]
+    with pytest.raises(SystemExit):                  # a record with no first row gives no share of touches
+        points(rows[1:], 1.0, touches=True)
+
+
 def test_a_press_that_is_not_sure_is_no_press():
     y = label(np.array([-2.0, 3.0, 0.4, -0.2, 3.0, 4.0, 0.3, 0.1, 0.2, 1.5]))
     assert list(y[[0, 1, 9]]) == [0, 1, 0]
