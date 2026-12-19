@@ -1,7 +1,7 @@
 # The lessons: talking against showing on the humanoid
 
-Status: design of 2026-12-17, changed on 2026-12-18. The first lessons ran on 2026-12-18 (section 9; the three arms in one
-room: section 9.5). They are for the design and do not count. `PLAN.md` section 4 orders this test
+Status: design of 2026-12-17, changed on 2026-12-18. The first lessons ran on 2026-12-18 (section 9; the three arms in two
+rooms: sections 9.5 and 9.6). They are for the design and do not count. `PLAN.md` section 4 orders this test
 and has its gate. The task is in `ROUTINE.md`. The code is `lessons.py`, with the arms `notes`, `live`, `live_late`, `show`, and
 `show_rough`. The arm `after` has no code yet.
 
@@ -244,5 +244,36 @@ The person of `show` had the control for 12.5 of the 32 minutes. At the cost 2 i
 - `notes` falls from 83% to 50% after 16 minutes. The causes of section 9.1 hold: the hard step of the room, and a new note that is
   worse than the old one.
 
-This is one room, and the rooms of the design do not count as a result. Room 901 runs next.
+### 9.6 The three arms in room 901
+
+The same code and settings as in section 9.5.
+
+Share of whole routines alone:
+
+| arm | 0 min | 5 to 7 | 11 to 12 | 16 to 17 | 20 to 22 | 26 to 27 | 31 to 32 | attempts | training steps |
+|---|---|---|---|---|---|---|---|---|---|
+| `notes` | 0% | 0% | 75% | 50% | 67% | 67% | 75% | 12 | 0 |
+| `live` | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 12 | 6075 |
+| `show` | 0% | 0% | 0% | 0% | 0% | 0% | 33% | 16 | 6592 |
+
+Share of right touches alone:
+
+| arm | 0 min | 5 to 7 | 11 to 12 | 16 to 17 | 20 to 22 | 26 to 27 | 31 to 32 |
+|---|---|---|---|---|---|---|---|
+| `notes` | 0% | 74% | 85% | 87% | 93% | 95% | 87% |
+| `live` | 0% | 0% | 1% | 9% | 16% | 22% | 36% |
+| `show` | 0% | 4% | 0% | 19% | 22% | 10% | 78% |
+
+The person of `show` had the control for 9.2 of the 32 minutes.
+
+- The order of the arms is the same as in room 900. The robot with notes has 74% of the touches after one talked routine of 5 minutes.
+- `show` rises late and fast in both rooms: 30% and 78% of the touches at the last test. A lesson of 30 minutes can end before the
+  robots that train reach their level. Lessons of 60 minutes for `show` and `notes` run next, in rooms 901 and 900.
+- A new fault of `live`. After a wrong touch alone at the first step, the robot learns "stand here" (section 3.3). In the next three
+  attempts the robot did not do the first step in 120 s, with the person. So the "stand" samples also stop a robot that hears words.
+  These attempts cost 6 of the 30 minutes. The cause is not traced yet.
+- A fault of the record: the words of a step that does not end with a right touch are not in the count of words. The human time is
+  right.
+
+The rooms of the design do not count as a result.
 
