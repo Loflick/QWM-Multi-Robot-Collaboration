@@ -1,7 +1,7 @@
 # The lessons: talking against showing on the humanoid
 
-Status: design of 2026-12-17, changed on 2026-12-18. The first lessons ran on 2026-12-18 (section 9; the three arms in two
-rooms: sections 9.5 and 9.6). They are for the design and do not count. `PLAN.md` section 4 orders this test
+Status: design of 2026-12-17, changed on 2026-12-18. The first lessons ran on 2026-12-18 (section 9; the summary
+is section 9.8). They are for the design and do not count. `PLAN.md` section 4 orders this test
 and has its gate. The task is in `ROUTINE.md`. The code is `lessons.py`, with the arms `notes`, `live`, `live_late`, `show`, and
 `show_rough`. The arm `after` has no code yet.
 
@@ -275,5 +275,44 @@ The person of `show` had the control for 9.2 of the 32 minutes.
 - A fault of the record: the words of a step that does not end with a right touch are not in the count of words. The human time is
   right.
 
-The rooms of the design do not count as a result.
+### 9.7 Room 902, and lessons of 60 minutes
+
+Room 902, 30 minutes, the same code and settings. Share of right touches alone, and the best share of whole routines:
+
+| arm | 0 min | 6 to 8 | 12 to 14 | 15 to 19 | 20 to 23 | 27 to 28 | 31 to 32 | best whole routines |
+|---|---|---|---|---|---|---|---|---|
+| `notes` | 0% | 83% | 74% | 73% | 93% | 66% | 82% | 92% at 20 min |
+| `live` | 0% | 1% | 1% | 1% | 2% | 1% | 1% | 0% |
+| `show` | 0% | 0% | 6% | 9% | 24% | 10% | 3% | 0% |
+
+Lessons of 60 minutes with a test after each 10 minutes (`--minutes 60 --every 10`). Share of right touches alone:
+
+| arm | room | 11 to 13 min | 20 to 23 | 30 to 32 | 40 to 41 | 51 to 53 | 61 to 62 | best whole routines |
+|---|---|---|---|---|---|---|---|---|
+| `notes` | 900 | 83% | 87% | 65% | 72% | 90% | 61% | 83% at 51 min |
+| `notes` | 901 | 72% | 83% | 92% | 83% | 78% | 63% | 67% at 32 to 52 min |
+| `show` | 900 | 0% | 22% | 29% | 28% | 41% | 12% | 8% at 53 min |
+| `show` | 901 | 15% | 6% | 17% | 21% | 62% | 15% | 25% at 52 min |
+
+### 9.8 What the first lessons say
+
+Three rooms with 30 minutes and two rooms with 60 minutes. All rooms are rooms of the design, so no number here is a result.
+
+| arm | right touches alone at the end of 30 minutes, rooms 900, 901, 902 | best whole routines in 30 minutes |
+|---|---|---|
+| `notes` | 64%, 87%, 82% | 83%, 75%, 92% |
+| `live` | 12%, 36%, 1% | 0%, 0%, 0% |
+| `show` | 30%, 78%, 3% | 0%, 33%, 0% |
+
+1. Speech that the robot keeps as notes is far ahead of showing, from the first test on. One talked routine of 5 to 7 minutes gives
+   69% to 83% of the touches alone. The robot that the person shows is under 30% in 4 of 5 lessons after 30 minutes.
+2. The training during a lesson is the weak part, for speech and for showing. `live` is not ahead of `show`. So the first prediction
+   of the hypothesis holds in these rooms only for speech with notes.
+3. More time does not help the robots that train. `show` falls back at the end of both lessons of 60 minutes.
+4. No arm is steady. `notes` is best at 10 to 30 minutes and then loses: 61% and 63% of the touches at 60 minutes.
+5. Two lessons in the same room differ much. `show` in room 901 has 78% of the touches at 32 minutes in one lesson and 17% at 30
+   minutes in the other. The test with real seeds needs more than one lesson for each room.
+
+Open causes, not traced yet: why a robot that trains falls back (the "stand" samples of section 3.3 are one candidate, section
+9.6), and why the notes get worse with more help of the person.
 
