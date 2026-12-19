@@ -1,7 +1,7 @@
 # The lessons: talking against showing on the humanoid
 
-Status: design of 2026-12-17, changed on 2026-12-18. The first lessons ran on 2026-12-18 (section 9). They are for the design and do
-not count. `PLAN.md` section 4 orders this test
+Status: design of 2026-12-17, changed on 2026-12-18. The first lessons ran on 2026-12-18 (section 9; the three arms in one
+room: section 9.5). They are for the design and do not count. `PLAN.md` section 4 orders this test
 and has its gate. The task is in `ROUTINE.md`. The code is `lessons.py`, with the arms `notes`, `live`, `live_late`, `show`, and
 `show_rough`. The arm `after` has no code yet.
 
@@ -150,6 +150,11 @@ Munish decided on 2026-12-18 to compare two views of the robot ("I guess we can 
 makes the strip of the picture black, in the practice and in the lessons. The robot then sees 90 degrees ahead, and it has no memory.
 A second brain practises with this view, and both brains are measured on the same scenes.
 
+## 8. Open, for Munish and Logan
+
+- Is the routine with hidden spots the right first task? A note can hold all of it (section 5.1).
+- Who are the real people later, and does the university have a rule for tests with people?
+
 ## 9. The first lessons (2026-12-18)
 
 Weights: practice 9 (`ROUTINE.md` section 5.9). One lesson is 30 minutes of human time in one room. After each 5 minutes the silent
@@ -175,11 +180,11 @@ not get steady after that. Three causes:
 
 These three lessons ran before the person got the rule of section 9.3.
 
-### 9.2 The robot that the person shows
+### 9.2 The first lesson of the robot that the person shows
 
 Room 900, one training step for each 4 kept moments: 0% at each test in 31.5 minutes of human time, of which the person had the control
 for 15.7 minutes (14 attempts, 1102 training steps). The robot goes to a board and touches it, but 6 to 13 cm beside the spot, or it
-does not touch. The loss stayed at 0.4 to 0.7. This lesson had the fault of section 9.3, so it is not a fair result yet.
+does not touch. The loss stayed at 0.4 to 0.7. This lesson had faults 2, 3, and 5 of section 9.3, so it is not a fair result.
 
 ### 9.3 Faults of the design that the first lessons showed
 
@@ -189,9 +194,11 @@ does not touch. The loss stayed at 0.4 to 0.7. This lesson had the fault of sect
 2. After a wrong touch alone the samples of the step say "stand". When the person taught the step again, the new labels came on top of
    them, and the two disagree in the same places. A step that is taught again now drops its "stand" samples.
 3. The robots that train saw each moment of a lesson about 4 times. The practice needed far more. `--ratio 1` gives four times as many
-   training steps; its first lessons run now.
+   training steps. The lessons of section 9.5 use it.
 4. The first lesson with live training (before fix 1) had 0 of 12 at 10 and at 15 minutes. After one routine the robot went to the right
    first board and pushed at its middle. It learns the board before the spot, and a touch beside the spot ends the attempt.
+5. The person who shows had no second try at a hard step. It pushed for 120 s and lost the attempt. It now steps the robot back after
+   30 s of one try, as the person who talks does with the words "step back".
 
 ### 9.4 What this means for the plan
 
@@ -203,7 +210,39 @@ does not touch. The loss stayed at 0.4 to 0.7. This lesson had the fault of sect
 - The training of a lesson costs time on the GPU that the measure does not count. The paper must name the training steps for each
   minute of human time.
 
-## 8. Open, for Munish and Logan
+### 9.5 The three arms in room 900, with the fixes
 
-- Is the routine with hidden spots the right first task? A note can hold all of it (section 5.1).
-- Who are the real people later, and does the university have a rule for tests with people?
+Code of commit `76f21c4`, `--ratio 1`, the same weights. `table.py --touches` gives the second number: the share of the 12 touches
+that the robot does right alone. A whole routine is all or nothing, and this count also shows a robot that learns a part.
+
+Share of whole routines alone:
+
+| arm | 0 min | 6 to 7 | 11 to 14 | 15 to 19 | 21 to 24 | 26 to 27 | 31 to 32 | attempts | words | training steps |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `notes` | 0% | 58% | 83% | 83% | 50% | 50% | 50% | 12 | 126 | 0 |
+| `live` | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 6 | 205 | 8022 |
+| `show` | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 14 | 0 | 6338 |
+
+Share of right touches alone:
+
+| arm | 0 min | 6 to 7 | 11 to 14 | 15 to 19 | 21 to 24 | 26 to 27 | 31 to 32 |
+|---|---|---|---|---|---|---|---|
+| `notes` | 0% | 69% | 93% | 85% | 68% | 71% | 64% |
+| `live` | 0% | 0% | 3% | 4% | 0% | 8% | 12% |
+| `show` | 0% | 0% | 1% | 3% | 8% | 2% | 30% |
+
+The person of `show` had the control for 12.5 of the 32 minutes. At the cost 2 its last test is at 45 minutes.
+
+- The robot with notes is far ahead of both robots that train. It reaches 83% of the whole routines after 11 minutes of human time.
+- The two robots that train do no whole routine in 30 minutes. `live` is not ahead of `show`: 12% against 30% of the touches at the
+  end. So in this room the gain of speech comes from the notes, and not from the training during the lesson.
+- The loss of `live` goes down to 0.07 to 0.11, so the brain fits the moments of the lesson. Alone, from 12 other starts, it does not
+  do the routine. Six attempts do not cover the places and headings that the robot meets alone. A note holds for each start, because
+  the practice taught the brain to obey a note from any place.
+- `live` got only 6 attempts in 30 minutes. The robot that trains acts more slowly with the person (437 s for the first routine against
+  338 s), and two attempts ended at a step with no touch.
+- `notes` falls from 83% to 50% after 16 minutes. The causes of section 9.1 hold: the hard step of the room, and a new note that is
+  worse than the old one.
+
+This is one room, and the rooms of the design do not count as a result. Room 901 runs next.
+
