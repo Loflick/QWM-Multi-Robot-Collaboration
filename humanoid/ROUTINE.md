@@ -309,14 +309,41 @@ With change 2 a wrong touch becomes a push that does not start, and with change 
 with notes are touches 6 to 12 cm beside the spot. Each number is one run of 36 scenes, and two runs of the same setting differ by up
 to 4.
 
+### 5.10 Two views: all round, and forward only (2026-12-19)
+
+Munish decided on 2026-12-18 to compare two views ("I guess we can A/B test 360 view vs only forward."). Two brains practise for 4
+hours each, from the original weights, with the code of commit `5d69101` and the same seeds. The first gets the forward camera only
+(`--view ahead`: the strip with the views to the sides and to the back is black). The second gets the view all round. Then each does
+the 36 scenes 700 to 735.
+
+| view | whole routines with speech | touches of 12, speech | whole routines with notes | touches of 12, notes |
+|---|---|---|---|---|
+| forward only | 32 of 36 | 11.4 | 29 of 36 | 10.7 |
+| all round | 32 of 36 | 11.4 | 23 of 36 | 9.6 |
+
+Checks on 12 scenes during the practice, speech and notes, at about 40, 80, 120, 160, 200, and 240 minutes:
+
+| view | 40 min | 80 | 120 | 160 | 200 | 240 |
+|---|---|---|---|---|---|---|
+| forward only | 0, 0 | 0, 0 | 5, 2 | 8, 4 | 11, 12 | 10, 6 |
+| all round | 5, 1 | 2, 0 | 10, 9 | 7, 8 | 8, 8 | 9, 9 |
+
+- The view all round gives no gain in this task. With speech the two brains are equal. With notes the brain with the forward view is
+  ahead by 6 routines of 36. Two runs of one setting differ by up to 4 (section 5.9), so this is not a clear difference.
+- The brain with the view all round starts to touch earlier in the practice (5 of 12 at 40 minutes against 0). After 4 hours the
+  difference is gone.
+- Each view has one practice and one measurement. A claim about the views needs more than one practice for each view.
+- Both brains practised with the push of section 5.9 from the start. After 4 hours they do 32 of 36 routines with speech. The
+  practice before needed 11 hours in three runs for 34 of 36.
+
 ## 6. What is open
 
 - The first lessons run with the weights of practice 9 (`LESSONS.md`).
 - The goal "80% of whole routines alone" is near the ceiling of the task: the exact program does 33 of 36 with notes. Munish decides if
   the goal stays.
-- The brain did not practise with the push of section 5.9. Its press labels now start earlier. A new practice can make it better.
-- Munish decided on 2026-12-18 to compare two views: all round, and the forward camera only ("I guess we can A/B test 360 view vs only
-  forward."). The second brain gets a black strip in place of the views to the sides and to the back. It runs after the first lessons.
+- The lessons use the weights of practice 9. The two brains of section 5.10 practised with the push of section 5.9 and are not
+  yet in a lesson.
+- The two views are equal in one practice each (section 5.10). Munish decides if the paper keeps the comparison.
 - The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
   (`heard.py`, `heard.json`): 80% exact, 0.5% silent, and 15% of the color words wrong ("red" becomes "read"). The voices are
   synthetic.

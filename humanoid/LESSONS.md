@@ -150,6 +150,9 @@ Munish decided on 2026-12-18 to compare two views of the robot ("I guess we can 
 makes the strip of the picture black, in the practice and in the lessons. The robot then sees 90 degrees ahead, and it has no memory.
 A second brain practises with this view, and both brains are measured on the same scenes.
 
+The result of 2026-12-19 is in `ROUTINE.md` section 5.10: the two views are equal with speech (32 of 36 routines each), and the
+forward view is not worse with notes (29 against 23 of 36). The lessons of section 9 use the view all round.
+
 ## 8. Open, for Munish and Logan
 
 - Is the routine with hidden spots the right first task? A note can hold all of it (section 5.1).
