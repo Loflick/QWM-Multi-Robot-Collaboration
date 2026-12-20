@@ -98,6 +98,31 @@ def test_a_palm_that_leaves_the_line_of_a_push_goes_back():
     assert after[1] < before[1]
 
 
+def test_a_push_that_does_not_land_gets_a_step_back_and_a_new_start():
+    legs, palm = Legs(), np.array([0.2, 0.3, 0.9])
+    act = Act(place=(0.0, 0.0), face=(0.0, 1.0), hand=(0.2, 0.3, 0.9), press=True)
+    for _ in range(10 * 50):
+        command, _ = legs(act, Body(), palm)
+    assert command.mode == "idle"                                   # ten seconds of pushes: the robot still stands
+    for _ in range(3 * 50):                                         # then the hand goes back, and the robot steps back
+        command, (_, hand) = legs(act, Body(), palm)
+    assert command.mode == "slow_walk" and command.move[1] < -0.9   # away from the board
+    assert hand[1] < 0.3                                            # the hand is in front of the body, not at the board
+    command, hand = legs(Act(place=(0.0, 0.0), face=(0.0, 1.0)), Body(), palm)  # a command with no hand: the arm hangs
+    assert command.mode == "slow_walk" and hand is None
+    for _ in range(50):
+        command, (_, hand) = legs(act, Body(here=(0.0, -0.5)), palm)  # at the place of the step back: the command counts again
+    assert command.move[1] > 0.9 or command.mode == "idle"
+
+
+def test_a_new_place_starts_the_count_of_the_pushes_again():
+    legs, palm = Legs(), np.array([0.2, 0.3, 0.9])
+    for place in ((0.0, 0.0), (1.0, 0.0), (0.0, 0.0)):
+        for _ in range(8 * 50):
+            command, _ = legs(Act(place=place, face=(0.0, 1.0), hand=(0.2, 0.3, 0.9), press=True), Body(here=place), palm)
+        assert command.mode == "idle"                               # no place had ten seconds of pushes in one piece
+
+
 def test_the_legs_walk_to_a_far_place_step_to_a_near_place_and_stand_at_the_place():
     legs = Legs()
     assert [legs(Act(place), Body(), np.zeros(3))[0].mode for place in ((2.0, 0.0), (0.3, 0.0), (0.03, 0.0), None)] == \

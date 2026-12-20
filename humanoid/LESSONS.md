@@ -316,6 +316,41 @@ Three rooms with 30 minutes and two rooms with 60 minutes. All rooms are rooms o
 5. Two lessons in the same room differ much. `show` in room 901 has 78% of the touches at 32 minutes in one lesson and 17% at 30
    minutes in the other. The test with real seeds needs more than one lesson for each room.
 
-Open causes, not traced yet: why a robot that trains falls back (the "stand" samples of section 3.3 are one candidate, section
-9.6), and why the notes get worse with more help of the person.
+Open causes, not traced yet: why a robot that trains falls back, and why the notes get worse with more help of the person. Two
+checks of 2026-12-19 on the records:
+
+- The "stand" samples of section 3.3 do not explain the low tests of the robots that train. Tests with a "stand" step in the memory
+  have 10% of the touches (18 tests). Tests with none have 15% (30 tests).
+- The failures of `notes` alone are mostly stalls at the same step of a room, however often the person teaches the step again
+  (section 9.9).
+
+### 9.9 The stalls of the robot with notes, and the step back of the body (2026-12-19)
+
+The count is on the tests alone of the three lessons of section 9.5 to 9.7, after the first talked routine: 216 attempts. A stall is
+an attempt that ends after 120 s with no touch. Each other failure is a touch of the right board more than 6 cm beside its spot.
+
+| lessons of `notes`, rooms 900, 901, 902 | whole routines | stalls | touches beside the spot |
+|---|---|---|---|
+| before (commit `76f21c4`) | 133 of 216 (62%) | 63 | 20 |
+| with the step back of the body (`ROUTINE.md` section 5.11) | 169 of 216 (78%) | 14 | 33 |
+
+Before, the stalls sit at few steps: step 7 in room 900 (11 of 18), steps 10 and 11 in room 901 (17 of 26), step 2 in room 902 (12 of
+19). The hand pushes and does not land, and the body does not start again.
+
+The same lessons with the step back, one lesson for each room:
+
+| room | whole routines alone at the tests | right touches alone | minutes to 80% of whole routines |
+|---|---|---|---|
+| 900 | 100, 100, 83, 67, 83, 100 % | 100, 100, 90, 81, 88, 100 % | 5.2 (before: 10.7) |
+| 901 | 92, 75, 83, 83, 75, 75 % | 94, 78, 91, 88, 96, 83 % | 5.2 (before: not reached) |
+| 902 | 75, 58, 67, 67, 58, 67 % | 90, 82, 83, 88, 78, 78 % | not reached (before: 20.1) |
+
+- The stalls fall in each room: 18 to 1, 26 to 5, 19 to 8. Room 902 keeps 5 stalls at step 2.
+- The touches beside the spot go up, most in room 902 (5 to 17). There, 14 of the 17 are touches of the blue board 6 to 7 cm beside
+  its spot, at steps 5, 7, and 10. The limit is 6 cm. So the next fault of `notes` is the accuracy of the hand at one board, not
+  a stall. The cause is not traced.
+- Two rooms reach the goal of 80% after one talked routine of about 5 minutes. Room 902 does not reach it in 30 minutes.
+- Each row is one lesson. Two lessons in the same room differ much (section 9.8), so the size of the gain is not known. The fall of
+  the stalls is the same in the three rooms.
+- The arms `live` and `show` did not run with the step back yet. The rule is part of the body, so it applies to them too.
 

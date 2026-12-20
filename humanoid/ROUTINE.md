@@ -336,6 +336,24 @@ Checks on 12 scenes during the practice, speech and notes, at about 40, 80, 120,
 - Both brains practised with the push of section 5.9 from the start. After 4 hours they do 32 of 36 routines with speech. The
   practice before needed 11 hours in three runs for 34 of 36.
 
+### 5.11 A push that does not land gets a new start (2026-12-19)
+
+The failures of the robot with notes alone are mostly stalls at one step of a room (`LESSONS.md` section 9.9). The hand pushes beside
+the board or in front of it, and the body keeps the same push until the time is over. The body rule `Legs` now counts the time of a
+push at one place. After `AGAIN` = 10 s with no end, the body takes the hand back, steps back from the place for at most `AWAY` = 8 s,
+and starts the approach again. A new place starts the count again. The rule is part of the body, as the push of section 5.9. It is
+the same for each arm and each person, and no brain learns it.
+
+| who acts, scenes 700 to 735 | whole routines with speech, before and after | whole routines with notes, before and after |
+|---|---|---|
+| the exact program | 36 and 36 | 33 and 33 |
+| the brain of practice 9 | 34 and 35 | 31 and 31 |
+
+- The rule does no harm on the scenes of the practice. It gives no gain there: the failures on these scenes are touches beside the
+  spot, not stalls.
+- The gain is in the lessons, where the robot acts alone from notes in a hard room: 14 stalls against 63 (`LESSONS.md` section 9.9).
+- The person that shows has an own step back in `practice._show`. Two rules for one fault stay until the showing arm runs again.
+
 ## 6. What is open
 
 - The first lessons run with the weights of practice 9 (`LESSONS.md`).

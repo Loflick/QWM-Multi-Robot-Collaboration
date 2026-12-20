@@ -32,6 +32,8 @@ PRESS_SPEED = 0.1                        # metres for each second: the hand of a
 SURE = 2.0                               # a press counts above this output of the brain. Between 0 and 2 the brain is
                                          # not sure, and such a press is often too early
 ARRIVED, ASIDE = 0.03, 0.04              # metres between the palm and the line of a push: a push starts; a push goes back
+AGAIN, AWAY = 10.0, 8.0                  # seconds: a robot that pushes at one place for so long and gets no new command steps
+#                                          back; the longest time of the step back
 NEAR, STAY, DOWN = 0.04, 0.10, 0.12      # metres from the place: a walking robot stops; a standing robot stays; a squatting
 #                                          robot stays. `obey` moves the hand to the board only inside STAY
 
@@ -122,6 +124,8 @@ class Legs:
 
     def __init__(self):
         self.gait, self.move, self.face, self.hand, self.depth, self.line = "stand", None, None, None, 0.0, None
+        self.spot, self.pushed, self.back, self.left = None, 0, None, 0  # the place of the present pushes; their control steps;
+        #                                                                  the place of a step back; its control steps that are left
 
     def _gait(self, act: Act, d: mujoco.MjData) -> tuple[str, tuple[float, float]]:
         here, speed, height = d.qpos[:2], d.qvel[:2], d.qpos[2]
@@ -171,7 +175,34 @@ class Legs:
             return np.array(act.hand)
         return start + self.depth * ahead
 
+    def _again(self, act: Act, d: mujoco.MjData) -> Act:
+        """Return the command that the body follows. A push that does not land gets a new start.
+
+        A touch gives a new command with another place. A robot that pushes at one place for AGAIN seconds did not touch:
+        it stands badly. It takes the hand back, steps back to the line, and the command brings it to the board again.
+        A person says "step back" for this. A robot that is alone has nobody, so the body does it.
+        """
+        ahead = np.array(act.face) / np.hypot(*act.face)
+        if self.back is not None:
+            self.left -= 1
+            if self.line is not None:                # first the hand, as `_leave` does
+                return replace(act, press=False)
+            if self.left > 0 and np.linalg.norm(self.back - d.qpos[:2]) > STAY:
+                # The hand waits in front of the body, at its height. A command with no hand lets the arm hang.
+                front = d.qpos[:2] + 0.25 * ahead + 0.20 * np.array([ahead[1], -ahead[0]])
+                return Act(tuple(self.back), face=act.face, hand=None if act.hand is None else (*front, act.hand[2]))
+            self.back = None
+        place = None if act.place is None else np.array(act.place)
+        if place is None or self.spot is None or np.linalg.norm(place - self.spot) > 0.15:
+            self.spot, self.pushed = place, 0
+        self.pushed += bool(act.press and place is not None)
+        if self.pushed <= AGAIN * HZ:
+            return act
+        self.pushed, self.back, self.left = 0, place - (LINE - 0.40) * ahead, int(AWAY * HZ)
+        return replace(act, press=False)
+
     def __call__(self, act: Act, d: mujoco.MjData, palm: np.ndarray) -> tuple[Command, tuple | None]:
+        act = self._again(act, d)
         self.gait, move = self._gait(act, d)
         mode, speed, height = GAITS[self.gait]
         if self.gait not in ("step", "walk"):
