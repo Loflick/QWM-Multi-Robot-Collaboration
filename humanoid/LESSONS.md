@@ -383,3 +383,38 @@ How the attempts alone end, all tests after the first of the three rooms:
 - Candidate cause of the stalls of `live`, not checked: each batch has samples of the practice, and in the practice a robot with no
   words and no note stands. The test alone gives no words and no note.
 
+### 9.11 Routines of 3 steps (2026-12-20)
+
+The second prediction says that the gain of speech grows with the number of steps. A first look: the lessons of section 9.10 again
+with `--steps 3`. All other settings are the same: rooms 900, 901, and 902, 30 minutes, the weights of practice 9, one lesson for
+each arm and room. The brain practised with routines of 12 steps only.
+
+| arm | room | whole routines alone at the tests, about each 5 minutes |
+|---|---|---|
+| `notes` | 900 | 83, 100, 100, 92, 92, 92 % |
+| `notes` | 901 | 92, 100, 100, 92, 100, 100 % |
+| `notes` | 902 | 92, 100, 100, 75, 67, 83 % |
+| `show` | 900 | 0, 50, 0, 75, 50, 33 % |
+| `show` | 901 | 0, 67, 42, 25, 17, 50 % |
+| `show` | 902 | 0, 0, 0, 67, 83, 58 % |
+| `live` | 900 | 8, 8, 8, 0, 0, 0 % |
+| `live` | 901 | 33, 25, 83, 17, 0, 0 % |
+| `live` | 902 | 0, 0, 0, 17, 75, 0 % |
+
+All tests alone after the first, three rooms together:
+
+| arm | 3 steps: whole routines | 3 steps: right touches | 12 steps: whole routines | 12 steps: right touches |
+|---|---|---|---|---|
+| `notes` | 199 of 216 (92%) | 96% | 169 of 216 (78%) | 88% |
+| `show` | 74 of 216 (34%) | 50% | 10 of 216 (5%) | 23% |
+| `live` | 33 of 216 (15%) | 29% | 6 of 204 (3%) | 11% |
+
+- Showing works in part with 3 steps: each room has a test with 67% or more. With 12 steps it has almost no whole routine.
+- The distance between `notes` and `show` is larger with 12 steps: 58 points of whole routines with 3 steps, 73 with 12. In right
+  touches: 46 points with 3 steps, 65 with 12. The direction agrees with the second prediction. Two numbers of steps and one lesson
+  for each are not a result. The lessons with 6 steps run next.
+- `live` learns a routine of 3 steps for a short time and loses it: 83% at 17 minutes in room 901 and 0% from 27 minutes on, 75%
+  at 25 minutes in room 902 and 0% at 31. So the training can hold a short routine. It does not stay.
+- No robot that trains is steady with 3 steps. The tests of `show` in one room go from 0% to 75% and back to 33%.
+- `live` still stands most of the time alone: 151 of 216 attempts end with no touch.
+
