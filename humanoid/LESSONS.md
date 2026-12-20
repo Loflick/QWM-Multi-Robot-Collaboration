@@ -380,8 +380,8 @@ How the attempts alone end, all tests after the first of the three rooms:
   repeat (section 9.8). One test of 12 attempts is not a result.
 - `live` uses 192 to 232 words of the person in 30 minutes and `notes` about 100. The person talks more to the robot that trains,
   because it forgets.
-- Candidate cause of the stalls of `live`, not checked: each batch has samples of the practice, and in the practice a robot with no
-  words and no note stands. The test alone gives no words and no note.
+- The samples of the practice in each batch are not the cause of the stalls of `live`. `lessons.py` removes each sample of the
+  practice that has no words and no note, so no sample teaches the robot to stand with this input. The cause is open.
 
 ### 9.11 Routines of 3 steps (2026-12-20)
 
@@ -417,4 +417,32 @@ All tests alone after the first, three rooms together:
   at 25 minutes in room 902 and 0% at 31. So the training can hold a short routine. It does not stay.
 - No robot that trains is steady with 3 steps. The tests of `show` in one room go from 0% to 75% and back to 33%.
 - `live` still stands most of the time alone: 151 of 216 attempts end with no touch.
+
+### 9.12 Routines of 6 steps (2026-12-20)
+
+The lessons of section 9.11 again with `--steps 6`. Whole routines alone at the tests, about each 5 minutes:
+
+| arm | room 900 | room 901 | room 902 |
+|---|---|---|---|
+| `notes` | 92, 100, 83, 83, 92, 92 % | 100, 75, 67, 67, 75, 75 % | 0, 83, 92, 42, 58, 83 % |
+| `show` | 0, 0, 0, 0, 0, 8 % | 0, 0, 0, 0, 42, 17 % | 0, 0, 17, 0, 0, 8 % |
+| `live` | 0, 8, 0, 17, 0, 17 % | 0, 0, 25, 0, 0, 25 % | 0, 8, 0, 0, 0, 0 % |
+
+All tests alone after the first, three rooms together, for the three numbers of steps:
+
+| arm | whole routines: 3 steps | 6 steps | 12 steps | right touches: 3 steps | 6 steps | 12 steps |
+|---|---|---|---|---|---|---|
+| `notes` | 92% | 75% | 78% | 96% | 87% | 88% |
+| `show` | 34% | 5% | 5% | 50% | 21% | 23% |
+| `live` | 15% | 6% | 3% | 29% | 15% | 11% |
+| `notes` minus `show` | 58 points | 70 | 73 | 46 points | 66 | 65 |
+
+- The distance between `notes` and `show` grows from 3 steps to 6 steps and then stays. `show` is at its floor from 6 steps on: about
+  5% of whole routines and a fifth of the touches.
+- So the second prediction holds in these lessons between 3 and 6 steps. Above 6 steps the measure cannot show a growth, because
+  one arm is at the floor. A measure that can show it needs lessons longer than 30 minutes, or numbers of steps between 3 and 6.
+- `notes` loses from 3 steps to 6 steps (92% to 75%) and not from 6 to 12. In room 902 the first test with 6 steps has 0%: the
+  first talked routine was not enough there.
+- Each cell is one lesson for each room. Second lessons of `notes` and `show` with 12 steps and with 3 steps run next, to see how much
+  two lessons of one setting differ.
 
