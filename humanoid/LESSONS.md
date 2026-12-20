@@ -354,3 +354,32 @@ The same lessons with the step back, one lesson for each room:
   the stalls is the same in the three rooms.
 - The arms `live` and `show` did not run with the step back yet. The rule is part of the body, so it applies to them too.
 
+### 9.10 The three arms with the step back (2026-12-20)
+
+`live` and `show` run again in rooms 900, 901, and 902 with the code of commit `96268b2`: 30 minutes, the weights of practice 9, one
+lesson for each room. The rows of `notes` are the rows of section 9.9.
+
+| arm | right touches alone at the end of 30 minutes, rooms 900, 901, 902 | best whole routines in 30 minutes |
+|---|---|---|
+| `notes` | 100%, 83%, 78% | 100%, 92%, 75% |
+| `live` | 0%, 10%, 10% | 0%, 0%, 33% |
+| `show` | 9%, 63%, 88% | 0%, 0%, 83% |
+
+How the attempts alone end, all tests after the first of the three rooms:
+
+| arm | attempts | whole routine | no touch in 120 s | touch of a wrong board | right board, beside its spot |
+|---|---|---|---|---|---|
+| `notes` | 216 | 169 | 14 | 0 | 33 |
+| `live` | 204 | 6 | 169 | 17 | 12 |
+| `show` | 216 | 10 | 73 | 94 | 39 |
+
+- The step back does not change the order of the arms. `notes` is far ahead. `live` and `show` stay near 0% of whole routines.
+- The three arms fail in three ways. `notes` knows the order and misses the spot by a little. `show` touches a wrong board: it does
+  not keep the order. `live` stands: 97 of its 204 attempts end with no touch at all, before the first board.
+- `show` in room 902 has 83% of whole routines at 31 minutes, after 0% in each test before. A jump of this kind in room 901 did not
+  repeat (section 9.8). One test of 12 attempts is not a result.
+- `live` uses 192 to 232 words of the person in 30 minutes and `notes` about 100. The person talks more to the robot that trains,
+  because it forgets.
+- Candidate cause of the stalls of `live`, not checked: each batch has samples of the practice, and in the practice a robot with no
+  words and no note stands. The test alone gives no words and no note.
+
