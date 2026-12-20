@@ -441,8 +441,8 @@ All tests alone after the first, three rooms together, for the three numbers of 
   5% of whole routines and a fifth of the touches.
 - So the second prediction holds in these lessons between 3 and 6 steps. Above 6 steps the measure cannot show a growth, because
   one arm is at the floor. A measure that can show it needs lessons longer than 30 minutes, or numbers of steps between 3 and 6.
-- `notes` loses from 3 steps to 6 steps (92% to 75%) and not from 6 to 12. In room 902 the first test with 6 steps has 0%: the
-  first talked routine was not enough there.
+- `notes` loses from 3 steps to 6 steps (92% to 75%) and not from 6 to 12. In room 902 the first test with 6 steps has 0% of whole
+  routines and 75% of the touches: the robot fails at the same step in each attempt until the person teaches it again.
 - Each cell is one lesson for each room. Second lessons of `notes` and `show` with 12 steps and with 3 steps run next, to see how much
   two lessons of one setting differ.
 
