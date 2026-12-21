@@ -475,3 +475,30 @@ The same for the right touches:
   is the better measure for the comparison. Munish decides the measure of the paper (section 8).
 - The order of the rooms is the same in both lessons of `notes` with 12 steps: 900 is the easy room and 902 the hard room.
 
+### 9.14 Routines of 4 and 5 steps (2026-12-21)
+
+`notes` and `show` with `--steps 4` and `--steps 5`, one lesson for each room. A room has the same boards and spots for each number of
+steps, and a shorter routine is the start of the longer one (`routine.World`). The table has all lessons with the step back of the
+body: two lessons for each room with 3 and with 12 steps, one with 4, 5, and 6 steps. Each value is over all tests alone after the
+first.
+
+| steps | `notes`: whole routines | rooms 900, 901, 902 | `show`: whole routines | rooms 900, 901, 902 | `notes`: right touches | `show`: right touches |
+|---|---|---|---|---|---|---|
+| 3 | 92% | 91, 97, 89 | 37% | 39, 38, 34 | 96% | 51% |
+| 4 | 94% | 96, 94, 90 | 28% | 33, 33, 17 | 96% | 45% |
+| 5 | 83% | 90, 74, 85 | 37% | 35, 43, 33 | 87% | 51% |
+| 6 | 75% | 90, 76, 60 | 5% | 1, 10, 4 | 87% | 21% |
+| 12 | 75% | 89, 75, 62 | 3% | 0, 1, 8 | 87% | 22% |
+
+- `show` does not fall step by step. It has about a third of the whole routines with 3, 4, and 5 steps, and almost none with 6 and
+  with 12. The fall is between 5 and 6 steps in each of the three rooms.
+- With 6 steps the robot that the person shows fails at the start of the routine: 123 of its 216 attempts alone end before the
+  second right touch, against 91 with 5 steps. So the sixth step is not what fails. The longer routine makes the first steps worse.
+  The cause is not traced.
+- `notes` falls slowly: 92% to 94% with 3 and 4 steps, 83% with 5, 75% with 6 and with 12. Room 900 stays near 90% for each number
+  of steps. The loss is in rooms 901 and 902.
+- The distance between the arms in whole routines: 55 points with 3 steps, 66 with 4, 46 with 5, 70 with 6, 72 with 12. It is not
+  a smooth growth with the number of steps. It is one step up, between 5 and 6 steps, where `show` falls.
+- The fall of `show` at 6 steps rests on one lesson for each room with 5 and with 6 steps. Second lessons of `show` with 5 and 6 steps
+  run next.
+
