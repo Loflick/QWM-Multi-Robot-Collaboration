@@ -492,8 +492,8 @@ first.
 
 - `show` does not fall step by step. It has about a third of the whole routines with 3, 4, and 5 steps, and almost none with 6 and
   with 12. The fall is between 5 and 6 steps in each of the three rooms.
-- With 6 steps the robot that the person shows fails at the start of the routine: 123 of its 216 attempts alone end before the
-  second right touch, against 91 with 5 steps. So the sixth step is not what fails. The longer routine makes the first steps worse.
+- With 6 steps the robot that the person shows fails at the start of the routine: 161 of its 216 attempts alone end before the
+  second right touch, against 95 with 5 steps. So the sixth step is not what fails. The longer routine makes the first steps worse.
   The cause is not traced.
 - `notes` falls slowly: 92% to 94% with 3 and 4 steps, 83% with 5, 75% with 6 and with 12. Room 900 stays near 90% for each number
   of steps. The loss is in rooms 901 and 902.
