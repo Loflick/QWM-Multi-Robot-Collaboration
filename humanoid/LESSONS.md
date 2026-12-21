@@ -446,3 +446,32 @@ All tests alone after the first, three rooms together, for the three numbers of 
 - Each cell is one lesson for each room. Second lessons of `notes` and `show` with 12 steps and with 3 steps run next, to see how much
   two lessons of one setting differ.
 
+### 9.13 A second lesson of each setting (2026-12-20 and 2026-12-21)
+
+`notes` and `show` run a second time in each room, with 12 steps and with 3 steps. The settings and the code are the same as in the
+first lesson. Each cell: whole routines alone over all tests after the first (72 attempts), first lesson and second lesson.
+
+| arm | steps | room 900 | room 901 | room 902 |
+|---|---|---|---|---|
+| `notes` | 12 | 89% and 89% | 81% and 69% | 65% and 60% |
+| `show` | 12 | 0% and 0% | 0% and 3% | 14% and 1% |
+| `notes` | 3 | 93% and 89% | 97% and 97% | 86% and 92% |
+| `show` | 3 | 35% and 43% | 33% and 43% | 35% and 33% |
+
+The same for the right touches:
+
+| arm | steps | room 900 | room 901 | room 902 |
+|---|---|---|---|---|
+| `notes` | 12 | 93% and 93% | 88% and 88% | 83% and 76% |
+| `show` | 12 | 8% and 17% | 35% and 31% | 27% and 14% |
+| `notes` | 3 | 94% and 90% | 99% and 99% | 95% and 97% |
+| `show` | 3 | 42% and 52% | 61% and 61% | 47% and 44% |
+
+- The mean over all tests of a lesson is steady: two lessons of one setting differ by 13 points at most, and the distance between
+  the arms is 46 points or more in each cell.
+- One test is not steady. `show` in room 902 had 83% at the last test of the first lesson and has 0% there in the second. `notes`
+  in rooms 901 and 902 has 0% at the first test of the second lesson and 67% to 92% after it.
+- So the measure "minutes to 80%" depends on single tests and moves much between two lessons. The mean over the tests of a lesson
+  is the better measure for the comparison. Munish decides the measure of the paper (section 8).
+- The order of the rooms is the same in both lessons of `notes` with 12 steps: 900 is the easy room and 902 the hard room.
+
