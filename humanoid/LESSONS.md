@@ -467,8 +467,9 @@ The same for the right touches:
 | `notes` | 3 | 94% and 90% | 99% and 99% | 95% and 97% |
 | `show` | 3 | 42% and 52% | 61% and 61% | 47% and 44% |
 
-- The mean over all tests of a lesson is steady: two lessons of one setting differ by 13 points at most, and the distance between
-  the arms is 46 points or more in each cell.
+- The mean over all tests of a lesson is steady in these lessons: two lessons of one setting differ by 13 points at most, and the
+  distance between the arms is 46 points or more in each cell. With 5 steps, two lessons of `show` differ by 27 points in one room
+  (section 9.15).
 - One test is not steady. `show` in room 902 had 83% at the last test of the first lesson and has 0% there in the second. `notes`
   in rooms 901 and 902 has 0% at the first test of the second lesson and 67% to 92% after it.
 - So the measure "minutes to 80%" depends on single tests and moves much between two lessons. The mean over the tests of a lesson
@@ -501,4 +502,19 @@ first.
   a smooth growth with the number of steps. It is one step up, between 5 and 6 steps, where `show` falls.
 - The fall of `show` at 6 steps rests on one lesson for each room with 5 and with 6 steps. Second lessons of `show` with 5 and 6 steps
   run next.
+
+### 9.15 A second lesson of `show` with 5 and with 6 steps (2026-12-21)
+
+Whole routines alone over all tests after the first, first lesson and second lesson:
+
+| steps | room 900 | room 901 | room 902 | both lessons, three rooms | right touches |
+|---|---|---|---|---|---|
+| 5 | 35% and 32% | 43% and 22% | 33% and 6% | 123 of 432 (28%) | 47% |
+| 6 | 1% and 8% | 10% and 14% | 4% and 1% | 28 of 432 (6%) | 23% |
+
+- The fall between 5 and 6 steps stays with two lessons for each room: 28% against 6% of whole routines, and 47% against 23% of
+  the touches. It is smaller than the first lessons said (37% against 5%).
+- Two lessons of `show` with 5 steps differ by 27 points in room 902 and by 21 points in room 901. So one lesson for each room is not
+  enough for an arm near its fall. The test with real seeds needs three lessons or more for each room and setting.
+- With the second lessons, `show` has 37% with 3 steps, 28% with 4 (one lesson), 28% with 5, 6% with 6, and 3% with 12.
 
