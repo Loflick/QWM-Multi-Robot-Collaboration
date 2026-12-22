@@ -354,6 +354,26 @@ the same for each arm and each person, and no brain learns it.
 - The gain is in the lessons, where the robot acts alone from notes in a hard room: 14 stalls against 63 (`LESSONS.md` section 9.9).
 - The person that shows has an own step back in `practice._show`. Two rules for one fault stay until the showing arm runs again.
 
+### 5.12 A second practice of each view (2026-12-22)
+
+The comparison of section 5.10 again: 4 hours of practice for each view from the original weights, then the 36 scenes 700 to 735.
+The code is that of commit `d05938f`, so the body has the step back of section 5.11. The first practices did not have it.
+
+| view | practice | whole routines with speech | whole routines with notes |
+|---|---|---|---|
+| forward only | first | 32 of 36 | 29 of 36 |
+| forward only | second | 31 of 36 | 26 of 36 |
+| all round | first | 32 of 36 | 23 of 36 |
+| all round | second | 29 of 36 | 22 of 36 |
+| forward only | both | 63 of 72 | 55 of 72 |
+| all round | both | 61 of 72 | 45 of 72 |
+
+- With speech the two views are equal: 63 against 61 of 72.
+- With notes the forward camera is ahead in both practices, by 6 and by 4 routines of 36. In the lessons it is ahead too (`LESSONS.md`
+  section 9.16). Two runs of one setting differ by up to 4, so two practices do not prove a gain of the forward camera.
+- In no measurement does the view all round give a gain. The strip with the views to the sides and to the back costs input and
+  gives nothing in this task. Munish decides if the paper keeps the comparison and which view the next brains get.
+
 ## 6. What is open
 
 - The first lessons run with the weights of practice 9 (`LESSONS.md`).
@@ -361,7 +381,7 @@ the same for each arm and each person, and no brain learns it.
   the goal stays.
 - The lessons use the weights of practice 9. The two brains of section 5.10 practised with the push of section 5.9 and are not
   yet in a lesson.
-- The two views are equal in one practice each (section 5.10). Munish decides if the paper keeps the comparison.
+- The view all round gives no gain in two practices for each view (section 5.12). Munish decides if the paper keeps the comparison.
 - The words of the practice are the texts that the hearing model gives for 325 sentences, each from 8 random voices with some noise
   (`heard.py`, `heard.json`): 80% exact, 0.5% silent, and 15% of the color words wrong ("red" becomes "read"). The voices are
   synthetic.
