@@ -518,3 +518,24 @@ Whole routines alone over all tests after the first, first lesson and second les
   enough for an arm near its fall. The test with real seeds needs three lessons or more for each room and setting.
 - With the second lessons, `show` has 37% with 3 steps, 28% with 4 (one lesson), 28% with 5, 6% with 6, and 3% with 12.
 
+### 9.16 The lessons with two other brains (2026-12-22)
+
+All lessons until now use the weights of practice 9. `notes` and `show` run with the two brains of `ROUTINE.md` section 5.10: 4 hours of
+practice each from the original weights, one with the forward camera only (`--view ahead`), one with the view all round. Rooms 900,
+901, and 902, 12 steps, 30 minutes, one lesson for each room. Each value is over all tests alone after the first.
+
+| brain | `notes`: whole routines | rooms 900, 901, 902 | `notes`: right touches | `show`: whole routines | `show`: right touches |
+|---|---|---|---|---|---|
+| practice 9, all round (two lessons) | 75% | 89, 75, 62 | 87% | 3% | 22% |
+| 4 hours, forward only | 82% | 90, 79, 76 | 88% | 0% | 8% |
+| 4 hours, all round | 65% | 64, 62, 69 | 84% | 0% | 9% |
+
+- The result of the lessons does not depend on one brain. With each of the three brains `notes` has 65% or more of the whole
+  routines and `show` has 3% or less.
+- The view all round gives no gain in the lessons. The brain with the forward camera only is ahead with `notes` by 17 points. On the
+  36 scenes of the practice it was ahead with notes too (29 against 23 of 36). Each view has one practice, so this is not yet a
+  claim. A second practice of each view runs next.
+- The brain with the forward camera stalls alone in 3 of 216 attempts with `notes`. The brain of 4 hours with the view all round
+  stalls in 19.
+- `show` is worse with the brains of 4 hours (8% and 9% of the touches) than with the brain of practice 9 (22%).
+
