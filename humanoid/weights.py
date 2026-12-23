@@ -44,23 +44,28 @@ def noted(text: str, notes: list[list]) -> str:
 
 
 def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], starts: list[int], guide: tuple | None = None,
-             share: float = 1.0, rng=None) -> list[dict]:
+             share: float = 1.0, rng=None, program: bool = False) -> list[dict]:
     """The robot tries alone, one attempt for each start. A moment is (picture as JPEG, text, state, output of the brain).
 
     `guide` is (teacher, its notes) for a robot that drives with other notes or with none: each moment then has, as a
     fifth part, the output of the teacher with its note for the same picture and state.
 
+    With `program` the robots have `notes`, the brain gets the quiet text, and each moment has, as its last part, the
+    command of the exact program that reads the note of the step (`practice.Attempt.look`).
+
     With `share` below 1 the driver is drawn again about each 7 s, as in `practice.collect`: the brain with the chance
-    `share`, else the teacher of the guide. At 0.7 a piece of the teacher lasts about 10 s and a piece of the brain 22 s. A brain that stops at a step then gets past it, and each
-    attempt has moments of the later steps. The touches of such an attempt are not the touches of the brain alone."""
-    if share < 1 and (guide is None or rng is None):
-        raise ValueError(f"a share of {share} for the brain needs a guide that drives the rest, and a generator")
+    `share`, else the teacher of the guide, or the exact program when there is no guide. At 0.7 a piece of the teacher
+    lasts about 10 s and a piece of the brain 22 s. A brain that stops at a step then gets past it, and each attempt has
+    moments of the later steps. The touches of such an attempt are not the touches of the brain alone. An attempt has
+    in `ours`, for each moment, if the brain drove."""
+    if share < 1 and (rng is None or not (guide or program)):
+        raise ValueError(f"a share of {share} for the brain needs a guide or the exact program for the rest, and a generator")
     todo, running, kept, done = list(starts), [None] * robots.n, [[] for _ in range(robots.n)], []
-    ours = np.ones(robots.n, dtype=bool)
+    ours, who = np.ones(robots.n, dtype=bool), [[] for _ in range(robots.n)]
     new = lambda start: (None, dict(seed=seed, steps=steps, start=start, person="none", notes=[list(n) for n in notes]))
 
     def take(i: int):
-        running[i], kept[i] = (todo.pop(0) if todo else None), []
+        running[i], kept[i], who[i] = (todo.pop(0) if todo else None), [], []
         return new(running[i]) if running[i] is not None else None
 
     answers = robots([take(i) for i in range(robots.n)])
@@ -70,17 +75,18 @@ def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], st
             if running[i] is None:
                 continue
             if answer[1]:                # the attempt ended in the last move
-                done.append(dict(start=running[i], reason=answer[1], touches=answer[2], moments=kept[i]))
+                done.append(dict(start=running[i], reason=answer[1], touches=answer[2], moments=kept[i], ours=who[i]))
                 jobs[i] = take(i)
             else:
                 busy.append(i)
-        looks = [answers[i][0][:3] for i in busy]
+        looks = [(x[0], quiet(x[1]) if program else x[1], x[2]) for x in (answers[i][0] for i in busy)]
         advice = think(guide[0], [(x[0], noted(x[1], guide[1]), x[2]) for x in looks]) if guide and busy else [None] * len(busy)
         if share < 1:
             ours = np.where(rng.random(robots.n) < 0.03, rng.random(robots.n) < share, ours)
         for i, look, out, wish in zip(busy, looks, think(brain, looks) if busy else [], advice):
-            kept[i].append((pack(look[0]), look[1], look[2], out) if wish is None else (pack(look[0]), look[1], look[2], out, wish))
-            jobs[i] = (out if ours[i] else wish, None)
+            kept[i].append((pack(look[0]), look[1], look[2], out, *(() if wish is None else (wish,)), *((answers[i][0][3],) if program else ())))
+            who[i].append(bool(ours[i]))
+            jobs[i] = (out if ours[i] else wish, None)   # with no output the exact program drives
         answers = robots(jobs)
     return sorted(done, key=lambda x: x["start"])
 
