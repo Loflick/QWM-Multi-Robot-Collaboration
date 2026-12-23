@@ -283,11 +283,14 @@ def check(robots: Robots, brain, scenes: int, notes: bool, steps: int = 12, firs
     return sorted(results, key=lambda r: r["seed"])
 
 
-def slopes(brain, rows: list[tuple]) -> tuple[float, float]:
-    """Put the gradient of one batch into the brain. Return the loss and the size of the gradient before the cut to 1."""
+def slopes(brain, rows: list[tuple], distance=None) -> tuple[float, float]:
+    """Put the gradient of one batch into the brain. Return the loss and the size of the gradient before the cut to 1.
+
+    `distance` is another loss of (outputs, goals) for each sample; with none, it is the loss of the practice."""
     import torch
     from torchvision.io import decode_jpeg
     from brain import loss
+    loss = distance or loss
     brain.zero_grad(set_to_none=True)
     total = 0.0
     for part in (rows[i:i + PART] for i in range(0, len(rows), PART)):

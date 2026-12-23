@@ -254,6 +254,63 @@ The gate of rung B fails for these versions: 0% of the reference in measure 1, a
 Rung B gives two results that stay: the place where the note acts, and the split between the coarse routine and the exact
 spot. Rung C tests if training with the same teacher and the same student-in-control data gets the exact spot.
 
+### 6.4 Rung C, first run: training gets the walk and the reach, and the press stays below its bar (2026-12-23)
+
+`consolidate.py` is rung C. The teacher is a copy of the practised brain that does not change, and it reads the note. The
+student is the same brain with the quiet input, and all its weights can change (753 million numbers). Round 0 learns from
+the moments of 16 attempts of the rehearsal. From round 1 on, the student drives 12 attempts alone before the round, the
+teacher gives its output for each moment, and each 3rd moment goes into the pool. A round has 300 steps, a batch has 32
+samples, half of them from the old practice, and the rate is 2e-5. The label of a sample is the output of the teacher
+after the bars of `lessons.label`. File `train_student_all.jsonl`.
+
+| round | steps | moments in the pool | loss of the training | loss on the moments of the teacher | whole routines alone | right touches of 432 | attempts with no touch at the end |
+|---|---|---|---|---|---|---|---|
+| start | 0 | 3,956 | | 3.21 | | | |
+| 0 | 300 | 3,956 | 0.37 | 0.53 | 0 of 36 | 0 | 23 |
+| 1 | 600 | 5,598 | 0.30 | 0.43 | 0 of 36 | 0 | 36 |
+| 2 | 900 | 8,010 | 0.23 | 0.48 | 0 of 36 | 1 | 36 |
+| 3 | 1,200 | 10,452 | 0.22 | 0.47 | 0 of 36 | 54 | 30 |
+| 4 | 1,500 | 12,503 | 0.23 | 0.49 | 0 of 36 | 81 | 29 |
+| 5 | 1,800 | 14,939 | 0.21 | 0.49 | 0 of 36 | 20 | 36 |
+
+Before the training, the brain with the note has 30 whole routines of 36, and the speech check has 33 of 36. After the
+training, the speech check has 28 of 36, and the trained brain with the note has 5 of 36. The training takes 697 seconds
+and the 60 attempts of the student with the labels of the teacher take 730 seconds. The tests take most of the 111 minutes.
+
+The gate of rung C fails for this run: no whole routine alone. The best attempt has 8 right touches of 12.
+
+Why the robot stops. A check with the saved weights compares the student with the teacher, moment by moment. Its script is
+not in the repository yet.
+
+| | moments of the teacher (1,707) | moments where the student drives (9,241) |
+|---|---|---|
+| "move" the same as the teacher | 99.3% | 100% |
+| "hand" the same | 98.4% | 99.8% |
+| "press" the same | 93.1% | 49.7% |
+| share of moments with a press: teacher, student | 14.2%, 7.9% | 56.2%, 5.9% |
+| place error, reach error | 0.06 m, 0.02 m | 0.04 m, 0.02 m |
+| press output of the student where the teacher presses, median | 2.3 | 0.6 |
+| share of these moments above the bar of 2.0 | 53% | 11% |
+| share of these moments above 0 | 77% | 65% |
+
+- The student walks to the right board and holds the hand 1 to 3 cm from the place that the teacher names. Then it stands.
+  All 12 attempts end with "no touch" after 120 seconds with the hand out.
+- In 3 of the 6 attempts that the check prints, the teacher says "press" with an output of 3 to 4, and the student has
+  an output of 1.3 or less. A press counts only above 2.0 (`words.SURE`). The student knows the moment of the press and is not sure of it.
+- In the other 3, the teacher itself is below the bar: its output is between -1.6 and 1.5, because the hand of the
+  student is 2 to 3 cm beside its place. One quarter of the moments with no press of the teacher have an output above 0.7.
+- This is a fault of the label and not of the weights. The label says "yes" above the bar and "no" below it. On the states
+  of the student the teacher stays near the bar, so like states get the two labels, and the student that learns them ends
+  between them: below the bar. The practice had no such fault, because its labels came from the exact program.
+- With 2.0 added to the press output of the student, 12 attempts have 16 right touches and not 6, and no whole routine.
+  They stop at step 2 or 3, where the reach error is 0.07 m and the press output is -3.7 against 5.2 of the teacher. The
+  student has few moments of its own at the later steps, because each attempt stops early. More rounds give these moments.
+- The trained brain with the note agrees with the teacher on the moments of the teacher (press 94.6% the same), and has
+  5 whole routines of 36. A small error in the press is enough to stop a routine of 12 touches.
+
+The second run changes one thing (`--soft`): each yes or no learns the output of the teacher itself, with no bar. An output
+beyond 6.0 on the side of the teacher costs nothing. The record of a round now has the comparison of the table above.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

@@ -26,9 +26,10 @@ import numpy as np
 
 from lessons import label, quiet
 from practice import Robots, check, collect, slopes, summary
-from weights import FIT, alone_many, rehearse, split
+from weights import FIT, alone_many, detail, rehearse, split
 
 WEIGHTS = ("all", "low", "one", "head")
+CUT = 6.0                                # a yes or no output of the teacher beyond this size counts as this size
 
 
 def low(linear, rank: int):
@@ -74,6 +75,25 @@ def learners(brain, which: str, rank: int, layer: int | None) -> list[dict]:
     return groups
 
 
+def distance(out, goal):
+    """The loss of the practice, with another measure for each yes or no of a sample of the teacher (`--soft`).
+
+    A goal has 20 numbers: the label, then the output of the teacher, or NaN for a sample of the old practice. A label
+    says yes only above a bar. On the states of the student the teacher is often just below or just above the bar, so
+    the labels of like states disagree, and the student that learns them stays below the bar and never presses. The
+    distance to the output itself has no bar. An output beyond `CUT` on the side of the teacher costs nothing."""
+    import torch
+    from brain import loss
+    yes, wish = [0, 1, 9], goal[:, 10:]
+    soft = ~wish[:, 0].isnan()
+    target = wish[:, yes].nan_to_num().clamp(-CUT, CUT)
+    gap = out[:, yes] - target
+    gap = torch.where(((target >= CUT) & (gap > 0)) | ((target <= -CUT) & (gap < 0)), torch.zeros_like(gap), gap)
+    near = torch.nn.functional.smooth_l1_loss(gap, torch.zeros_like(gap), reduction="none", beta=1.0).sum(1)
+    hard = torch.nn.functional.binary_cross_entropy_with_logits(out[:, yes], goal[:, yes], reduction="none").sum(1)
+    return loss(out, goal[:, :10]) + soft * (near - hard)
+
+
 def open_loss(brain, samples: list[tuple]) -> float:
     """The mean loss of the training on some samples, with no change of the weights."""
     import torch
@@ -114,6 +134,7 @@ def main() -> None:
     p.add_argument("--old", type=int, default=3000, help="samples of practice that go into the batches")
     p.add_argument("--tests", type=int, default=3, help="tests alone of 12 attempts after a round; 0 is none")
     p.add_argument("--test-from", type=int, default=0, help="the first round with tests alone")
+    p.add_argument("--soft", action="store_true", help="each yes or no learns the output of the teacher, not its label")
     p.add_argument("--save", action="store_true", help="keep the changed weights")
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--robots", type=int, default=6, help="for each worker")
@@ -141,7 +162,9 @@ def main() -> None:
     seed, steps, notes = kept["seed"], kept["steps"], kept["notes"]
     if a.first + a.held > len(kept["attempts"]):
         raise SystemExit(f"the rehearsal has {len(kept['attempts'])} attempts; --first {a.first} and --held {a.held} need more")
-    sample = lambda m: (m[0], quiet(m[1]), m[2], label(m[-1]))  # the last part is the output of the teacher
+    none = np.full(10, np.nan, np.float32)
+    goal = lambda out: np.concatenate([label(out), out.astype(np.float32)]) if a.soft else label(out)
+    sample = lambda m: (m[0], quiet(m[1]), m[2], goal(m[-1]))  # the last part is the output of the teacher
     rows, _, parts = split(kept["attempts"][:a.first] + kept["attempts"][-a.held:], a.held, a.every)
     pool, held = [sample(m) for m, t in zip(rows, parts) if t == FIT], [sample(m) for m, t in zip(rows, parts) if t != FIT]
     if not pool or not held:
@@ -158,6 +181,8 @@ def main() -> None:
     robots, rng, start = Robots(a.sonic, a.workers, a.robots), np.random.default_rng([seed, 5]), time.time()
     old = [x for x in collect(robots, brain, a.old, 0.7, rng, iter(range(3 * 10**8 + 1000 * seed, 4 * 10**8)))
            if not x[1].endswith("Heard: nothing.") or "Note: " in x[1]] if a.replay else []
+    if a.soft:
+        old = [(*x[:3], np.concatenate([x[3], none])) for x in old]
     groups = learners(brain, a.weights, a.rank, a.layer)
     learns = sum(q.numel() for g in groups for q in g["params"])
     optimizer = torch.optim.AdamW(groups, lr=a.rate, weight_decay=0.0 if a.weights != "all" else 0.01, fused=True)
@@ -174,6 +199,8 @@ def main() -> None:
             labelled += time.time() - began
             pool += [sample(m) for attempt in tries for m in attempt["moments"][::a.every]]
             drove += len(tries)
+            ours, wish = (torch.from_numpy(np.stack([m[k] for t in tries for m in t["moments"]])) for k in (3, 4))
+            driven = dict(touches=[t["touches"] for t in tries], **detail(ours, wish))
         brain.train()
         began, losses = time.time(), []
         for _ in range(a.steps):
@@ -181,7 +208,7 @@ def main() -> None:
                 group["lr"] = a.rate * group["times"] * min(1.0, (done + 1) / 30)
             ours = a.batch - int(a.replay * a.batch)
             batch = [pool[i] for i in rng.integers(len(pool), size=ours)] + [old[i] for i in rng.integers(len(old), size=a.batch - ours)] * bool(old)
-            value, size = slopes(brain, sorted(batch, key=lambda x: len(x[1])))
+            value, size = slopes(brain, sorted(batch, key=lambda x: len(x[1])), distance if a.soft else None)
             if not np.isfinite([value, size]).all():
                 raise FloatingPointError(f"training step {done}: loss {value}, gradient {size}. The run stops; its record is in {a.out}.")
             optimizer.step()
@@ -190,6 +217,8 @@ def main() -> None:
         spent += time.time() - began
         row = dict(kind="round", number=number, steps=done, pool=len(pool), student_attempts=drove, train_seconds=round(spent), student_seconds=round(labelled),
                    loss=round(float(np.mean(losses)), 4), open=round(open_loss(brain, held), 4), wall=round(time.time() - start))
+        if a.policy == "student" and number:
+            row["drive"] = driven        # the student of the round before, on its own states, against the teacher
         if a.tests and number >= a.test_from:
             row["quiet"] = alone_many(robots, brain, seed, steps, quiet_notes, a.tests)
         write(row)

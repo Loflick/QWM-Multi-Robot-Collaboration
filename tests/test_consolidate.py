@@ -1,0 +1,53 @@
+"""The loss of `consolidate.py --soft`. It needs no GPU and no robot."""
+import sys
+from pathlib import Path
+
+import pytest
+
+torch = pytest.importorskip("torch")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "humanoid"))
+from brain import loss  # noqa: E402
+from consolidate import CUT, distance  # noqa: E402
+from lessons import label  # noqa: E402
+
+
+def goal_of(teacher, soft: bool):
+    labels = torch.stack([torch.from_numpy(label(y.numpy())) for y in teacher])
+    return torch.cat([labels, teacher if soft else torch.full_like(teacher, float("nan"))], 1)
+
+
+def test_a_sample_of_the_old_practice_keeps_the_loss_of_the_practice():
+    torch.manual_seed(0)
+    out, teacher = torch.randn(5, 10), torch.randn(5, 10) * 3
+    goal = goal_of(teacher, soft=False)
+    assert torch.allclose(distance(out, goal), loss(out, goal[:, :10]))
+
+
+def test_the_output_of_the_teacher_itself_costs_nothing():
+    torch.manual_seed(1)
+    teacher = torch.randn(5, 10) * 2
+    teacher[:, 1] = 3.0                  # the hand is in use, so the hand counts
+    out = teacher.clone()
+    out[:, 4:6] = out[:, 4:6] / out[:, 4:6].norm(dim=1, keepdim=True)  # a label has a heading of the length 1
+    assert distance(out, goal_of(teacher, soft=True)).abs().max() < 1e-5
+
+
+def test_an_output_just_below_the_bar_of_the_press_costs_more_than_the_label_says():
+    teacher = torch.zeros(2, 10)
+    teacher[:, 1], teacher[:, 4] = 3.0, 1.0
+    teacher[0, 9], teacher[1, 9] = 4.0, 1.5          # one press above the bar, one moment just below it
+    out = teacher.clone()
+    out[:, 9] = 1.5
+    cost = distance(out, goal_of(teacher, soft=True))
+    assert cost[0] > 1.5 and cost[1] < 1e-5
+
+
+def test_an_output_beyond_the_cut_on_the_side_of_the_teacher_costs_nothing():
+    teacher = torch.zeros(2, 10)
+    teacher[:, 1], teacher[:, 4] = 3.0, 1.0
+    teacher[0, 9], teacher[1, 9] = CUT + 3, -CUT - 3
+    out = teacher.clone()
+    out[0, 9], out[1, 9] = CUT + 9, -CUT - 1
+    assert distance(out, goal_of(teacher, soft=True)).abs().max() < 1e-5
+    out[1, 9] = -CUT + 2                             # not as sure as the cut: this costs
+    assert distance(out, goal_of(teacher, soft=True))[1] > 1
