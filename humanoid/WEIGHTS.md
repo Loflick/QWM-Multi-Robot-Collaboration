@@ -138,6 +138,78 @@ brain already computes with no note. About 83% of the loss that the note removes
 by a linear solution on about 2,000 moments. This is the open loop, and the change is only at the last token. Rung B tests the
 change of the weights, which acts at each token, and the closed loop.
 
+### 6.2 Rung B in room 900: the change of one matrix holds in the open loop and fails in the closed loop (2026-12-23)
+
+The data are the data of 6.1. The change is a true change of `mlp.down_proj` of one layer, so it acts at each token. The term
+that keeps other inputs is the covariance of the keys at each token, from 600 moments of the practice in other rooms.
+
+First scan, open loop (14 layers, 3 strengths; file `scan_900_12_first.json`). "Other" is the loss on moments of other rooms
+against their own labels. It is 0.23 with no change.
+
+| layer | strength | loss against the teacher (3.14 with no change) | other (0.23 with no change) |
+|---|---|---|---|
+| 12 | 1 | 2.09 | 0.23 |
+| 13 | 1 | 1.63 | 0.27 |
+| 14 | 1 | 0.86 | 0.97 |
+| 17 | 1 | 0.71 | 0.86 |
+| 21 | 1 | 0.56 | 0.85 |
+| 21 | 10 | 0.82 | 0.38 |
+| 23 | 1 | 0.54 | 1.20 |
+
+- The change learns the routine from layer 14 on, as the patching of 6.1 says.
+- At the strength that learns the routine, the loss on other rooms is four times the loss with no change.
+
+First closed loop (layer 21, strength 1; file `edit_900_12_first.json`):
+
+| | with no change | with the change |
+|---|---|---|
+| Open loop: loss against the teacher | 3.14 | 0.56 |
+| Whole routines alone with the quiet input | 0 of 12 (31 of 36 with notes) | 0 of 36, and no touch in 35 attempts |
+| Whole routines with speech on the scenes 700 to 735 | 35 of 36 | 12 of 36 |
+
+The gate of rung B fails for this version on both measures. This is the second failure of the table of section 5: the change
+holds in the open loop and fails in the closed loop. It is also the third: the change destroys other skills. The job stopped
+after this setting, because the three settings that were left were weaker versions of the same change.
+
+Two reviews of the code came before the next run (one for the truth of the measures, one for the memory and the failure
+paths). Their findings changed the measures from here on:
+
+- The last 8 attempts of the rehearsal have two parts. The first 4 choose between settings ("choose"), and the last 4 give
+  the number of the record ("report"). Before, the same moments did both.
+- The moments of other rooms come from two stores with rooms of their own: one gives the covariance, the other tests what
+  the change keeps. Before, both halves came from the same 12 robots in the same rooms, so the test was too kind. Each 8th
+  moment is kept, for more rooms and more steps in the same number of moments.
+- The term that keeps other inputs has a second part: the covariance of the keys at the last token, with its own weight
+  ("last"). The output is read at the last token, and the first term has about 120 picture tokens for each last token.
+- The closed loop has a start number of its own for the record (`--first`). The reference with the quiet input has 36
+  attempts, and the speech check runs two times with no change, which gives the noise of this measure.
+- The record of a run has the seconds of the rehearsal, of the teacher, and of the practice in other rooms.
+- A job stops before a decode that leaves less than 10 GiB of main memory, and it does not write over a record.
+
+Second scan, open loop, with these measures (files `scan_900_12_single.json`, `scan_900_12_together.json`). With no change
+the loss against the teacher is 3.04 (choose) and 3.26 (report), and the loss on other rooms is 0.20.
+
+| layers | strength | last | choose | report | other (0.20 with no change) |
+|---|---|---|---|---|---|
+| 21 | 1 | 0 | 0.49 | 0.62 | 0.54 |
+| 21 | 1 | 10 | 0.55 | 0.69 | 0.27 |
+| 21 | 1 | 100 | 0.57 | 0.71 | 0.26 |
+| 21 | 10 | 10 | 0.91 | 1.08 | 0.21 |
+| 17 | 1 | 10 | 0.75 | 0.83 | 0.25 |
+| 14, 17, 21 | 1 | 0 | 0.33 | 0.42 | 0.84 |
+| 14, 17, 21 | 1 | 10 | 0.35 | 0.44 | 0.41 |
+| 14, 17, 21 | 1 | 100 | 0.36 | 0.45 | 0.40 |
+| 14, 17, 21 | 10 | 10 | 0.58 | 0.60 | 0.32 |
+
+- The term for the last token removes most of the damage to other rooms for a small price: with one layer, 0.54 falls to
+  0.27 and the loss against the teacher rises from 0.62 to 0.69.
+- Three layers together learn more of the routine than one layer (0.44 against 0.69), with more damage (0.41 against 0.27).
+  Each layer fits what the layers before it leave.
+- The solution of one layer takes 20 to 25 seconds, and that of three layers 60 seconds. The teacher needs 21 seconds for its
+  states. No gradient step is used.
+
+The open loop does not say if the robot does the routine. Section 6.3 has the closed loop with the student in control.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

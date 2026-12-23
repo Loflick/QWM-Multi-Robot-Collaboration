@@ -1,0 +1,207 @@
+"""Training with the memory as the teacher (`WEIGHTS.md` rung C).
+
+The teacher is the practised brain with the note of the step in its input. The student is the same brain with the quiet
+input. The student learns the output of the teacher. The record has what each round costs and what the student then does.
+
+  --weights all    each text layer, the state layer, and the output layer, as in the first lessons
+  --weights low    a low-rank change beside each MLP matrix; the first weights do not learn
+  --weights one    the output matrix of the MLP of one layer (--layer)
+  --weights head   the state layer and the output layer
+
+  --policy teacher  the samples are the moments of the rehearsal, in which the teacher drives
+  --policy student  after the first round the student drives with the quiet input, and the teacher gives the label of
+                    each moment that the student visits
+
+Usage: consolidate.py --sonic <folder> --model <folder> --load <weights> --data <rehearsal of weights.py> --out <folder>
+It needs MUJOCO_GL=egl and a GPU with 25 GiB free.
+"""
+import argparse
+import copy
+import json
+import pickle
+import time
+from pathlib import Path
+
+import numpy as np
+
+from lessons import label, quiet
+from practice import Robots, check, collect, slopes, summary
+from weights import FIT, alone_many, rehearse, split
+
+WEIGHTS = ("all", "low", "one", "head")
+
+
+def low(linear, rank: int):
+    """A linear layer with a low-rank change beside it. The layer itself does not learn. The change starts at zero."""
+    import torch
+
+    class Low(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.base = linear.requires_grad_(False)
+            self.down = torch.nn.Parameter(torch.randn(rank, linear.in_features) / linear.in_features ** 0.5)
+            self.up = torch.nn.Parameter(torch.zeros(linear.out_features, rank))
+
+        def forward(self, x):
+            return self.base(x) + 2.0 * torch.nn.functional.linear(torch.nn.functional.linear(x, self.down), self.up)
+
+    return Low().to(linear.weight.device)
+
+
+def learners(brain, which: str, rank: int, layer: int | None) -> list[dict]:
+    """Set what learns. Return the groups for the optimizer: `times` is the factor of the learning rate of a group."""
+    for q in brain.parameters():
+        q.requires_grad_(False)
+    layers = brain.body.language_model.layers
+    new = [*brain.state.parameters(), *brain.head.parameters()]
+    if which == "all":
+        body = [q for q in brain.body.language_model.parameters()]
+        groups = [dict(params=body, times=1), dict(params=new, times=5)]
+    elif which == "low":
+        for block in layers:
+            for name in ("gate_proj", "up_proj", "down_proj"):
+                setattr(block.mlp, name, low(getattr(block.mlp, name), rank))
+        groups = [dict(params=[q for block in layers for n, q in block.mlp.named_parameters() if n.endswith((".down", ".up"))], times=1)]
+    elif which == "one":
+        if layer is None or not 0 <= layer < len(layers):
+            raise SystemExit(f"--weights one needs --layer from 0 to {len(layers) - 1}")
+        groups = [dict(params=[layers[layer].mlp.down_proj.weight], times=1)]
+    else:
+        groups = [dict(params=new, times=1)]
+    for group in groups:
+        for q in group["params"]:
+            q.requires_grad_(True)
+    return groups
+
+
+def open_loss(brain, samples: list[tuple]) -> float:
+    """The mean loss of the training on some samples, with no change of the weights."""
+    import torch
+    from torchvision.io import decode_jpeg
+    from brain import loss
+    brain.eval()
+    total = 0.0
+    with torch.inference_mode(), torch.autocast("cuda", torch.bfloat16):
+        for i in range(0, len(samples), 16):
+            part = sorted(samples[i:i + 16], key=lambda x: len(x[1]))
+            shots = torch.stack([decode_jpeg(torch.frombuffer(bytearray(x[0]), dtype=torch.uint8)) for x in part]).cuda()
+            states, goals = (torch.from_numpy(np.stack([x[k] for x in part])).cuda() for k in (2, 3))
+            total += loss(brain(shots, [x[1] for x in part], states).float(), goals).sum().item()
+    return total / len(samples)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--sonic", type=Path, required=True)
+    p.add_argument("--model", type=Path, required=True)
+    p.add_argument("--load", type=Path, required=True, help="the weights of the practice")
+    p.add_argument("--data", type=Path, required=True, help="a rehearsal of weights.py")
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--name", required=True, help="of this run, for its record")
+    p.add_argument("--weights", choices=WEIGHTS, default="all")
+    p.add_argument("--rank", type=int, default=4)
+    p.add_argument("--layer", type=int)
+    p.add_argument("--policy", choices=("teacher", "student"), default="teacher")
+    p.add_argument("--first", type=int, default=16, help="attempts of the rehearsal that give the first samples")
+    p.add_argument("--more", type=int, default=12, help="--policy student: attempts of the student in each later round")
+    p.add_argument("--held", type=int, default=8, help="the last attempts of the rehearsal test the open loop")
+    p.add_argument("--every", type=int, default=3, help="use each n-th moment of an attempt")
+    p.add_argument("--rounds", type=int, default=6)
+    p.add_argument("--steps", type=int, default=300, help="training steps of one round")
+    p.add_argument("--batch", type=int, default=32)
+    p.add_argument("--rate", type=float, default=2e-5)
+    p.add_argument("--replay", type=float, default=0.5, help="share of a batch that is old practice")
+    p.add_argument("--old", type=int, default=3000, help="samples of practice that go into the batches")
+    p.add_argument("--tests", type=int, default=3, help="tests alone of 12 attempts after a round; 0 is none")
+    p.add_argument("--test-from", type=int, default=0, help="the first round with tests alone")
+    p.add_argument("--save", action="store_true", help="keep the changed weights")
+    p.add_argument("--workers", type=int, default=2)
+    p.add_argument("--robots", type=int, default=6, help="for each worker")
+    a = p.parse_args()
+    for path in (a.load, a.data):
+        if not path.is_file():
+            raise SystemExit(f"no file at {path}")
+    if not 0 <= a.replay < 1:
+        raise SystemExit(f"--replay is {a.replay}; it must be from 0 to less than 1")
+    if min(a.batch, a.steps, a.every, a.rounds) < 1:
+        raise SystemExit("--batch, --steps, --every, and --rounds must be 1 or more. Nothing ran.")
+    if (a.out / f"{a.name}.jsonl").exists():
+        raise SystemExit(f"a record {a.name}.jsonl exists in {a.out}. Use another --name. Nothing ran.")
+    import torch
+    from brain import Brain
+    free, total = (x / 2**30 for x in torch.cuda.mem_get_info())
+    if free < 25:
+        raise SystemExit(f"only {free:.1f} GiB of GPU memory is free; this training needs 25. Nothing ran.")
+    torch.cuda.set_per_process_memory_fraction(22 / total)
+    torch.manual_seed(0)
+    brain = Brain(a.model).cuda()
+    brain.load_state_dict(torch.load(a.load, weights_only=True, map_location="cpu"))
+    teacher = copy.deepcopy(brain).eval().requires_grad_(False)
+    kept = pickle.loads(a.data.read_bytes())
+    seed, steps, notes = kept["seed"], kept["steps"], kept["notes"]
+    if a.first + a.held > len(kept["attempts"]):
+        raise SystemExit(f"the rehearsal has {len(kept['attempts'])} attempts; --first {a.first} and --held {a.held} need more")
+    sample = lambda m: (m[0], quiet(m[1]), m[2], label(m[-1]))  # the last part is the output of the teacher
+    rows, _, parts = split(kept["attempts"][:a.first] + kept["attempts"][-a.held:], a.held, a.every)
+    pool, held = [sample(m) for m, t in zip(rows, parts) if t == FIT], [sample(m) for m, t in zip(rows, parts) if t != FIT]
+    if not pool or not held:
+        raise SystemExit(f"{len(pool)} moments to learn from and {len(held)} to test: both must be more than 0. Nothing ran.")
+    a.out.mkdir(parents=True, exist_ok=True)
+    record = (a.out / f"{a.name}.jsonl").open("x")   # a record of this name stays: the open fails when it exists
+
+    def write(row: dict) -> None:
+        record.write(json.dumps(row) + "\n")
+        record.flush()
+        print(json.dumps(row)[:400], flush=True)
+
+    write(dict(kind="run", **{k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}, seed=seed, room_steps=steps))
+    robots, rng, start = Robots(a.sonic, a.workers, a.robots), np.random.default_rng([seed, 5]), time.time()
+    old = [x for x in collect(robots, brain, a.old, 0.7, rng, iter(range(3 * 10**8 + 1000 * seed, 4 * 10**8)))
+           if not x[1].endswith("Heard: nothing.") or "Note: " in x[1]] if a.replay else []
+    groups = learners(brain, a.weights, a.rank, a.layer)
+    learns = sum(q.numel() for g in groups for q in g["params"])
+    optimizer = torch.optim.AdamW(groups, lr=a.rate, weight_decay=0.0 if a.weights != "all" else 0.01, fused=True)
+    brain.body.activation_checkpointing_enable()  # less memory for about 40% more time (`practice.py`)
+    quiet_notes = [[] for _ in range(steps + 1)]
+    write(dict(kind="start", learns=learns, pool=len(pool), held=len(held), old=len(old), open=round(open_loss(brain, held), 4),
+               with_notes=alone_many(robots, teacher, seed, steps, notes, a.tests) if a.tests else None,
+               speech=summary(check(robots, teacher, 36, False, first=700), False)))
+    done, drove, spent, labelled = 0, 0, 0.0, 0.0
+    for number in range(a.rounds):
+        if a.policy == "student" and number:
+            began = time.time()
+            tries = rehearse(robots, brain, seed, steps, quiet_notes, list(range(1000 * number, 1000 * number + a.more)), (teacher, notes))
+            labelled += time.time() - began
+            pool += [sample(m) for attempt in tries for m in attempt["moments"][::a.every]]
+            drove += len(tries)
+        brain.train()
+        began, losses = time.time(), []
+        for _ in range(a.steps):
+            for group in optimizer.param_groups:
+                group["lr"] = a.rate * group["times"] * min(1.0, (done + 1) / 30)
+            ours = a.batch - int(a.replay * a.batch)
+            batch = [pool[i] for i in rng.integers(len(pool), size=ours)] + [old[i] for i in rng.integers(len(old), size=a.batch - ours)] * bool(old)
+            value, size = slopes(brain, sorted(batch, key=lambda x: len(x[1])))
+            if not np.isfinite([value, size]).all():
+                raise FloatingPointError(f"training step {done}: loss {value}, gradient {size}. The run stops; its record is in {a.out}.")
+            optimizer.step()
+            losses.append(value)
+            done += 1
+        spent += time.time() - began
+        row = dict(kind="round", number=number, steps=done, pool=len(pool), student_attempts=drove, train_seconds=round(spent), student_seconds=round(labelled),
+                   loss=round(float(np.mean(losses)), 4), open=round(open_loss(brain, held), 4), wall=round(time.time() - start))
+        if a.tests and number >= a.test_from:
+            row["quiet"] = alone_many(robots, brain, seed, steps, quiet_notes, a.tests)
+        write(row)
+    if a.save:                           # before the last tests: a failure of a test does not lose the training
+        part = a.out / f"{a.name}.pt.part"
+        torch.save({k: v for k, v in brain.state_dict().items() if not k.startswith("body.visual")}, part)
+        part.replace(a.out / f"{a.name}.pt")
+    write(dict(kind="end", speech=summary(check(robots, brain, 36, False, first=700), False),
+               with_notes=alone_many(robots, brain, seed, steps, notes, a.tests) if a.tests else None, wall=round(time.time() - start)))
+    robots.close()
+    record.close()
+
+
+if __name__ == "__main__":
+    main()
