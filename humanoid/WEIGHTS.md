@@ -551,6 +551,72 @@ has both. It is running (file `train_program_share.jsonl`, 12 rounds, tests afte
 The plain training is also the cheap first step for the curve of C1: the same training with more attempts of the teacher,
 and with more steps.
 
+### 6.9 The labels of the exact program on the states of the student: 17, then 23 of 36 whole routines alone (2026-12-23)
+
+Item 1 of the queue after 6.7. `--policy student --soft --share 0.7 --labels program`, 12 rounds of 300 steps, file
+`train_program_share.jsonl`. Round 0 learns from the 16 attempts of the rehearsal. From round 1 the student and the teacher
+share the control of 12 attempts in each round, as in run 3. The one change from run 3 is the goal of a sample: the command
+of the exact program at that moment, and not the output of the teacher. The student gets the quiet text. The training takes
+1,475 seconds, the 132 attempts take 2,127 seconds, and the run with its two sets of tests takes 7,858 seconds.
+
+| Student | steps | whole routines alone | right touches of 432 | no touch | wrong touch | brain with the note | speech in other scenes |
+|---|---|---|---|---|---|---|---|
+| labels of the program, the student shares the control | 1,800 | **17 of 36** | 308 | 3 | 16 | 20 of 36 | 30 of 36 |
+| the same run | 3,600 | **23 of 36** | 332 | 2 | 11 | 13 of 36 | 23 of 36 |
+| run 3: outputs of the teacher, the student shares the control | 1,800 | 1 of 36 | 219 | 28 | 7 | 4 of 36 | 18 of 36 |
+| plain training on 16 attempts of the teacher (6.8) | 1,800 | 4 of 36 | 136 | 4 | 28 | 32 of 36 | 29 of 36 |
+| the unchanged brain (start of runs 1 to 4) | 0 | no test | | | | 30, 31 of 36 | 32, 33 of 36 |
+
+Touches in the 12 attempts with shared control, rounds 1 to 11: 45, 34, 30, 74, 62, 87, 112, 108, 112, 139, 67 of 144. The
+pool has 28,052 moments at the end. Run 3 had 17,000 moments after half as many rounds: the attempts of this run stop less.
+
+What the failures are (the step of a failure is its touches plus 1):
+
+- **After 1,800 steps, alone, 19 failures.** 7 touch blue at step 5, where white is due; 5 of them are a clean touch of the
+  blue board. 5 touch blue at step 10, where blue is due, 7 to 10 cm beside its spot. 4 touch the board that is due, 6 to
+  10 cm beside its spot (steps 1, 2, 3, 11). 3 end with no touch at step 7.
+- **After 3,600 steps, alone, 13 failures.** No failure is a touch of a board that is not due. 11 touch the board that is due,
+  6 to 11 cm beside its spot (5 at step 5, 2 at step 11, and one each at steps 1 to 4). 2 end with no touch (steps 4, 8).
+- **The brain with the note.** Each wrong touch is on the board that is due, 6 to 25 cm beside its spot: 16 after 1,800 steps,
+  20 after 3,600 steps. 3 attempts end with no touch after 3,600 steps.
+
+Readings:
+
+- The stops go away. 3 and 2 attempts of 36 end with no touch, against 28 in run 3. This fits 6.7: the program gives a way
+  out at the place where the output of the teacher says "hold".
+- After 3,600 steps the student has the order of the 12 boards with no note: no failure is an order error. What it lacks is
+  the last centimetres of the hidden spot. The allowed error is 6 cm, and most wrong touches are 6 to 8 cm beside the spot.
+- The routine in the weights costs the other two skills. The brain with the note goes from 30 or 31 to 20 and then to 13 whole
+  routines, and it fails by the same few centimetres. The speech check holds after 1,800 steps (30) and falls after 3,600
+  steps (23; the noise of this check is at least 3). No sample of this run has a note, and the old practice has no goal
+  that holds the first outputs (`--keep` is off).
+
+Against the rule of 6.5: the "no" case is out, since the labels of the program give more than 4 of 36. The "yes" case is not
+shown. After 1,800 steps the three numbers of the rule hold in this one run (17 is more than half of 31; plain training has 4;
+the speech loses 2 or 3). The rule asks for a frozen recipe, three repeats, starts and scenes that no run used, and two more
+rooms. After 3,600 steps the speech loses 9 or 10, which is more than the rule allows.
+
+Limits of this result:
+
+- It is one run in one room. The simulation does not repeat exactly (6.7), and the tests use the starts and scenes that the
+  runs before also used.
+- The teacher of this run is the exact program. It reads the note of the step and the true state of the simulator. The notes
+  are the exact notes from the true spots, not the notes of a real lesson (rung D4). Whether such a teacher is acceptable for
+  the claim is a decision of the authors.
+- The comparison with plain training is not at equal data. This run has 132 more attempts, and the plain training of 6.8 has
+  the outputs of the teacher as goals, not the commands of the program. The next run closes this gap.
+
+The queue from here, one GPU job at a time:
+
+1. **The teacher drives each attempt** (`--share 0 --labels program`, file `train_program_teacher_drives.jsonl`, running). The
+   attempts, the steps, and the labels are the same; only the states differ. It shows whether the states of the student
+   matter, or whether the labels of the program and more attempts are enough. `--share 0` is a new value of the option.
+2. **The same recipe with `--keep`**, to hold the speech and the brain with the note.
+3. **Plain training at equal data**: `--share 0` with the outputs of the teacher as goals.
+4. **The frozen recipe**: three repeats with unused starts and scenes (`--repeat`, `--starts`, `--scenes`), then two more rooms
+   of the design, and `elsewhere.py` on the saved student.
+5. **Where the change is** (`moved.py` on the saved student, then a cut of the change by layer and by direction).
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

@@ -159,7 +159,8 @@ def main() -> None:
     p.add_argument("--tests", type=int, default=3, help="tests alone of 12 attempts after a round; 0 is none")
     p.add_argument("--test-from", type=int, default=0, help="the first round with tests alone")
     p.add_argument("--share", type=float, default=1.0, help="chance that the student drives a piece of its attempts; the "
-                   "driver is drawn again about each 7 s, and the teacher drives the other pieces")
+                   "driver is drawn again about each 7 s, and the teacher drives the other pieces. At 0 the teacher drives each "
+                   "moment: the comparison with the same attempts, steps, and labels on the states of the teacher")
     p.add_argument("--keep", action="store_true", help="the old practice learns the output of the unchanged brain, and its "
                    "quiet samples stay in; needs --soft")
     p.add_argument("--test-each", type=int, default=1, help="the tests run after each so many rounds, and after the last")
@@ -183,8 +184,8 @@ def main() -> None:
     for path in (a.load, a.data):
         if not path.is_file():
             raise SystemExit(f"no file at {path}")
-    if not 0 < a.share <= 1:
-        raise SystemExit(f"--share is {a.share}; it must be above 0 and at most 1")
+    if not 0 <= a.share <= 1:
+        raise SystemExit(f"--share is {a.share}; it must be from 0 to 1")
     if a.test_each < 1:
         raise SystemExit(f"--test-each is {a.test_each}; it must be 1 or more")
     if a.keep and not a.soft:
@@ -193,8 +194,8 @@ def main() -> None:
         raise SystemExit("--labels program needs --policy student: the rehearsal has no command of the program. Nothing ran.")
     if (a.labels == "program" or a.own) and a.rounds < 2:
         raise SystemExit("--labels program and --own act from the second round on, and --rounds is 1. Nothing ran.")
-    if a.own and (a.share == 1 or a.policy != "student"):
-        raise SystemExit("--own needs --policy student and --share below 1: else the student drives each moment. Nothing ran.")
+    if a.own and (not 0 < a.share < 1 or a.policy != "student"):
+        raise SystemExit("--own needs --policy student and --share between 0 and 1: else one driver has each moment. Nothing ran.")
     if any(word in a.key for word in ("Step", "Heard:", "Note:")):
         raise SystemExit(f"--key is {a.key!r}; it must not have 'Step', 'Heard:', or 'Note:', which the texts use. Nothing ran.")
     key = a.key.strip() + " " if a.key.strip() else ""
