@@ -257,7 +257,8 @@ spot. Rung C tests if training with the same teacher and the same student-in-con
 ### 6.4 Rung C, first run: training gets the walk and the reach, and the press stays below its bar (2026-12-23)
 
 `consolidate.py` is rung C. The teacher is a copy of the practised brain that does not change, and it reads the note. The
-student is the same brain with the quiet input, and all its weights can change (753 million numbers). Round 0 learns from
+student is the same brain with the quiet input. Its text layers, its state layer, and its output layer can change (753
+million numbers). Its picture layers do not change. Round 0 learns from
 the moments of 16 attempts of the rehearsal. From round 1 on, the student drives 12 attempts alone before the round, the
 teacher gives its output for each moment, and each 3rd moment goes into the pool. A round has 300 steps, a batch has 32
 samples, half of them from the old practice, and the rate is 2e-5. The label of a sample is the output of the teacher
@@ -277,7 +278,7 @@ Before the training, the brain with the note has 30 whole routines of 36, and th
 training, the speech check has 28 of 36, and the trained brain with the note has 5 of 36. The training takes 697 seconds
 and the 60 attempts of the student with the labels of the teacher take 730 seconds. The tests take most of the 111 minutes.
 
-The gate of rung C fails for this run: no whole routine alone. The best attempt has 8 right touches of 12.
+The run is far from the reference of measure 1: no whole routine alone. The best attempt has 8 right touches of 12.
 
 Why the robot stops. A check with the saved weights compares the student with the teacher, moment by moment. Its script is
 not in the repository yet.
@@ -309,7 +310,8 @@ not in the repository yet.
   5 whole routines of 36. A small error in the press is enough to stop a routine of 12 touches.
 
 The second run changes one thing (`--soft`): each yes or no learns the output of the teacher itself, with no bar. An output
-beyond 6.0 on the side of the teacher costs nothing. The record of a round now has the comparison of the table above for the
+beyond 6.0 on the side of the teacher costs nothing. This goal also has more weight than the label: for an output that is on
+the right side of the bar and not as far as the teacher, the pull is up to 20 times as strong. The record of a round now has the comparison of the table above for the
 12 attempts that the student drives before the round. File `train_student_soft.jsonl`.
 
 | before round | right touches in the 12 attempts of the student | place error | reach error | share of moments with a press: teacher, student |
@@ -333,8 +335,8 @@ seconds and the attempts of the student 744 seconds.
 
 Two changes follow, one for each fault, and each is one run:
 
-- `--share 0.7`: in the attempts for the pool, the student drives 70% of the time, in pieces of about 7 seconds, and the
-  teacher drives the rest. This is the mix of the two drivers of the practice, with the brain that reads the note in the
+- `--share 0.7`: in the attempts for the pool, the driver is drawn again about each 7 seconds: the student with a chance
+  of 70%, else the teacher. A piece of the teacher lasts about 10 seconds, and a piece of the student about 22. This is the mix of the two drivers of the practice, with the brain that reads the note in the
   place of the exact program. An attempt then gets past the step where the student stops. The tests stay with the student
   alone.
 - `--keep`: each sample of the old practice has the output of the unchanged brain as its goal, and the quiet samples stay
@@ -353,13 +355,39 @@ Each run has 1,800 steps, 60 attempts for the pool, and about 700 seconds of tra
 744, and 969 seconds.
 
 - The mixed control helps: the student alone makes half of all touches, and 8 attempts stop at touch 10 or 11. One attempt
-  is a whole routine. The gate of rung C still fails.
+  is a whole routine. The reference of 30 of 36 is far.
 - 28 attempts end with no touch. The student still stands at some steps, most often after touch 5, 6, or 11.
 - The damage to the speech in other scenes grows with the success in the room: 5, 10, and 15 routines lost. The two checks
   before a training give 31 and 33 of 36 for the same brain, so a difference of 2 is noise.
 
 The fourth run adds `--keep` and has 12 rounds, with the tests after round 5 and round 11. The test after round 5 compares
 with run 3 and shows what `--keep` does. The test after round 11 shows what more rounds do.
+
+Two reviews of these runs (one of the code, one of the method, each with the order to refute) find no wrong number in the
+record. They find these limits. Each limit holds for runs 1 to 4.
+
+- Each option has one run. The speech check of the same brain gives 31 to 33 of 36, and the right touches of run 1 go from
+  54 to 81 to 20 in three rounds. A difference between two runs is not yet a result. The 432 touches are not 432 trials: an
+  attempt ends at its first fault, so a test has 36 trials.
+- The options were chosen on the same 36 starts and the same 36 scenes. No number here is a number of the record. The
+  options `--starts`, `--scenes`, and `--repeat` give other starts, scenes, and draws for it.
+- Two runs differ in more than the named option: `--share` and `--keep` also change which samples each batch draws.
+- The goal of `--soft` for the press does not have the rule "no press without a hand" of the label.
+- The notes of the rehearsal are the exact notes. A program writes them from the true spots (`practice.exact_notes`). The
+  teacher is then a brain with the answer in its input. "No human time" is true for the training and not for the notes.
+- The brain with the note after the training (4 to 8 of 36) is in no measure of section 3. It is a loss too.
+- The speech check has speech in each step. No test has the quiet input in another room, so no test shows if the routine
+  of room 900 now runs in each room.
+
+Controls that the reviews name, in the order of their worth for the time:
+
+1. `--policy teacher` with the same steps: plain training on the moments of the teacher. Without it, "the student in
+   control" has no comparison.
+2. The labels of the exact program on the states of the student, in the place of the outputs of the teacher. This is the
+   best teacher that this room can have. It shows if the limit is the teacher or the student.
+3. The saved weights in other rooms, with the quiet input and with the notes of these rooms. Tests only.
+4. `--share 0.7` with only the moments of the student in the pool. This tells the wider cover from more data of the teacher.
+5. After the choice of one set of options: repeats with other draws, other starts, and other rooms.
 
 ## 7. Work of other people
 

@@ -50,8 +50,8 @@ def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], st
     `guide` is (teacher, its notes) for a robot that drives with other notes or with none: each moment then has, as a
     fifth part, the output of the teacher with its note for the same picture and state.
 
-    With `share` below 1 the brain drives this share of the time, in pieces of about 7 s, and the teacher of the guide
-    drives the rest, as the two drivers of `practice.collect`. A brain that stops at a step then gets past it, and each
+    With `share` below 1 the driver is drawn again about each 7 s, as in `practice.collect`: the brain with the chance
+    `share`, else the teacher of the guide. At 0.7 a piece of the teacher lasts about 10 s and a piece of the brain 22 s. A brain that stops at a step then gets past it, and each
     attempt has moments of the later steps. The touches of such an attempt are not the touches of the brain alone."""
     if share < 1 and (guide is None or rng is None):
         raise ValueError(f"a share of {share} for the brain needs a guide that drives the rest, and a generator")

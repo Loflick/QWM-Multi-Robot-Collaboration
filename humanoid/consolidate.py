@@ -134,11 +134,15 @@ def main() -> None:
     p.add_argument("--old", type=int, default=3000, help="samples of practice that go into the batches")
     p.add_argument("--tests", type=int, default=3, help="tests alone of 12 attempts after a round; 0 is none")
     p.add_argument("--test-from", type=int, default=0, help="the first round with tests alone")
-    p.add_argument("--share", type=float, default=1.0, help="share of the time in which the student drives its attempts; "
-                   "the teacher drives the rest in pieces of about 7 s")
+    p.add_argument("--share", type=float, default=1.0, help="chance that the student drives a piece of its attempts; the "
+                   "driver is drawn again about each 7 s, and the teacher drives the other pieces")
     p.add_argument("--keep", action="store_true", help="the old practice learns the output of the unchanged brain, and its "
                    "quiet samples stay in; needs --soft")
     p.add_argument("--test-each", type=int, default=1, help="the tests run after each so many rounds, and after the last")
+    p.add_argument("--starts", type=int, default=10**6, help="first start of the tests alone; the choice of a setting uses "
+                   "the default, and a number of the record needs another value")
+    p.add_argument("--scenes", type=int, default=700, help="first scene of the check with speech")
+    p.add_argument("--repeat", type=int, default=0, help="number of the repeat: other draws of the batches and of the drivers")
     p.add_argument("--soft", action="store_true", help="each yes or no learns the output of the teacher, not its label")
     p.add_argument("--save", action="store_true", help="keep the changed weights")
     p.add_argument("--workers", type=int, default=2)
@@ -165,7 +169,7 @@ def main() -> None:
     if free < 25:
         raise SystemExit(f"only {free:.1f} GiB of GPU memory is free; this training needs 25. Nothing ran.")
     torch.cuda.set_per_process_memory_fraction(22 / total)
-    torch.manual_seed(0)
+    torch.manual_seed(a.repeat)
     brain = Brain(a.model).cuda()
     brain.load_state_dict(torch.load(a.load, weights_only=True, map_location="cpu"))
     teacher = copy.deepcopy(brain).eval().requires_grad_(False)
@@ -189,7 +193,7 @@ def main() -> None:
         print(json.dumps(row)[:400], flush=True)
 
     write(dict(kind="run", **{k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}, seed=seed, room_steps=steps))
-    robots, rng, start = Robots(a.sonic, a.workers, a.robots), np.random.default_rng([seed, 5]), time.time()
+    robots, rng, start = Robots(a.sonic, a.workers, a.robots), np.random.default_rng([seed, 5] + [a.repeat] * bool(a.repeat)), time.time()
     old = collect(robots, brain, a.old, 0.7, rng, iter(range(3 * 10**8 + 1000 * seed, 4 * 10**8))) if a.replay else []
     if a.keep and old:
         # The goal is the output of the unchanged brain, also for a quiet sample with no note: in another room the
@@ -201,14 +205,16 @@ def main() -> None:
         old = [x for x in old if not x[1].endswith("Heard: nothing.") or "Note: " in x[1]]
         if a.soft:
             old = [(*x[:3], np.concatenate([x[3], none])) for x in old]
+    if a.replay and not old:
+        raise SystemExit(f"--replay is {a.replay} and no sample of the old practice is left. Use a larger --old or --replay 0.")
     groups = learners(brain, a.weights, a.rank, a.layer)
     learns = sum(q.numel() for g in groups for q in g["params"])
     optimizer = torch.optim.AdamW(groups, lr=a.rate, weight_decay=0.0 if a.weights != "all" else 0.01, fused=True)
     brain.body.activation_checkpointing_enable()  # less memory for about 40% more time (`practice.py`)
     quiet_notes = [[] for _ in range(steps + 1)]
     write(dict(kind="start", learns=learns, pool=len(pool), held=len(held), old=len(old), open=round(open_loss(brain, held), 4),
-               with_notes=alone_many(robots, teacher, seed, steps, notes, a.tests) if a.tests else None,
-               speech=summary(check(robots, teacher, 36, False, first=700), False)))
+               with_notes=alone_many(robots, teacher, seed, steps, notes, a.tests, a.starts) if a.tests else None,
+               speech=summary(check(robots, teacher, 36, False, first=a.scenes), False)))
     done, drove, spent, labelled = 0, 0, 0.0, 0.0
     for number in range(a.rounds):
         if a.policy == "student" and number:
@@ -237,17 +243,20 @@ def main() -> None:
         row = dict(kind="round", number=number, steps=done, pool=len(pool), student_attempts=drove, train_seconds=round(spent), student_seconds=round(labelled),
                    loss=round(float(np.mean(losses)), 4), open=round(open_loss(brain, held), 4), wall=round(time.time() - start))
         if a.policy == "student" and number:
-            row["drive"] = driven        # the student of the round before, on its own states, against the teacher
+            # The student of the round before against the teacher, on the moments of the attempts for the pool. With
+            # --share below 1 the teacher drives a part of them, and the touches are not touches of the student alone.
+            row["drive"] = driven
         if a.tests and number >= a.test_from and ((number + 1) % a.test_each == 0 or number == a.rounds - 1):
-            row["quiet"] = alone_many(robots, brain, seed, steps, quiet_notes, a.tests)
-            row["speech"] = summary(check(robots, brain, 36, False, first=700), False)
+            row["quiet"] = alone_many(robots, brain, seed, steps, quiet_notes, a.tests, a.starts)
+            row["speech"] = summary(check(robots, brain, 36, False, first=a.scenes), False)
+            row["with_notes"] = alone_many(robots, brain, seed, steps, notes, a.tests, a.starts)
         write(row)
     if a.save:                           # before the last tests: a failure of a test does not lose the training
         part = a.out / f"{a.name}.pt.part"
         torch.save({k: v for k, v in brain.state_dict().items() if not k.startswith("body.visual")}, part)
         part.replace(a.out / f"{a.name}.pt")
-    write(dict(kind="end", speech=summary(check(robots, brain, 36, False, first=700), False),
-               with_notes=alone_many(robots, brain, seed, steps, notes, a.tests) if a.tests else None, wall=round(time.time() - start)))
+    write(dict(kind="end", speech=summary(check(robots, brain, 36, False, first=a.scenes), False),
+               with_notes=alone_many(robots, brain, seed, steps, notes, a.tests, a.starts) if a.tests else None, wall=round(time.time() - start)))
     robots.close()
     record.close()
 
