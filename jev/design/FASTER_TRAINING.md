@@ -274,3 +274,48 @@ steps. And a gain of `learn` can come from the mark alone, with no use of the la
   before `end` on average, and before both in at least 3 of the 4 seeds.
 - If no arm meets the gate, the label work on Deliver stops.
 - The labels are draft labels of the exact written tests. No model gives a label here.
+
+## 12. Result of the follow-up (runs of Logan, 2026-12-18; scored on 2026-12-22)
+
+Logan ran the 16 trainings on the second machine. The record of the runs is on branch `jev-logan` in
+`jev/workshop/results/faster_training_followup/` (`REPORT.md`, one `train_belief.jsonl` for each training).
+That report has the versions and the times and no scoring. This section scores the runs with the measures of
+section 5. Each training has 40 evaluations, one each 500 steps.
+
+| Measure | Arm | Seed 3 | Seed 4 | Seed 5 | Seed 6 | Mean |
+|---|---|---|---|---|---|---|
+| Main: steps until 4 evaluations in a row have a mean of 0.90 | `none` | 12,500 | 12,000 | 20,000 | 14,500 | 14,750 |
+| | `end` | 12,000 | 13,000 | 14,500 | 12,000 | 12,875 |
+| | `learn` | 13,500 | 11,000 | 11,000 | 12,000 | 11,875 |
+| | `learnall` | 11,000 | 10,000 | 11,500 | 10,000 | 10,625 |
+| Second: mean evaluation success over 20,000 steps | `none` | 0.728 | 0.743 | 0.704 | 0.739 | 0.729 |
+| | `end` | 0.716 | 0.753 | 0.727 | 0.742 | 0.735 |
+| | `learn` | 0.724 | 0.754 | 0.729 | 0.744 | 0.738 |
+| | `learnall` | 0.753 | 0.765 | 0.752 | 0.761 | 0.758 |
+| Third: minutes of the clock to the main level | `none` | 45 | 44 | 73 | 54 | 54 |
+| | `end` | 44 | 48 | 149 | 44 | 71 |
+| | `learn` | 49 | 40 | 43 | 46 | 44 |
+| | `learnall` | 40 | 37 | 44 | 36 | 39 |
+
+- `learnall` meets the gate of section 11. It is 4,125 steps before `none` and 2,250 steps before `end` on
+  average, and it is before both in 4 of the 4 seeds. The gate needs 1,500 steps and 3 seeds.
+- `learn` does not meet the gate. It is 2,875 steps before `none` and only 1,000 steps before `end`, and in
+  seed 3 it is behind both.
+- `learnall` has the highest mean success in each seed and the fewest minutes in three of the four seeds.
+- The control `end` is 1,875 steps before `none` on average. A part of the gain comes from the failure mark
+  alone. The part that needs the label is the 2,250 steps between `end` and `learnall`.
+
+Limits of this result:
+
+- `none` reaches the level in seed 5 only at the last evaluation. Without seed 5, `learnall` is 2,667 steps
+  before `none` and 2,000 steps before `end`. The gate still holds.
+- The reading depends on the measure. The first single evaluation at 0.90 comes at 10,625 steps for `none`
+  and at 9,625 steps for `learnall`. That gain of 1,000 steps does not meet the gate. Section 5 set the main
+  measure before the runs, so the main measure decides.
+- The 149 minutes of `end` in seed 5 are most likely a pause of the machine and not a cost of the arm.
+- One task (Deliver), one body (`reach`), four seeds, and draft labels of the exact written tests. No model
+  gives a label in these runs. The audit of `LABELS.md` section 12.4 is not on the branch.
+
+The gate says that the label work on Deliver continues. The next step of this direction is a decision of
+Munish and Logan: more seeds and a second task for `learnall`, or labels of a model in place of the exact
+tests.
