@@ -626,6 +626,53 @@ The queue from here, one GPU job at a time:
    of the design, and `elsewhere.py` on the saved student.
 5. **Where the change is** (`moved.py` on the saved student, then a cut of the change by layer and by direction).
 
+### 6.10 The same labels on the states of the teacher: 6, then 10 of 36. The states of the student matter (2026-12-23)
+
+Item 1 of the queue of 6.9. `--policy student --soft --share 0 --labels program`, file `train_program_teacher_drives.jsonl`.
+The attempts (132), the steps, the labels of the program, and the tests are those of 6.9. The one change: the teacher drives
+each moment of each attempt. The training takes 1,436 seconds and the attempts take 2,431 seconds. The pool has 35,475
+moments at the end, more than in 6.9, because the attempts of the teacher are whole (115 to 144 touches of 144 in a round).
+
+| Labels of the program, 132 attempts | steps | whole routines alone | right touches of 432 | no touch | wrong touch | brain with the note | speech in other scenes |
+|---|---|---|---|---|---|---|---|
+| the teacher drives each attempt | 1,800 | 6 of 36 | 174 | 18 | 12 | 11 of 36 | 25 of 36 |
+| the teacher drives each attempt | 3,600 | 10 of 36 | 151 | 0 | 26 | 18 of 36 | 24 of 36 |
+| the student shares the control (6.9) | 1,800 | 17 of 36 | 308 | 3 | 16 | 20 of 36 | 30 of 36 |
+| the student shares the control (6.9) | 3,600 | 23 of 36 | 332 | 2 | 11 | 13 of 36 | 23 of 36 |
+
+The four cells that the record now has, whole routines alone of 36 after 1,800 steps (after 3,600 steps in brackets):
+
+| | goal: output of the teacher | goal: command of the exact program |
+|---|---|---|
+| states of the teacher, 16 attempts | 4 (6.8) | no run |
+| states of the teacher, 148 attempts | no run yet | 6 (10) |
+| states of the student and the teacher, 148 attempts | 1 (run 3) | **17 (23)** |
+
+What the failures of the student of this run are, alone:
+
+- **After 1,800 steps, 30 failures.** 18 end with no touch, at steps 1, 2, 4, 7, and 9. 9 touch the board that is due beside
+  its spot. 3 are a clean touch of purple at step 1, where red is due.
+- **After 3,600 steps, 26 failures.** 22 touch a board that is not due, 21 of them cleanly. 17 of the 22 are at step 1: purple
+  12 times, yellow 3 times, white 2 times. 4 touch the board that is due beside its spot. No attempt ends with no touch.
+
+Readings:
+
+- The states of the student matter. With equal attempts, steps, and labels, the student that shares the control has 17 and
+  23 whole routines, and the student that only watches the teacher has 6 and 10. A Fisher test on the attempts gives 0.011
+  and 0.004. The test counts attempts of one training run on each side; it does not count the spread between training runs.
+- The failure of the watching student is the failure of the plain training of 6.8: a clean touch of a board that is not due,
+  most often at the first step. It has no sample of the states that its own errors lead to. More attempts of the teacher do
+  not repair this: 148 attempts give 6 and 10, and 16 attempts give 4.
+- So both parts of the method carry weight in this room. The command of the program repairs the stop (run 3: 1 of 36 with
+  the same states). The states of the student repair the order (this run: 10 of 36 with the same labels).
+- The loss of the other skills is not a cost of the shared control. The watching student loses them too: the brain with the
+  note has 11 and 18 whole routines, and the speech check has 25 and 24.
+
+Limits: one training run on each side, one room, and the starts and scenes that earlier runs used. The cell "states of the
+teacher, 148 attempts, output of the teacher" has no run yet (item 3 of the queue).
+
+Running now: item 2, the recipe of 6.9 with `--keep` (file `train_program_share_keep.jsonl`).
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
