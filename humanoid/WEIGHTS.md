@@ -363,6 +363,24 @@ Each run has 1,800 steps, 60 attempts for the pool, and about 700 seconds of tra
 The fourth run adds `--keep` and has 12 rounds, with the tests after round 5 and round 11. The test after round 5 compares
 with run 3 and shows what `--keep` does. The test after round 11 shows what more rounds do.
 
+File `train_soft_share_keep.jsonl`. Before the training the brain with the note does 31 of 36 and the check with speech has 32.
+
+| run 4 after | right touches alone, of 432 | whole routines alone | attempts with no touch | speech in other scenes | brain with the note |
+|---|---|---|---|---|---|
+| 1,800 steps, 60 attempts for the pool | 27 | 0 of 36 | 35 | 30 | no test |
+| 3,600 steps, 132 attempts for the pool | 130 | 0 of 36 | 30 | 26, and 23 in a second check | 9 of 36 |
+
+The touches in the attempts for the pool, in which the teacher drives 30% of the time, are 41, 79, 40, 81, 86, 75, 103, 109,
+105, 92, and 117 of 144 for rounds 1 to 11. The training takes 1,442 seconds and the attempts for the pool 2,686 seconds.
+
+- At the same 1,800 steps `--keep` keeps the speech (30 against 18 in run 3) and costs the routine (27 touches against 219).
+- More rounds bring the routine back in part: 130 touches at 3,600 steps. The speech then falls too, to 26 or 23. The two
+  goals trade against each other in this run, and neither one reaches its reference.
+- The two checks with speech after round 11 use the same weights and the same scenes. They give 26 and 23. So the noise of
+  this check is at least 3 routines, and not 2.
+- The student does well where the teacher helps and stops where it is alone: 117 of 144 touches in the mixed attempts of
+  round 11, and no whole routine alone in 36.
+
 Two reviews of these runs (one of the code, one of the method, each with the order to refute) find no wrong number in the
 record. They find these limits. Each limit holds for runs 1 to 4.
 
