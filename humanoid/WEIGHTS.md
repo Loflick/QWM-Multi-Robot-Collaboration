@@ -489,7 +489,7 @@ with the quiet input, the teacher with the note, and the command of the exact pr
 |---|---|---|
 | the student alone, first run: 0 whole routines of 12, 9,907 moments | press the same 92%, place 4.7 cm, hand 2.9 cm | press the same 83%, place 6.4 cm, hand 8.3 cm |
 | the student alone, second run from the same starts: 1 of 12 | press 91%, place 4.8 cm, hand 3.5 cm | press 82%, place 5.6 cm, hand 9.5 cm |
-| the teacher at the controls after the first 7 s: 6 of 12 | press 96%, place 4.7 cm, hand 1.9 cm | press 69%, place 4.3 cm, hand 2.7 cm |
+| the teacher at the controls after the first piece: 6 of 12 | press 96%, place 4.7 cm, hand 1.9 cm | press 69%, place 4.3 cm, hand 2.7 cm |
 
 - The press of the student is no longer weak. Where the teacher presses, the press output of the student has a median of 2.75,
   and 70% are above the bar of 2.0. In run 1 the median was 0.64 and 11% were above the bar (6.4).
@@ -504,15 +504,17 @@ with the quiet input, the teacher with the note, and the command of the exact pr
   and do not press.
 - Two runs from the same starts give other touches (1, 11, 3, 1, 1, 6, 8, 9, 0, 0, 0, 3 and 1, 11, 3, 0, 0, 11, 12, 0, 3, 0, 0,
   8). The simulation with the brain in the loop does not repeat exactly, so one attempt is not a fixed trial.
-- A limit of the third row: the student drives the first 7 s of each attempt, and 3 attempts end there with a wrong touch at
-  step 1. A wrong touch at step 1, 10 to 20 cm from the spot, is a second fault of the student. It is not a stop.
+- A limit of the third row, found by a review: the student drives the first piece of each attempt, about 7 s in the mean and
+  much longer for some robots. 3 attempts end with a wrong touch at step 1, 10 to 20 cm from the spot. So the row is not a
+  clean reference of the teacher. `rehearse` now draws the first driver too, and the reference runs again (see below).
+  A wrong touch at step 1 is a second fault of the student. It is not a stop.
 
 What this means for the method. The outputs of the teacher are the wrong goal exactly where the student needs help: in a
 stop the teacher says "hold". More attempts with the teacher as the label do not teach the way out. The exact program has a
 way out, and it reads the same note. So the run with the labels of the program (item 6 of 6.5) is due now, and it moves
 before the run with the name. The option is `--labels program`: the goal of each moment that the student visits is the
-command of the program, with each yes or no at the cut of `--soft`. The first samples of the rehearsal keep the output of the
-teacher. A student of this run can be better than its teacher brain (D5), because the program does not stop.
+command of the program, with each yes or no at the cut of `--soft`. The first samples of the rehearsal get the label of the
+teacher at the same cut, so that one batch has one scale for a yes or no. A student of this run can be better than its teacher brain (D5), because the program does not stop.
 
 The program reads the note and the true state of the simulation. It is a teacher for a rehearsal in simulation. On a real
 robot it does not exist, and the record must say so.

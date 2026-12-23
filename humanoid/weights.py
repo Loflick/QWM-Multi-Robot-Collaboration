@@ -61,7 +61,8 @@ def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], st
     if share < 1 and (rng is None or not (guide or program)):
         raise ValueError(f"a share of {share} for the brain needs a guide or the exact program for the rest, and a generator")
     todo, running, kept, done = list(starts), [None] * robots.n, [[] for _ in range(robots.n)], []
-    ours, who = np.ones(robots.n, dtype=bool), [[] for _ in range(robots.n)]
+    # The first driver of each robot is a draw too. Before 2026-12-23 the brain drove each first piece, also at share 0.
+    ours, who = (rng.random(robots.n) < share if share < 1 else np.ones(robots.n, dtype=bool)), [[] for _ in range(robots.n)]
     new = lambda start: (None, dict(seed=seed, steps=steps, start=start, person="none", notes=[list(n) for n in notes]))
 
     def take(i: int):

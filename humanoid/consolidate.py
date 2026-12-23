@@ -169,7 +169,7 @@ def main() -> None:
     p.add_argument("--repeat", type=int, default=0, help="number of the repeat: other draws of the batches and of the drivers")
     p.add_argument("--labels", choices=("teacher", "program"), default="teacher", help="program: the goal of each moment "
                    "of the student is the command of the exact program that reads the note, not the output of the teacher; "
-                   "the first samples of the rehearsal keep the output of the teacher")
+                   "the first samples of the rehearsal get the label of the teacher")
     p.add_argument("--key", default="", help="a name of the routine, for example 'Routine A.': it stands before each quiet "
                    "text of the student in this room, also in the tests alone")
     p.add_argument("--own", action="store_true", help="with --share below 1: only the moments that the student drove go "
@@ -191,6 +191,8 @@ def main() -> None:
         raise SystemExit("--keep needs --soft: the goal of an old sample is then an output and not a label. Nothing ran.")
     if a.labels == "program" and a.policy != "student":
         raise SystemExit("--labels program needs --policy student: the rehearsal has no command of the program. Nothing ran.")
+    if (a.labels == "program" or a.own) and a.rounds < 2:
+        raise SystemExit("--labels program and --own act from the second round on, and --rounds is 1. Nothing ran.")
     if a.own and (a.share == 1 or a.policy != "student"):
         raise SystemExit("--own needs --policy student and --share below 1: else the student drives each moment. Nothing ran.")
     if any(word in a.key for word in ("Step", "Heard:", "Note:")):
@@ -222,7 +224,10 @@ def main() -> None:
     program = a.labels == "program"
     sample = lambda m, goal=goal: (m[0], key + quiet(m[1]), m[2], goal(m[-1]))  # the last part is the output of the teacher
     rows, _, parts = split(kept["attempts"][:a.first] + kept["attempts"][-a.held:], a.held, a.every)
-    pool, held = [sample(m) for m, t in zip(rows, parts) if t == FIT], [sample(m) for m, t in zip(rows, parts) if t != FIT]
+    # With the labels of the program each yes or no of a goal stands at the cut, also in these first samples: their goal
+    # is then the label of the teacher and not its output, so that one batch does not pull one flag to two scales.
+    first = (lambda out: told(label(out))) if program else goal
+    pool, held = ([sample(m, first) for m, t in zip(rows, parts) if (t == FIT) == fit] for fit in (True, False))
     if not pool or not held:
         raise SystemExit(f"{len(pool)} moments to learn from and {len(held)} to test: both must be more than 0. Nothing ran.")
     a.out.mkdir(parents=True, exist_ok=True)
@@ -271,6 +276,8 @@ def main() -> None:
             drove += len(tries)
             ours, wish = (torch.from_numpy(np.stack([m[k] for t in tries for m in t["moments"]])) for k in (3, 4))
             driven = dict(touches=[t["touches"] for t in tries], **detail(ours, wish))
+            if program:                  # the student against the goal that it learns
+                driven["program"] = detail(ours, torch.from_numpy(np.stack([firm(m[-1]) for t in tries for m in t["moments"]])))
         brain.train()
         began, losses = time.time(), []
         for _ in range(a.steps):
@@ -295,6 +302,8 @@ def main() -> None:
             row["quiet"] = alone_many(robots, student, seed, steps, quiet_notes, a.tests, a.starts)
             row["speech"] = summary(check(robots, brain, 36, False, first=a.scenes), False)
             row["with_notes"] = alone_many(robots, brain, seed, steps, notes, a.tests, a.starts)
+            if key:                      # the quiet text with no name in this room: it must stay as it was
+                row["bare"] = alone_many(robots, brain, seed, steps, quiet_notes, 1, a.starts)
         write(row)
     if a.save:                           # before the last tests: a failure of a test does not lose the training
         part = a.out / f"{a.name}.pt.part"

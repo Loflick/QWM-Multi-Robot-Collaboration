@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from consolidate import Named
 from lessons import label, quiet
 from practice import Robots
 from weights import SPARE, available, detail, miss, pictures, rehearse, run
@@ -56,6 +57,7 @@ def main() -> None:
     p.add_argument("--attempts", type=int, default=12, help="attempts of the student for each number of --raise")
     p.add_argument("--raise", dest="lift", type=float, nargs="+", default=[0.0], help="numbers to add to the press output")
     p.add_argument("--first", type=int, default=5 * 10**5, help="first start of the attempts")
+    p.add_argument("--key", default="", help="the name of the routine, as in consolidate.py --key, for a student of such a run")
     p.add_argument("--share", type=float, default=1.0, help="chance that the student drives a piece of an attempt; at 0 the "
                    "teacher drives, and the teacher against the program is then the reference on the states of the teacher")
     a = p.parse_args()
@@ -85,7 +87,8 @@ def main() -> None:
 
     rows = [m for x in kept["attempts"][-8:] for m in x["moments"][::3]]
     shots, wish = pictures(rows), torch.from_numpy(np.stack([m[3] for m in rows]))
-    ours, with_note = run(student, shots, rows, [quiet(m[1]) for m in rows]), run(student, shots, rows, [m[1] for m in rows])
+    key = a.key.strip() + " " if a.key.strip() else ""
+    ours, with_note = run(student, shots, rows, [key + quiet(m[1]) for m in rows]), run(student, shots, rows, [m[1] for m in rows])
     result["teacher_states"] = dict(loss=round(miss(ours, wish), 3), **short(detail(ours, wish)), press=press(ours, wish),
                                     student_with_note=dict(loss=round(miss(with_note, wish), 3), **short(detail(with_note, wish))))
     print(json.dumps(result["teacher_states"]), flush=True)
@@ -95,7 +98,7 @@ def main() -> None:
     student.register_forward_hook(lambda module, args, out: torch.cat([out[:, :9], out[:, 9:10] + lift[0], out[:, 10:]], 1))
     for k, value in enumerate(a.lift):
         lift[0] = value
-        tries = rehearse(robots, student, seed, steps, notes, list(range(a.first + 100 * k, a.first + 100 * k + a.attempts)),
+        tries = rehearse(robots, Named(student, key) if key else student, seed, steps, notes, list(range(a.first + 100 * k, a.first + 100 * k + a.attempts)),
                          (teacher, notes), a.share, np.random.default_rng([seed, 7, k]), program=True)
         moments = [m for t in tries for m in t["moments"]]
         ours, wish = (torch.from_numpy(np.stack([m[i] for m in moments])) for i in (3, 4))
