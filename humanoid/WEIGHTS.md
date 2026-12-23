@@ -537,7 +537,7 @@ of 16 attempts of the rehearsal, in which the teacher drives. The student drives
 - The plain training has more whole routines than each run with the student in control, with a tenth of the moments and with
   no attempt of the student. It keeps the brain with the note (32 of 36) and most of the speech (29). The reviews asked for
   this comparison. Without it the record had the wrong reading of runs 1 to 4.
-- The two kinds of student fail in opposite ways. The plain student presses and goes to the wrong board: 20 of its 28 wrong
+- The two kinds of student fail in opposite ways. The plain student presses and goes to the wrong board: 23 of its 28 wrong
   touches are a clean touch of a board that is not due, most often blue when green or white is due (12 times), and purple
   or white at step 1 when red is due (6 times). The student in control goes to the right board and then stops.
 - A cause that fits the damage of runs 1 to 4: an attempt that stops lasts 120 s, and each of its moments goes into the
