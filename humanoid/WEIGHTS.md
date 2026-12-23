@@ -606,6 +606,15 @@ Limits of this result:
 - The comparison with plain training is not at equal data. This run has 132 more attempts, and the plain training of 6.8 has
   the outputs of the teacher as goals, not the commands of the program. The next run closes this gap.
 
+Where the change is (`moved.py`, file `moved_900_program.json`; the saved student is the one after 3,600 steps, and the two
+other students have 1,800 steps):
+
+- The change is 4.6% of the norm of the weights (run 3: 2.6%, plain training: 2.3%). Each layer changes by 4.2% to 8.5%, and no
+  layer holds more than 5% of the squared change. As in 6.6, the change has no place of its own.
+- The direction is its own. The cosine with the change of run 3 is 0.13 and with the plain training 0.15; those two have
+  0.29 with each other. Only layer 23 (0.47), the state layer (0.48, 0.58), and the head (0.66, 0.62) agree more.
+- The limits of 6.6 hold: a norm does not show which part carries the routine. The cut of the change (item 5) tests that.
+
 The queue from here, one GPU job at a time:
 
 1. **The teacher drives each attempt** (`--share 0 --labels program`, file `train_program_teacher_drives.jsonl`, running). The
