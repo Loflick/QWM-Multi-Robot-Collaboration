@@ -479,6 +479,46 @@ first five runs:
   each matrix cut to its first k singular directions.
 - Train fewer weights from the start (C3): `--weights low`, `one`, and `head`, and the layers from 14 on.
 
+### 6.7 The stall check: where the student stops, the teacher has no way out either (2026-12-23)
+
+`stall.py` runs the student of run 3 for 12 attempts alone in room 900. For each moment it keeps three outputs: the student
+with the quiet input, the teacher with the note, and the command of the exact program that reads the note. Files
+`stall_soft_share.json`, `stall_soft_share_ends.json`, and `stall_soft_share_teacher_drives.json`. No weight changes.
+
+| On the moments of | student against teacher | teacher against program |
+|---|---|---|
+| the student alone, first run: 0 whole routines of 12, 9,907 moments | press the same 92%, place 4.7 cm, hand 2.9 cm | press the same 83%, place 6.4 cm, hand 8.3 cm |
+| the student alone, second run from the same starts: 1 of 12 | press 91%, place 4.8 cm, hand 3.5 cm | press 82%, place 5.6 cm, hand 9.5 cm |
+| the teacher at the controls after the first 7 s: 6 of 12 | press 96%, place 4.7 cm, hand 1.9 cm | press 69%, place 4.3 cm, hand 2.7 cm |
+
+- The press of the student is no longer weak. Where the teacher presses, the press output of the student has a median of 2.75,
+  and 70% are above the bar of 2.0. In run 1 the median was 0.64 and 11% were above the bar (6.4).
+- The student follows the teacher on its own states: the hand is 3 cm from the hand of the teacher. The teacher is the one
+  that leaves the program there: its hand is 8 to 10 cm from the hand of the program, against 2.7 cm when the teacher drives.
+  The allowed error of a touch is 6 cm.
+- The 8 stops of the second run have one pattern. Student, teacher, and program all give no press. The program wants the hand
+  back at its ready place and the body about 10 cm more to the front. The teacher and the student hold the hand out at the
+  board and ask for 5 to 8 cm. The robot stands so for 120 s.
+- The teacher stops too. With the teacher at the controls, 3 of 12 attempts end with no touch, at steps 4, 4, and 9. There the
+  program wants the press, with the hand 2 to 5 cm more to the front. The teacher and the student hold the hand short of it
+  and do not press.
+- Two runs from the same starts give other touches (1, 11, 3, 1, 1, 6, 8, 9, 0, 0, 0, 3 and 1, 11, 3, 0, 0, 11, 12, 0, 3, 0, 0,
+  8). The simulation with the brain in the loop does not repeat exactly, so one attempt is not a fixed trial.
+- A limit of the third row: the student drives the first 7 s of each attempt, and 3 attempts end there with a wrong touch at
+  step 1. A wrong touch at step 1, 10 to 20 cm from the spot, is a second fault of the student. It is not a stop.
+
+What this means for the method. The outputs of the teacher are the wrong goal exactly where the student needs help: in a
+stop the teacher says "hold". More attempts with the teacher as the label do not teach the way out. The exact program has a
+way out, and it reads the same note. So the run with the labels of the program (item 6 of 6.5) is due now, and it moves
+before the run with the name. The option is `--labels program`: the goal of each moment that the student visits is the
+command of the program, with each yes or no at the cut of `--soft`. The first samples of the rehearsal keep the output of the
+teacher. A student of this run can be better than its teacher brain (D5), because the program does not stop.
+
+The program reads the note and the true state of the simulation. It is a teacher for a rehearsal in simulation. On a real
+robot it does not exist, and the record must say so.
+
+New order of the queue: plain training (running), labels of the program, the name of the routine, own moments, other rooms.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

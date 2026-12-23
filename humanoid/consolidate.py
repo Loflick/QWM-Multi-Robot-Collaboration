@@ -92,6 +92,13 @@ class Named:
         return self.brain(pictures, [self.name + t for t in texts], states)
 
 
+def firm(told: np.ndarray) -> np.ndarray:
+    """A label of the exact program as an output: each yes or no stands at the cut, where `distance` has no cost beyond."""
+    out = told.astype(np.float32).copy()
+    out[[0, 1, 9]] = (2 * out[[0, 1, 9]] - 1) * CUT
+    return out
+
+
 def distance(out, goal):
     """The loss of the practice, with another measure for each yes or no of a sample of the teacher (`--soft`).
 
@@ -160,6 +167,9 @@ def main() -> None:
                    "the default, and a number of the record needs another value")
     p.add_argument("--scenes", type=int, default=700, help="first scene of the check with speech")
     p.add_argument("--repeat", type=int, default=0, help="number of the repeat: other draws of the batches and of the drivers")
+    p.add_argument("--labels", choices=("teacher", "program"), default="teacher", help="program: the goal of each moment "
+                   "of the student is the command of the exact program that reads the note, not the output of the teacher; "
+                   "the first samples of the rehearsal keep the output of the teacher")
     p.add_argument("--key", default="", help="a name of the routine, for example 'Routine A.': it stands before each quiet "
                    "text of the student in this room, also in the tests alone")
     p.add_argument("--own", action="store_true", help="with --share below 1: only the moments that the student drove go "
@@ -179,6 +189,8 @@ def main() -> None:
         raise SystemExit(f"--test-each is {a.test_each}; it must be 1 or more")
     if a.keep and not a.soft:
         raise SystemExit("--keep needs --soft: the goal of an old sample is then an output and not a label. Nothing ran.")
+    if a.labels == "program" and a.policy != "student":
+        raise SystemExit("--labels program needs --policy student: the rehearsal has no command of the program. Nothing ran.")
     if a.own and (a.share == 1 or a.policy != "student"):
         raise SystemExit("--own needs --policy student and --share below 1: else the student drives each moment. Nothing ran.")
     if any(word in a.key for word in ("Step", "Heard:", "Note:")):
@@ -206,7 +218,9 @@ def main() -> None:
         raise SystemExit(f"the rehearsal has {len(kept['attempts'])} attempts; --first {a.first} and --held {a.held} need more")
     none = np.full(10, np.nan, np.float32)
     goal = lambda out: np.concatenate([label(out), out.astype(np.float32)]) if a.soft else label(out)
-    sample = lambda m: (m[0], key + quiet(m[1]), m[2], goal(m[-1]))  # the last part is the output of the teacher
+    told = lambda x: np.concatenate([x, firm(x)]) if a.soft else x  # the goal from a command of the exact program
+    program = a.labels == "program"
+    sample = lambda m, goal=goal: (m[0], key + quiet(m[1]), m[2], goal(m[-1]))  # the last part is the output of the teacher
     rows, _, parts = split(kept["attempts"][:a.first] + kept["attempts"][-a.held:], a.held, a.every)
     pool, held = [sample(m) for m, t in zip(rows, parts) if t == FIT], [sample(m) for m, t in zip(rows, parts) if t != FIT]
     if not pool or not held:
@@ -247,10 +261,13 @@ def main() -> None:
     for number in range(a.rounds):
         if a.policy == "student" and number:
             began = time.time()
-            tries = rehearse(robots, student, seed, steps, quiet_notes, list(range(1000 * number, 1000 * number + a.more)), (teacher, notes),
-                             a.share, rng)
+            # With the program the robots have the notes, the student still gets the quiet text, and the last part of a
+            # moment is the command of the program.
+            tries = rehearse(robots, student, seed, steps, notes if program else quiet_notes,
+                             list(range(1000 * number, 1000 * number + a.more)), (teacher, notes), a.share, rng, program=program)
             labelled += time.time() - began
-            pool += [sample(m) for t in tries for m, mine in list(zip(t["moments"], t["ours"]))[::a.every] if mine or not a.own]
+            pool += [sample(m, told if program else goal) for t in tries
+                     for m, mine in list(zip(t["moments"], t["ours"]))[::a.every] if mine or not a.own]
             drove += len(tries)
             ours, wish = (torch.from_numpy(np.stack([m[k] for t in tries for m in t["moments"]])) for k in (3, 4))
             driven = dict(touches=[t["touches"] for t in tries], **detail(ours, wish))
@@ -283,8 +300,11 @@ def main() -> None:
         part = a.out / f"{a.name}.pt.part"
         torch.save({k: v for k, v in brain.state_dict().items() if not k.startswith("body.visual")}, part)
         part.replace(a.out / f"{a.name}.pt")
-    write(dict(kind="end", speech=summary(check(robots, brain, 36, False, first=a.scenes), False),
-               with_notes=alone_many(robots, brain, seed, steps, notes, a.tests, a.starts) if a.tests else None, wall=round(time.time() - start)))
+    if "speech" in row:                  # the last round has the tests of these weights
+        write(dict(kind="end", wall=round(time.time() - start)))
+    else:
+        write(dict(kind="end", speech=summary(check(robots, brain, 36, False, first=a.scenes), False),
+                   with_notes=alone_many(robots, brain, seed, steps, notes, a.tests, a.starts) if a.tests else None, wall=round(time.time() - start)))
     robots.close()
     record.close()
 

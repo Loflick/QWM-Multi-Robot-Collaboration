@@ -2,12 +2,13 @@
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "humanoid"))
 from brain import loss  # noqa: E402
-from consolidate import CUT, Named, distance  # noqa: E402
+from consolidate import CUT, Named, distance, firm  # noqa: E402
 from lessons import label  # noqa: E402
 
 
@@ -68,3 +69,15 @@ def test_the_name_of_the_routine_stands_before_each_text_of_the_student():
     assert student.eval() is student
     assert student("p", ["Step 1. Heard: nothing.", "Step 2. Heard: nothing."], "s") == "out"
     assert seen == ["eval", ["Routine A. Step 1. Heard: nothing.", "Routine A. Step 2. Heard: nothing."]]
+
+
+def test_a_command_of_the_program_costs_nothing_for_an_output_beyond_the_cut_and_much_for_one_below_the_bar():
+    told = np.array([0, 1, 0.1, 0.2, 1, 0, 0.3, -0.2, 0.25, 1], np.float32)
+    goal = torch.from_numpy(np.concatenate([told, firm(told)]))[None]
+    sure = torch.from_numpy(firm(told))[None].clone()
+    sure[0, [0, 1, 9]] *= 1.5
+    assert distance(sure, goal).item() == pytest.approx(0.0, abs=1e-6)
+    unsure = sure.clone()
+    unsure[0, 9] = 1.0                   # above 0 and below the bar of the press: the label alone asks for little more
+    assert distance(unsure, goal).item() > 4.0
+    assert list(label(firm(told))) == pytest.approx(list(told))
