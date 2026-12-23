@@ -539,3 +539,29 @@ practice each from the original weights, one with the forward camera only (`--vi
   stalls in 19.
 - `show` is worse with the brains of 4 hours (8% and 9% of the touches) than with the brain of practice 9 (22%).
 
+### 9.17 Six more rooms, and why a test of `notes` falls to 0% (2026-12-22)
+
+`notes` and `show` with 12 steps in rooms 903 to 908: 30 minutes, the weights of practice 9, one lesson for each room. Each value is
+over all tests alone after the first.
+
+| room | `notes`: whole routines at the tests | `notes`: all tests | `notes`: right touches | `show`: all tests | `show`: right touches |
+|---|---|---|---|---|---|
+| 903 | 83, 92, 100, 100, 100, 83 % | 93% | 96% | 0% | 11% |
+| 904 | 92, 75, 83, 83, 92, 0 % | 71% | 84% | 0% | 21% |
+| 905 | 92, 83, 100, 0, 92, 83 % | 75% | 86% | 1% | 11% |
+| 906 | 75, 75, 0, 67, 33, 67 % | 53% | 77% | 0% | 9% |
+| 907 | 100, 83, 100, 100, 83, 100 % | 94% | 99% | 4% | 24% |
+| 908 | 75, 50, 83, 83, 75, 50 % | 69% | 81% | 0% | 16% |
+| six rooms | | 328 of 432 (76%) | 87% | 4 of 432 (1%) | 15% |
+
+- The six rooms repeat the first three: `notes` 76% against 75%, `show` 1% against 3%. The rooms differ much for `notes`: 53% to 94%.
+- A test of `notes` with 0% has one cause. The attempt before it ended with a wrong touch that the robot made alone. Then the robot
+  forgets the note of this step (section 3.3). The test comes before the person teaches the step again, so the robot stands at
+  this step in each attempt.
+- In all 12 lessons of `notes` with 12 steps and the step back: 5 of 72 tests come directly after a forgotten step. They have 0 of 60
+  whole routines and 54 of the 116 stalls of all tests. The other 67 tests have 654 of 804 whole routines (81%).
+- One wrong touch does not show a wrong note. The same note gave right touches in the attempts before. This is the cause that
+  section 9.8 names as open: the notes get worse with more help of the person.
+- The change that runs next: the robot forgets a step only at the second wrong touch in a row at this step (`--misses 2`, for each
+  arm). A right end of the step starts the count again.
+
