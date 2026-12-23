@@ -340,6 +340,27 @@ Two changes follow, one for each fault, and each is one run:
 - `--keep`: each sample of the old practice has the output of the unchanged brain as its goal, and the quiet samples stay
   in. The student learns the teacher with the note in its room, and itself as it is in all other rooms.
 
+The third run adds `--share 0.7` to the second run. File `train_soft_share.jsonl`. The touches of the attempts for the pool
+are not touches of the student alone, so the table has only the test after round 5.
+
+| run | whole routines alone | right touches of 432 | attempts with 10 or more touches | speech in other scenes, before and after | brain with the note after |
+|---|---|---|---|---|---|
+| 1: labels | 0 of 36 | 20 | 0 | 33, 28 | 5 of 36 |
+| 2: outputs of the teacher | 0 of 36 | 124 | 0 | 31, 21 | 8 of 36 |
+| 3: and the teacher drives 30% of the pool attempts | 1 of 36 | 219 | 8 | 33, 18 | 4 of 36 |
+
+Each run has 1,800 steps, 60 attempts for the pool, and about 700 seconds of training. The attempts for the pool take 730,
+744, and 969 seconds.
+
+- The mixed control helps: the student alone makes half of all touches, and 8 attempts stop at touch 10 or 11. One attempt
+  is a whole routine. The gate of rung C still fails.
+- 28 attempts end with no touch. The student still stands at some steps, most often after touch 5, 6, or 11.
+- The damage to the speech in other scenes grows with the success in the room: 5, 10, and 15 routines lost. The two checks
+  before a training give 31 and 33 of 36 for the same brain, so a difference of 2 is noise.
+
+The fourth run adds `--keep` and has 12 rounds, with the tests after round 5 and round 11. The test after round 5 compares
+with run 3 and shows what `--keep` does. The test after round 11 shows what more rounds do.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

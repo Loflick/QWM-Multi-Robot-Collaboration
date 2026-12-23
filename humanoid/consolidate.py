@@ -138,6 +138,7 @@ def main() -> None:
                    "the teacher drives the rest in pieces of about 7 s")
     p.add_argument("--keep", action="store_true", help="the old practice learns the output of the unchanged brain, and its "
                    "quiet samples stay in; needs --soft")
+    p.add_argument("--test-each", type=int, default=1, help="the tests run after each so many rounds, and after the last")
     p.add_argument("--soft", action="store_true", help="each yes or no learns the output of the teacher, not its label")
     p.add_argument("--save", action="store_true", help="keep the changed weights")
     p.add_argument("--workers", type=int, default=2)
@@ -148,6 +149,8 @@ def main() -> None:
             raise SystemExit(f"no file at {path}")
     if not 0 < a.share <= 1:
         raise SystemExit(f"--share is {a.share}; it must be above 0 and at most 1")
+    if a.test_each < 1:
+        raise SystemExit(f"--test-each is {a.test_each}; it must be 1 or more")
     if a.keep and not a.soft:
         raise SystemExit("--keep needs --soft: the goal of an old sample is then an output and not a label. Nothing ran.")
     if not 0 <= a.replay < 1:
@@ -235,8 +238,9 @@ def main() -> None:
                    loss=round(float(np.mean(losses)), 4), open=round(open_loss(brain, held), 4), wall=round(time.time() - start))
         if a.policy == "student" and number:
             row["drive"] = driven        # the student of the round before, on its own states, against the teacher
-        if a.tests and number >= a.test_from:
+        if a.tests and number >= a.test_from and ((number + 1) % a.test_each == 0 or number == a.rounds - 1):
             row["quiet"] = alone_many(robots, brain, seed, steps, quiet_notes, a.tests)
+            row["speech"] = summary(check(robots, brain, 36, False, first=700), False)
         write(row)
     if a.save:                           # before the last tests: a failure of a test does not lose the training
         part = a.out / f"{a.name}.pt.part"
