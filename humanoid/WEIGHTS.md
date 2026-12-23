@@ -309,7 +309,36 @@ not in the repository yet.
   5 whole routines of 36. A small error in the press is enough to stop a routine of 12 touches.
 
 The second run changes one thing (`--soft`): each yes or no learns the output of the teacher itself, with no bar. An output
-beyond 6.0 on the side of the teacher costs nothing. The record of a round now has the comparison of the table above.
+beyond 6.0 on the side of the teacher costs nothing. The record of a round now has the comparison of the table above for the
+12 attempts that the student drives before the round. File `train_student_soft.jsonl`.
+
+| before round | right touches in the 12 attempts of the student | place error | reach error | share of moments with a press: teacher, student |
+|---|---|---|---|---|
+| 1 | 2 | 0.53 m | 0.08 m | 3%, 10% |
+| 2 | 10 | 0.04 m | 0.03 m | 31%, 6% |
+| 3 | 21 | 0.03 m | 0.02 m | 53%, 8% |
+| 4 | 17 | 0.12 m | 0.03 m | 30%, 6% |
+| 5 | 39 | 0.06 m | 0.02 m | 27%, 10% |
+
+After round 5, 36 attempts alone: 0 whole routines and 124 right touches of 432. The first run has 20 there, and 81 at its
+best round. Each attempt has 1 to 5 right touches. 30 attempts end with no touch and 6 with a touch beside the spot. The
+speech check falls from 31 to 21 of 36, and the trained brain with the note has 8 of 36 (30 before). The training takes 699
+seconds and the attempts of the student 744 seconds.
+
+- The output of the teacher as the goal helps: the robot now gets to step 4 or 5 in most attempts, and it does not fall back.
+- The robot gets about one step farther for each round. It learns a step only after it has moments of its own at this step,
+  and it has them only after it passes the step before. With 12 steps this needs many rounds.
+- The damage to the speech in other scenes grows (10 routines lost). The old practice in each batch does not stop it. The
+  quiet samples of the old practice are not in the batch, and these are the inputs that the student now answers in a new way.
+
+Two changes follow, one for each fault, and each is one run:
+
+- `--share 0.7`: in the attempts for the pool, the student drives 70% of the time, in pieces of about 7 seconds, and the
+  teacher drives the rest. This is the mix of the two drivers of the practice, with the brain that reads the note in the
+  place of the exact program. An attempt then gets past the step where the student stops. The tests stay with the student
+  alone.
+- `--keep`: each sample of the old practice has the output of the unchanged brain as its goal, and the quiet samples stay
+  in. The student learns the teacher with the note in its room, and itself as it is in all other rooms.
 
 ## 7. Work of other people
 

@@ -43,12 +43,20 @@ def noted(text: str, notes: list[list]) -> str:
     return (f"Note: {'. '.join(w.text for w in note)}. " if note else "") + text
 
 
-def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], starts: list[int], guide: tuple | None = None) -> list[dict]:
+def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], starts: list[int], guide: tuple | None = None,
+             share: float = 1.0, rng=None) -> list[dict]:
     """The robot tries alone, one attempt for each start. A moment is (picture as JPEG, text, state, output of the brain).
 
     `guide` is (teacher, its notes) for a robot that drives with other notes or with none: each moment then has, as a
-    fifth part, the output of the teacher with its note for the same picture and state."""
+    fifth part, the output of the teacher with its note for the same picture and state.
+
+    With `share` below 1 the brain drives this share of the time, in pieces of about 7 s, and the teacher of the guide
+    drives the rest, as the two drivers of `practice.collect`. A brain that stops at a step then gets past it, and each
+    attempt has moments of the later steps. The touches of such an attempt are not the touches of the brain alone."""
+    if share < 1 and (guide is None or rng is None):
+        raise ValueError(f"a share of {share} for the brain needs a guide that drives the rest, and a generator")
     todo, running, kept, done = list(starts), [None] * robots.n, [[] for _ in range(robots.n)], []
+    ours = np.ones(robots.n, dtype=bool)
     new = lambda start: (None, dict(seed=seed, steps=steps, start=start, person="none", notes=[list(n) for n in notes]))
 
     def take(i: int):
@@ -68,9 +76,11 @@ def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], st
                 busy.append(i)
         looks = [answers[i][0][:3] for i in busy]
         advice = think(guide[0], [(x[0], noted(x[1], guide[1]), x[2]) for x in looks]) if guide and busy else [None] * len(busy)
+        if share < 1:
+            ours = np.where(rng.random(robots.n) < 0.03, rng.random(robots.n) < share, ours)
         for i, look, out, wish in zip(busy, looks, think(brain, looks) if busy else [], advice):
             kept[i].append((pack(look[0]), look[1], look[2], out) if wish is None else (pack(look[0]), look[1], look[2], out, wish))
-            jobs[i] = (out, None)
+            jobs[i] = (out if ours[i] else wish, None)
         answers = robots(jobs)
     return sorted(done, key=lambda x: x["start"])
 

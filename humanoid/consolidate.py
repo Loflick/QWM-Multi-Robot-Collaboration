@@ -26,7 +26,7 @@ import numpy as np
 
 from lessons import label, quiet
 from practice import Robots, check, collect, slopes, summary
-from weights import FIT, alone_many, detail, rehearse, split
+from weights import FIT, alone_many, detail, pictures, rehearse, run, split
 
 WEIGHTS = ("all", "low", "one", "head")
 CUT = 6.0                                # a yes or no output of the teacher beyond this size counts as this size
@@ -134,6 +134,10 @@ def main() -> None:
     p.add_argument("--old", type=int, default=3000, help="samples of practice that go into the batches")
     p.add_argument("--tests", type=int, default=3, help="tests alone of 12 attempts after a round; 0 is none")
     p.add_argument("--test-from", type=int, default=0, help="the first round with tests alone")
+    p.add_argument("--share", type=float, default=1.0, help="share of the time in which the student drives its attempts; "
+                   "the teacher drives the rest in pieces of about 7 s")
+    p.add_argument("--keep", action="store_true", help="the old practice learns the output of the unchanged brain, and its "
+                   "quiet samples stay in; needs --soft")
     p.add_argument("--soft", action="store_true", help="each yes or no learns the output of the teacher, not its label")
     p.add_argument("--save", action="store_true", help="keep the changed weights")
     p.add_argument("--workers", type=int, default=2)
@@ -142,6 +146,10 @@ def main() -> None:
     for path in (a.load, a.data):
         if not path.is_file():
             raise SystemExit(f"no file at {path}")
+    if not 0 < a.share <= 1:
+        raise SystemExit(f"--share is {a.share}; it must be above 0 and at most 1")
+    if a.keep and not a.soft:
+        raise SystemExit("--keep needs --soft: the goal of an old sample is then an output and not a label. Nothing ran.")
     if not 0 <= a.replay < 1:
         raise SystemExit(f"--replay is {a.replay}; it must be from 0 to less than 1")
     if min(a.batch, a.steps, a.every, a.rounds) < 1:
@@ -179,10 +187,17 @@ def main() -> None:
 
     write(dict(kind="run", **{k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}, seed=seed, room_steps=steps))
     robots, rng, start = Robots(a.sonic, a.workers, a.robots), np.random.default_rng([seed, 5]), time.time()
-    old = [x for x in collect(robots, brain, a.old, 0.7, rng, iter(range(3 * 10**8 + 1000 * seed, 4 * 10**8)))
-           if not x[1].endswith("Heard: nothing.") or "Note: " in x[1]] if a.replay else []
-    if a.soft:
-        old = [(*x[:3], np.concatenate([x[3], none])) for x in old]
+    old = collect(robots, brain, a.old, 0.7, rng, iter(range(3 * 10**8 + 1000 * seed, 4 * 10**8))) if a.replay else []
+    if a.keep and old:
+        # The goal is the output of the unchanged brain, also for a quiet sample with no note: in another room the
+        # student stays as it is. The label of the exact program is not used.
+        outs = run(teacher, pictures(old), old, [x[1] for x in old]).numpy()
+        old = [(*x[:3], goal(y)) for x, y in zip(old, outs)]
+    else:
+        # A quiet sample with no note has a label that the brain cannot know. It stays out.
+        old = [x for x in old if not x[1].endswith("Heard: nothing.") or "Note: " in x[1]]
+        if a.soft:
+            old = [(*x[:3], np.concatenate([x[3], none])) for x in old]
     groups = learners(brain, a.weights, a.rank, a.layer)
     learns = sum(q.numel() for g in groups for q in g["params"])
     optimizer = torch.optim.AdamW(groups, lr=a.rate, weight_decay=0.0 if a.weights != "all" else 0.01, fused=True)
@@ -195,7 +210,8 @@ def main() -> None:
     for number in range(a.rounds):
         if a.policy == "student" and number:
             began = time.time()
-            tries = rehearse(robots, brain, seed, steps, quiet_notes, list(range(1000 * number, 1000 * number + a.more)), (teacher, notes))
+            tries = rehearse(robots, brain, seed, steps, quiet_notes, list(range(1000 * number, 1000 * number + a.more)), (teacher, notes),
+                             a.share, rng)
             labelled += time.time() - began
             pool += [sample(m) for attempt in tries for m in attempt["moments"][::a.every]]
             drove += len(tries)
