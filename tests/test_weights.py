@@ -55,6 +55,7 @@ def test_too_many_pictures_stop_before_the_decode(monkeypatch):
     import weights
     from torchvision.io import encode_jpeg
     jpeg = bytes(encode_jpeg(torch.zeros(3, 8, 8, dtype=torch.uint8)).numpy())
+    monkeypatch.setattr(weights, "available", lambda: weights.SPARE + 1)   # not the real memory of the machine of the test
     assert pictures([(jpeg,)] * 2).shape == (2, 3, 8, 8)
     monkeypatch.setattr(weights, "available", lambda: weights.SPARE)
     with pytest.raises(MemoryError, match="Nothing is decoded"):
