@@ -7,7 +7,7 @@ import pytest
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "humanoid"))
 from brain import loss  # noqa: E402
-from consolidate import CUT, distance  # noqa: E402
+from consolidate import CUT, Named, distance  # noqa: E402
 from lessons import label  # noqa: E402
 
 
@@ -51,3 +51,20 @@ def test_an_output_beyond_the_cut_on_the_side_of_the_teacher_costs_nothing():
     assert distance(out, goal_of(teacher, soft=True)).abs().max() < 1e-5
     out[1, 9] = -CUT + 2                             # not as sure as the cut: this costs
     assert distance(out, goal_of(teacher, soft=True))[1] > 1
+
+
+def test_the_name_of_the_routine_stands_before_each_text_of_the_student():
+    seen = []
+
+    class Brain:
+        def eval(self):
+            seen.append("eval")
+
+        def __call__(self, pictures, texts, states):
+            seen.append(texts)
+            return "out"
+
+    student = Named(Brain(), "Routine A. ")
+    assert student.eval() is student
+    assert student("p", ["Step 1. Heard: nothing.", "Step 2. Heard: nothing."], "s") == "out"
+    assert seen == ["eval", ["Routine A. Step 1. Heard: nothing.", "Routine A. Step 2. Heard: nothing."]]

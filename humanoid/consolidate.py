@@ -12,6 +12,9 @@ input. The student learns the output of the teacher. The record has what each ro
   --policy student  after the first round the student drives with the quiet input, and the teacher gives the label of
                     each moment that the student visits
 
+  --key <name>      the name of the routine stands before each quiet text of the student in this room. The quiet text
+                    with no name is then free for the other rooms (`WEIGHTS.md` 6.5)
+
 Usage: consolidate.py --sonic <folder> --model <folder> --load <weights> --data <rehearsal of weights.py> --out <folder>
 It needs MUJOCO_GL=egl and a GPU with 25 GiB free.
 """
@@ -73,6 +76,20 @@ def learners(brain, which: str, rank: int, layer: int | None) -> list[dict]:
         for q in group["params"]:
             q.requires_grad_(True)
     return groups
+
+
+class Named:
+    """The brain with the name of the routine before each text. The name replaces the note: the routine is in the weights,
+    and a quiet text with no name stays free for the other rooms."""
+    def __init__(self, brain, name: str):
+        self.brain, self.name = brain, name
+
+    def eval(self):
+        self.brain.eval()
+        return self
+
+    def __call__(self, pictures, texts, states):
+        return self.brain(pictures, [self.name + t for t in texts], states)
 
 
 def distance(out, goal):
@@ -143,6 +160,11 @@ def main() -> None:
                    "the default, and a number of the record needs another value")
     p.add_argument("--scenes", type=int, default=700, help="first scene of the check with speech")
     p.add_argument("--repeat", type=int, default=0, help="number of the repeat: other draws of the batches and of the drivers")
+    p.add_argument("--key", default="", help="a name of the routine, for example 'Routine A.': it stands before each quiet "
+                   "text of the student in this room, also in the tests alone")
+    p.add_argument("--own", action="store_true", help="with --share below 1: only the moments that the student drove go "
+                   "into the pool")
+    p.add_argument("--no-start", action="store_true", help="skip the two tests of the unchanged brain at the start")
     p.add_argument("--soft", action="store_true", help="each yes or no learns the output of the teacher, not its label")
     p.add_argument("--save", action="store_true", help="keep the changed weights")
     p.add_argument("--workers", type=int, default=2)
@@ -157,6 +179,11 @@ def main() -> None:
         raise SystemExit(f"--test-each is {a.test_each}; it must be 1 or more")
     if a.keep and not a.soft:
         raise SystemExit("--keep needs --soft: the goal of an old sample is then an output and not a label. Nothing ran.")
+    if a.own and (a.share == 1 or a.policy != "student"):
+        raise SystemExit("--own needs --policy student and --share below 1: else the student drives each moment. Nothing ran.")
+    if any(word in a.key for word in ("Step", "Heard:", "Note:")):
+        raise SystemExit(f"--key is {a.key!r}; it must not have 'Step', 'Heard:', or 'Note:', which the texts use. Nothing ran.")
+    key = a.key.strip() + " " if a.key.strip() else ""
     if not 0 <= a.replay < 1:
         raise SystemExit(f"--replay is {a.replay}; it must be from 0 to less than 1")
     if min(a.batch, a.steps, a.every, a.rounds) < 1:
@@ -179,7 +206,7 @@ def main() -> None:
         raise SystemExit(f"the rehearsal has {len(kept['attempts'])} attempts; --first {a.first} and --held {a.held} need more")
     none = np.full(10, np.nan, np.float32)
     goal = lambda out: np.concatenate([label(out), out.astype(np.float32)]) if a.soft else label(out)
-    sample = lambda m: (m[0], quiet(m[1]), m[2], goal(m[-1]))  # the last part is the output of the teacher
+    sample = lambda m: (m[0], key + quiet(m[1]), m[2], goal(m[-1]))  # the last part is the output of the teacher
     rows, _, parts = split(kept["attempts"][:a.first] + kept["attempts"][-a.held:], a.held, a.every)
     pool, held = [sample(m) for m, t in zip(rows, parts) if t == FIT], [sample(m) for m, t in zip(rows, parts) if t != FIT]
     if not pool or not held:
@@ -212,17 +239,18 @@ def main() -> None:
     optimizer = torch.optim.AdamW(groups, lr=a.rate, weight_decay=0.0 if a.weights != "all" else 0.01, fused=True)
     brain.body.activation_checkpointing_enable()  # less memory for about 40% more time (`practice.py`)
     quiet_notes = [[] for _ in range(steps + 1)]
+    student = Named(brain, key) if key else brain  # the robot of the room: its texts have the name
     write(dict(kind="start", learns=learns, pool=len(pool), held=len(held), old=len(old), open=round(open_loss(brain, held), 4),
-               with_notes=alone_many(robots, teacher, seed, steps, notes, a.tests, a.starts) if a.tests else None,
-               speech=summary(check(robots, teacher, 36, False, first=a.scenes), False)))
+               with_notes=alone_many(robots, teacher, seed, steps, notes, a.tests, a.starts) if a.tests and not a.no_start else None,
+               speech=None if a.no_start else summary(check(robots, teacher, 36, False, first=a.scenes), False)))
     done, drove, spent, labelled = 0, 0, 0.0, 0.0
     for number in range(a.rounds):
         if a.policy == "student" and number:
             began = time.time()
-            tries = rehearse(robots, brain, seed, steps, quiet_notes, list(range(1000 * number, 1000 * number + a.more)), (teacher, notes),
+            tries = rehearse(robots, student, seed, steps, quiet_notes, list(range(1000 * number, 1000 * number + a.more)), (teacher, notes),
                              a.share, rng)
             labelled += time.time() - began
-            pool += [sample(m) for attempt in tries for m in attempt["moments"][::a.every]]
+            pool += [sample(m) for t in tries for m, mine in list(zip(t["moments"], t["ours"]))[::a.every] if mine or not a.own]
             drove += len(tries)
             ours, wish = (torch.from_numpy(np.stack([m[k] for t in tries for m in t["moments"]])) for k in (3, 4))
             driven = dict(touches=[t["touches"] for t in tries], **detail(ours, wish))
@@ -247,7 +275,7 @@ def main() -> None:
             # --share below 1 the teacher drives a part of them, and the touches are not touches of the student alone.
             row["drive"] = driven
         if a.tests and number >= a.test_from and ((number + 1) % a.test_each == 0 or number == a.rounds - 1):
-            row["quiet"] = alone_many(robots, brain, seed, steps, quiet_notes, a.tests, a.starts)
+            row["quiet"] = alone_many(robots, student, seed, steps, quiet_notes, a.tests, a.starts)
             row["speech"] = summary(check(robots, brain, 36, False, first=a.scenes), False)
             row["with_notes"] = alone_many(robots, brain, seed, steps, notes, a.tests, a.starts)
         write(row)

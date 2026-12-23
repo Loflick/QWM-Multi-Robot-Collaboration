@@ -389,6 +389,47 @@ Controls that the reviews name, in the order of their worth for the time:
 4. `--share 0.7` with only the moments of the student in the pool. This tells the wider cover from more data of the teacher.
 5. After the choice of one set of options: repeats with other draws, other starts, and other rooms.
 
+### 6.5 The queue after run 4, and the rule that reads it (2026-12-23)
+
+The four runs of 6.4 chose their options on one set of test starts, with one run for each option. This section fixes the order of
+the next runs and the rule for a clear signal. It is in the record before the numbers of these runs exist.
+
+**The finding that starts the queue.** Run 4 adds `--keep` to run 3. At the same 1,800 steps its student makes 27 right touches
+alone of 432, against 219 in run 3, and the check with speech has 30 of 36 routines, against 18. The protection of the old skills
+keeps the speech and costs the routine. A cause that fits: a quiet text has the same form in each room ("Step N. Touched: ...
+Heard: nothing."). With `--keep` the quiet samples of other rooms say "stay as you were", and the samples of this room say "do the
+routine". Only the picture tells the two apart. Run 3 has no such samples, and it loses the speech.
+
+**A name for the routine.** The option `--key` puts a short name before each quiet text of the student in this room, for example
+"Routine A.". The note of a step has the color, the side, and the distance. The name has none of them: the spots and the order must
+be in the weights. A quiet text with no name stays the input of the other rooms, so the two goals no longer meet in one input.
+The same name is the plain way to hold several routines in one set of weights (D2).
+
+**The queue.** One GPU job runs at a time.
+
+| # | Run | Question | How | About |
+|---|---|---|---|---|
+| 1 | Stall check | Is the teacher right on the states that the student visits? | `stall.py` on the student of run 3: teacher and student against the exact program | 20 min |
+| 2 | Plain training | What does training on the attempts of the teacher give with the same steps? | `--policy teacher --soft`, 1,800 steps | 50 min |
+| 3 | Name of the routine | Does the name remove the conflict of run 4? | run 4 with `--key` | 2 h |
+| 4 | Own moments | Does mixed control help by the states it reaches, or by more moments in which the teacher drives? | run 3 with `--own` | 1 h |
+| 5 | Other rooms | What do the saved weights do in other rooms, quiet and with the notes of those rooms? | `elsewhere.py`, tests only | 2 h |
+| 6 | Labels of the program | Only when run 1 shows a teacher that is wrong on the states of the student | a new option | 2 h |
+| 7 | Goals in the middle layers | Only when run 3 stalls: the student also learns the last-token state of the teacher from layer 14 on (rung A, 7.2) | a new option | 2 h |
+
+Beside the queue, with no GPU: `moved.py` measures which weights the first three runs change (measure 4).
+
+**The rule for a clear signal.** It is a working rule of this record. The authors can change it before the frozen recipe runs.
+The recipe is frozen first. Then it runs with test starts and scenes that no run has used, in 3 repeats (`--repeat`), in room 900
+and in two more rooms of the design.
+
+- Clear yes: in each repeat the student alone, with the quiet input or the name, does at least half of the whole routines of the
+  brain with notes. The plain training of run 2 with the same steps does less than half of that. The check with speech loses 4
+  routines of 36 or fewer.
+- Clear no: the labels of the exact program on the states of the student, with twice the steps, still give under 4 whole routines
+  of 36. Then the student is the limit, and the path "learn the outputs of the brain that reads the note" is closed in this form.
+- Between the two the record says "no signal yet", and the queue goes on with the next cause.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
