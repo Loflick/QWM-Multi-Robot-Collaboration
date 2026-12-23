@@ -662,7 +662,7 @@ Readings:
   and 0.004. The test counts attempts of one training run on each side; it does not count the spread between training runs.
 - The failure of the watching student is the failure of the plain training of 6.8: a clean touch of a board that is not due,
   most often at the first step. It has no sample of the states that its own errors lead to. More attempts of the teacher do
-  not repair this: 148 attempts give 6 and 10, and 16 attempts give 4.
+  not repair this: 148 attempts give 6 and 10. The 16 attempts of 6.8, with the output of the teacher as the goal, give 4.
 - So both parts of the method carry weight in this room. The command of the program repairs the stop (run 3: 1 of 36 with
   the same states). The states of the student repair the order (this run: 10 of 36 with the same labels).
 - The loss of the other skills is not a cost of the shared control. The watching student loses them too: the brain with the
@@ -672,6 +672,28 @@ Limits: one training run on each side, one room, and the starts and scenes that 
 teacher, 148 attempts, output of the teacher" has no run yet (item 3 of the queue).
 
 Running now: item 2, the recipe of 6.9 with `--keep` (file `train_program_share_keep.jsonl`).
+
+### 6.11 The recipe of 6.9 with `--keep`: 0, then 8 of 36, and the other skills fall more, not less (2026-12-23)
+
+Item 2 of the queue of 6.9. The options of 6.9 and `--keep`, file `train_program_share_keep.jsonl`. With `--keep` each sample
+of the old practice has the output of the unchanged brain as its goal, and the quiet samples of the old practice stay in.
+The training takes 1,435 seconds and the 132 attempts take 1,895 seconds.
+
+| Labels of the program, shared control | steps | whole routines alone | right touches of 432 | no touch | wrong touch | brain with the note | speech in other scenes |
+|---|---|---|---|---|---|---|---|
+| with `--keep` | 1,800 | 0 of 36 | 116 | 15 | 21 | 0 of 36 | 17 of 36 |
+| with `--keep` | 3,600 | 8 of 36 | 217 | 0 | 28 | 3 of 36 | 15 of 36 |
+| without (6.9) | 1,800 | 17 of 36 | 308 | 3 | 16 | 20 of 36 | 30 of 36 |
+| without (6.9) | 3,600 | 23 of 36 | 332 | 2 | 11 | 13 of 36 | 23 of 36 |
+
+- After 3,600 steps each of the 28 failures alone is a touch of the board that is due, beside its spot. The student has the
+  order and not the spot. After 1,800 steps no attempt goes beyond step 6.
+- `--keep` does not do its work in this run. The speech check and the brain with the note end lower than without it. In run 4
+  the same option held the speech (30, then 26 of 36). The two results do not agree, and one run on each side cannot say
+  which part is the option and which part is the spread between training runs.
+
+So the next run measures that spread: the recipe of 6.9 again with other draws of the batches and of the drivers
+(`--repeat 1`, file `train_program_share_r1.jsonl`, running). No reading of `--keep` stands before that number is known.
 
 ## 7. Work of other people
 
