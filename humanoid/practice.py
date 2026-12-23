@@ -42,6 +42,33 @@ VIEW = ("around", "ahead")               # what the robot sees: all round, or on
 SHIFT = 0.15                             # metres: the farthest start from the middle of the mat, on each axis
 
 
+def said(words: list[Word], rng) -> list[Word]:
+    """Give each word a sentence and the text that the hearing gives. A note has no lost word: the person repeats it."""
+    spoken = [speak(w, rng, rng.uniform(-np.pi, np.pi)) for w in words]
+    return [replace(w, text=str(rng.choice([t for t in HEARD[w.text] if t] or [w.text]))) for w in spoken]
+
+
+def exact_note(world: World, color: str, rng) -> list[Word]:
+    """The words of a person who talked the robot through this step, as the robot heard them. They bring the hand
+    from the middle of the board to its spot. Some notes have a wrong first correction and its repair, as in a lesson."""
+    words, rest = [Word("go", color)], world.spot[color].copy()
+    if rng.random() < 0.3:
+        way, amount = str(rng.choice(list(WAYS))), str(rng.choice(list(AMOUNT)))
+        words.append(Word("move", way=way, amount=amount))
+        rest -= np.array(WAYS[way]) * AMOUNT[amount]
+    while (axis := int(np.argmax(np.abs(rest)))) is not None and abs(rest[axis]) >= 0.03:
+        way = next(k for k, v in WAYS.items() if v[axis] == np.sign(rest[axis]))
+        amount = min(AMOUNT, key=lambda a: abs(AMOUNT[a] - abs(rest[axis])))
+        rest[axis] -= np.sign(rest[axis]) * AMOUNT[amount]
+        words.append(Word("move", way=way, amount=amount))
+    return said([*words, Word("push")], rng)
+
+
+def exact_notes(world: World, rng) -> list[list[Word]]:
+    """A note for each step of the routine, and one for the way home."""
+    return [*(exact_note(world, color, rng) for color in world.order), said([Word("home")], rng)]
+
+
 class Attempt:
     """One robot, one scene, one person. `look` gives the input of the brain and the label; `move` runs 0.2 s."""
 
@@ -64,32 +91,12 @@ class Attempt:
         self.takes: float | None = None  # the time at which the person who shows has the control, in the present step
         self.shown, self.error = False, np.zeros(3)  # the person has the control now; its error in this step
         self.back, self.tried = False, 0.0  # the person who shows steps the robot back; the start of its present try
-        self.notes = [*map(self._note, self.w.order), self._said([Word("home")])] if notes is True else list(notes or [])
+        self.notes = exact_notes(self.w, self.rng) if notes is True else list(notes or [])
         self.eyes = Eyes(self.w.m, around=view == "around")
         self.heard: list[Word] = []      # since the last touch, with the text that the hearing gives
         self.talk: list[Word] | None = None  # the words of the step that ended in the last move
         self.touched: list[str] = []
         self.reason, self.since = "", 0.0
-
-    def _said(self, words: list[Word]) -> list[Word]:
-        """Give each word a sentence and the text that the hearing gives. A note has no lost word: the person repeats it."""
-        said = [speak(w, self.rng, self.rng.uniform(-np.pi, np.pi)) for w in words]
-        return [replace(w, text=str(self.rng.choice([t for t in HEARD[w.text] if t] or [w.text]))) for w in said]
-
-    def _note(self, color: str) -> list[Word]:
-        """The words of a person who talked the robot through this step, as the robot heard them. They bring the hand
-        from the middle of the board to its spot. Some notes have a wrong first correction and its repair, as in a lesson."""
-        words, rest = [Word("go", color)], self.w.spot[color].copy()
-        if self.rng.random() < 0.3:
-            way, amount = str(self.rng.choice(list(WAYS))), str(self.rng.choice(list(AMOUNT)))
-            words.append(Word("move", way=way, amount=amount))
-            rest -= np.array(WAYS[way]) * AMOUNT[amount]
-        while (axis := int(np.argmax(np.abs(rest)))) is not None and abs(rest[axis]) >= 0.03:
-            way = next(k for k, v in WAYS.items() if v[axis] == np.sign(rest[axis]))
-            amount = min(AMOUNT, key=lambda a: abs(AMOUNT[a] - abs(rest[axis])))
-            rest[axis] -= np.sign(rest[axis]) * AMOUNT[amount]
-            words.append(Word("move", way=way, amount=amount))
-        return self._said([*words, Word("push")])
 
     def note(self) -> list[Word]:
         at = len(self.touched)

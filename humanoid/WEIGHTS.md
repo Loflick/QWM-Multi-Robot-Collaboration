@@ -1,0 +1,200 @@
+# From memory to weights
+
+Record of the work that Munish ordered on 2026-12-22: find the link between the memory of the robot (its notes) and training.
+"This could be a weight space training paper for robotics or something, ie using memory to change specific weights for quicker end
+outcomes."
+
+## 1. The problem
+
+The robot with notes does a routine of 12 steps alone after one talked routine (`LESSONS.md` section 9). The robot that trains on
+the same lesson does not (3% of whole routines). So the knowledge is in the memory and the training does not move it into the
+weights.
+
+The question: which change of which weights makes the brain act with no note as it acts with the note? And how fast can the robot
+compute this change from its memory, with no more human time?
+
+## 2. Terms
+
+- The brain is `f(picture, text, state; weights)`. It has 24 layers of width 1024 and reads its output at the last token.
+- A noted input has the note of the present step before the text: `Note: <words>. Step n. Touched: ... Heard: nothing.`
+- A quiet input is the same moment with no note: `Step n. Touched: ... Heard: nothing.`
+- The teacher is the brain with the noted input and the practised weights. It gives the label of each moment.
+- Consolidation is a change of the weights after which the brain with the quiet input gives the output of the teacher, in the room
+  of the routine. The brain must keep what it can do: obey words in other rooms.
+- Rehearsal is a run of the robot alone with its notes. It costs robot time and no human time.
+
+## 3. What a result must show
+
+Each method gets the same memory: the notes of one room. Human time is the time of the lesson that gave the notes, the same for each
+method. The measures:
+
+1. Whole routines alone with the quiet input, 36 attempts from random starts in the room. The brain with notes is the reference.
+2. What the brain keeps: whole routines with speech on the 36 scenes 700 to 735 (`ROUTINE.md`), before and after the change.
+3. The cost of the change: rehearsal attempts, samples, gradient steps, and seconds on this GPU.
+4. Which weights change, and how many.
+
+A method is useful if it reaches the reference in measure 1 with a small loss in measure 2. It is of interest for the paper if it
+does this with far less cost than plain training, or if it shows where the memory acts in the brain.
+
+## 4. The ladder of experiments
+
+Each rung has a question and a gate. A rung starts only when the rung before it has its answer in section 6.
+
+### Rung A. Where does the note act? No weight changes
+
+Data: moments of rehearsal in one room. For each moment the brain runs two times, noted and quiet, and the record keeps the state
+of the last token after each layer.
+
+- A1. The size of the effect of the note on the output, for each step.
+- A2. Patching: the quiet run gets the last-token state of the noted run after layer L. From which layer on does the output become
+  the output of the teacher?
+- A3. One vector for each step: the mean difference between the noted and the quiet state after layer L, from other attempts. Does
+  the quiet run with this vector added give the output of the teacher? If yes, the memory of a routine is 12 vectors at one layer.
+- A4. A linear map from the quiet state to the difference, fitted on some attempts and tested on others. Its rank says how many
+  directions the memory needs.
+
+Gate: a layer exists at which A3 or A4 brings the loss against the teacher under a fifth of the loss of the quiet run. If not, the
+note does not act as a simple change at the last token, and rung B starts with the gradient methods only.
+
+### Rung B. Write the memory into weights with no gradient step
+
+The map of A4 becomes a change of one weight matrix: the output matrix of the MLP of the layer of rung A
+(`mlp.down_proj`, 1024 x 3584). The keys are the inputs of this matrix at the last token of the quiet run. The values are the
+differences that the layer must add. The solution is a ridge regression with the covariance of keys from the practice, so that
+the change is small for the inputs of other rooms. This is the method of the editing work on language models (section 7), with
+many keys for each step.
+
+The test is the closed loop: the changed weights drive the robot with the quiet input. The change acts at each token, not only at
+the last one, so the closed loop is the only fair test.
+
+Gate: more than 50% of the reference in measure 1 with less than 3 routines of 36 lost in measure 2.
+
+### Rung C. Training with the memory as the teacher, as the comparison
+
+- C1. Offline, with much rehearsal data: does plain training reach the reference at all? This is the upper limit of training.
+- C2. The same with the student in control and the teacher as the label (the robot rehearses with the quiet input). The first
+  lessons used only the moments of attempts with the person.
+- C3. Which weights: all text layers, the last layers, the one matrix of rung B, low-rank adapters, the output layer only.
+- C4. The curve: measure 1 against rehearsal attempts and against gradient steps, for each choice of C3.
+
+Gate: none. C gives the numbers that rung B and rung D compare with.
+
+### Rung D. Both together, and the limits
+
+- D1. The change of rung B as the start, then few gradient steps on the same weights.
+- D2. Several rooms in one set of weights: 2, 4, and 8 routines.
+- D3. Routines of 3, 6, and 12 steps.
+- D4. Notes of a real lesson with the scripted person, not the exact notes.
+- D5. Rehearsal attempts that end with a wrong touch do not go into the change. Can the weights then be better than the notes?
+
+## 5. What can go wrong, and what the record then says
+
+| Failure | Sign | What happens |
+|---|---|---|
+| The quiet input does not tell the steps apart | A2 shows no layer, and C1 fails with much data | The text of the step is the fault. The record says it, and the work stops for a new input |
+| The change holds in the open loop and fails in the closed loop | Low loss in A4, no touches in rung B | The robot leaves the states of the rehearsal. The fix is rehearsal with the student in control (C2) |
+| The change destroys other skills | Measure 2 falls | A stronger covariance term, or fewer weights. The record gives both numbers |
+| A method works in one room only | Rooms 900 to 908 differ | Each result has all rooms, never the best room |
+| The GPU memory or the main memory is short | `free -g` under 12 GB or less than the need of the job free on the GPU | The job does not start. One GPU job runs at a time |
+
+Rules of the work: the rooms 900 to 908 are rooms of the design. No number from them is a result of the paper. The rooms of the test
+get their numbers after the method is fixed, and Munish names them.
+
+## 6. Results
+
+All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
+
+### 6.1 Rung A in room 900: the note acts in the middle layers, and a linear map holds most of it (2026-12-22)
+
+The robot rehearses 24 times alone with exact notes (`practice.exact_notes`): 23 whole routines, 16,963 moments. Each 6th moment is
+used: 2,827 moments. The moments of the last 8 attempts are the test (855). The others fit the vectors and the maps. The loss is
+the loss of the training against the label that the output of the teacher gives.
+
+- The quiet run has a loss of 3.14. The noted run has 0.10 against its own label, so 0.10 is the floor.
+- Patching, the state of the noted run at the last token: no effect up to layer 8 (3.1). The loss falls between layers 9 and 14
+  (2.83, 2.36, 2.33, 2.09, 1.58, 0.56). From layer 21 on it is at the floor (0.14, 0.10). So the note reaches the last token in
+  layers 9 to 14, and a little more of it comes until layer 21.
+- One vector for each step is not enough: the best layer (14) gives 2.14. The effect of a note is not the same in each moment of
+  its step. It depends on what the robot sees and where it is.
+- A linear map from the key of the quiet run to the difference, fitted on other attempts, gives 0.83 at layer 14, 0.60 at layer
+  17, and 0.53 at layer 21. The gate was a fifth of the quiet loss (0.63): layers 17 to 21 pass it.
+
+| layer | patching | one vector for each step | linear map of the key |
+|---|---|---|---|
+| 8 | 2.97 | 3.07 | 2.98 |
+| 10 | 2.36 | 2.86 | 2.40 |
+| 12 | 2.09 | 2.86 | 2.17 |
+| 13 | 1.58 | 2.72 | 1.70 |
+| 14 | 0.56 | 2.14 | 0.83 |
+| 16 | 0.36 | 2.23 | 0.62 |
+| 17 | 0.33 | 2.26 | 0.60 |
+| 19 | 0.29 | 2.35 | 0.59 |
+| 21 | 0.14 | 2.39 | 0.53 |
+| 22 | 0.10 | 2.49 | 0.65 |
+| 23 | 0.10 | 2.45 | 1.34 |
+
+What this says about the link between memory and training: for one room, the note is close to a linear function of what the
+brain already computes with no note. About 83% of the loss that the note removes comes back with one matrix at one layer, fitted
+by a linear solution on about 2,000 moments. This is the open loop, and the change is only at the last token. Rung B tests the
+change of the weights, which acts at each token, and the closed loop.
+
+## 7. Work of other people
+
+Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
+so each number needs a check against the paper before the paper of this project cites it. The two closest papers had a second
+read of their full text.
+
+### 7.1 The closest work
+
+- **A closed-form change of weights from an instruction** ("Distilling Instructions into Weights", arXiv
+  [2611.11894](https://arxiv.org/abs/2611.11894), 9 Nov 2026). The model is the policy pi-0.5. The change is in the output matrices
+  of the MLPs of the vision-language part, layers 0 to 16, with 72 keys for each layer. A key is the mean input of the matrix
+  under the original instruction. A value is the difference of the layer under a better instruction. The solution is a ridge
+  regression with no covariance of other keys. The task has two steps. Success goes from 27 to 106 of 128 seeds, and the change
+  is as good as the better instruction in the prompt (50 against 57 of 64). The better instruction is written by hand. The paper
+  has no comparison with training.
+- **A memory distilled into an adapter, with no gain** ("Externalise the Memory", arXiv
+  [2610.30478](https://arxiv.org/abs/2610.30478), 21 Oct 2026). A large model retrieves its own text recaps of 547 past episodes of
+  a reach task. Retrieval gives +34 points. A rank-16 adapter that is trained on the same memory gives +1 point. The authors say
+  that training moves the part of the memory that is the same for each case and not the part that depends on the case. The test
+  is one task and one recipe.
+- **Spoken corrections that become weights** ("Yell At Your Robot", arXiv [2403.12910](https://arxiv.org/abs/2403.12910); OLAF, arXiv
+  [2310.17555](https://arxiv.org/abs/2310.17555)). The corrections become training data for the high part of the policy, in rounds
+  after the task. DROC (arXiv [2311.10678](https://arxiv.org/abs/2311.10678)) keeps corrections as a text memory and changes no weight.
+
+### 7.2 Methods that this work compares
+
+| Method | Idea | Source |
+|---|---|---|
+| ROME, MEMIT | A key and a value for one fact, written into the output matrix of an MLP with a covariance of other keys | [2202.05262](https://arxiv.org/abs/2202.05262), [2210.07229](https://arxiv.org/abs/2210.07229) |
+| AlphaEdit | The same change, projected into the null space of the keys that must stay | [2410.02355](https://arxiv.org/abs/2410.02355) |
+| Context distillation, prompt baking | The model with the context teaches the model with no context. An adapter learns in minutes | [2209.15189](https://arxiv.org/abs/2209.15189), [2409.13697](https://arxiv.org/abs/2409.13697) |
+| Deep context distillation | The student matches the hidden states of the teacher, not only its outputs | [2503.08727](https://arxiv.org/abs/2503.08727) |
+| On-policy context distillation | The student acts with no context and the teacher with the context labels the states that the student visits | [2602.12275](https://arxiv.org/abs/2602.12275), [2601.19897](https://arxiv.org/abs/2601.19897) |
+| Text or document to adapter | A second network writes an adapter from a text in under a second. Its training takes days | [2506.06105](https://arxiv.org/abs/2506.06105), [2602.15902](https://arxiv.org/abs/2602.15902) |
+
+### 7.3 Facts that change the design
+
+- Localization does not name the best layer to change. In the editing of facts, the choice of the layer explains 94.7% of the
+  success and the tracing adds 0.1 points (arXiv [2301.04213](https://arxiv.org/abs/2301.04213)). So rung B tests each layer in the
+  closed loop and does not trust rung A alone.
+- Adapters on the MLP matrices learn better than adapters on the attention matrices at equal size, and the best learning rate
+  of an adapter is about 10 times the rate of full training
+  ([LoRA Without Regret](https://thinkingmachines.ai/blog/lora/)). The first lessons trained all text layers at one low rate.
+- A routine of 12 steps is a few hundred bits. The room in the weights is not the limit.
+- Forgetting follows the distance between the outputs of the changed and the first policy
+  (arXiv [2509.04259](https://arxiv.org/abs/2509.04259)). A term that holds the outputs on old inputs costs one more forward pass.
+- A vendor page reports a 30-minute adapter training from 5 demonstrations on one RTX 5090 with 95% success
+  ([GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/), not checked by others). A reader can hold this against the failure of
+  the training in the first lessons. Rung C must show a training comparison that is as strong as this project can make it.
+
+### 7.4 What is new if the ladder works, and what is not
+
+Not new: a closed-form change of MLP matrices for an instruction (2611.11894); corrections trained into weights; sleep and
+rehearsal; a teacher with a context for a student with none.
+
+Open, as far as the surveys found: no paper moves a memory of 10 or more steps from one spoken lesson into the weights of a
+policy. No paper compares, on the same lesson, the memory in the input with three ways into the weights (closed-form change,
+distillation, on-policy distillation) and reports cost and what the policy keeps. No paper uses many keys for each step of a
+routine with a covariance of other keys in a policy. The claim needs care: all of this is simulation, one model, and one kind
+of task.
