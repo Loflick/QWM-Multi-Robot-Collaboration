@@ -490,6 +490,7 @@ with the quiet input, the teacher with the note, and the command of the exact pr
 | the student alone, first run: 0 whole routines of 12, 9,907 moments | press the same 92%, place 4.7 cm, hand 2.9 cm | press the same 83%, place 6.4 cm, hand 8.3 cm |
 | the student alone, second run from the same starts: 1 of 12 | press 91%, place 4.8 cm, hand 3.5 cm | press 82%, place 5.6 cm, hand 9.5 cm |
 | the teacher at the controls after the first piece: 6 of 12 | press 96%, place 4.7 cm, hand 1.9 cm | press 69%, place 4.3 cm, hand 2.7 cm |
+| the teacher at the controls from the start (the clean reference): 9 of 12 | press 95%, place 5.1 cm, hand 2.0 cm | press 82%, place 4.3 cm, hand 1.9 cm |
 
 - The press of the student is no longer weak. Where the teacher presses, the press output of the student has a median of 2.75,
   and 70% are above the bar of 2.0. In run 1 the median was 0.64 and 11% were above the bar (6.4).
@@ -506,7 +507,8 @@ with the quiet input, the teacher with the note, and the command of the exact pr
   8). The simulation with the brain in the loop does not repeat exactly, so one attempt is not a fixed trial.
 - A limit of the third row, found by a review: the student drives the first piece of each attempt, about 7 s in the mean and
   much longer for some robots. 3 attempts end with a wrong touch at step 1, 10 to 20 cm from the spot. So the row is not a
-  clean reference of the teacher. `rehearse` now draws the first driver too, and the reference runs again (see below).
+  clean reference of the teacher. `rehearse` now draws the first driver too, and the fourth row is the reference from that
+  code (file `stall_teacher_drives_clean.json`): 9 whole routines of 12, 3 wrong touches, and no stop.
   A wrong touch at step 1 is a second fault of the student. It is not a stop.
 
 What this means for the method. The outputs of the teacher are the wrong goal exactly where the student needs help: in a
@@ -520,6 +522,34 @@ The program reads the note and the true state of the simulation. It is a teacher
 robot it does not exist, and the record must say so.
 
 New order of the queue: plain training (running), labels of the program, the name of the routine, own moments, other rooms.
+
+### 6.8 Plain training on the attempts of the teacher: more whole routines, and the other skills stay (2026-12-23)
+
+Item 2 of the queue. `--policy teacher --soft`, 1,800 steps, file `train_teacher_soft.jsonl`. The samples are the 3,956 moments
+of 16 attempts of the rehearsal, in which the teacher drives. The student drives no attempt. The training takes 720 seconds.
+
+| After 1,800 steps | whole routines alone | right touches of 432 | no touch | wrong touch | brain with the note | speech in other scenes |
+|---|---|---|---|---|---|---|
+| plain training on the attempts of the teacher | 4 of 36 | 136 | 4 | 28 | 32 of 36 | 29 of 36 |
+| run 3: the student drives, the teacher labels | 1 of 36 | 219 | 28 | 7 | 4 of 36 | 18 of 36 |
+| run 4 at 3,600 steps: the same with `--keep` | 0 of 36 | 130 | 30 | 6 | 9 of 36 | 26, 23 |
+
+- The plain training has more whole routines than each run with the student in control, with a tenth of the moments and with
+  no attempt of the student. It keeps the brain with the note (32 of 36) and most of the speech (29). The reviews asked for
+  this comparison. Without it the record had the wrong reading of runs 1 to 4.
+- The two kinds of student fail in opposite ways. The plain student presses and goes to the wrong board: 20 of its 28 wrong
+  touches are a clean touch of a board that is not due, most often blue when green or white is due (12 times), and purple
+  or white at step 1 when red is due (6 times). The student in control goes to the right board and then stops.
+- A cause that fits the damage of runs 1 to 4: an attempt that stops lasts 120 s, and each of its moments goes into the
+  pool with the goal "hold" of the teacher (6.7). The pool of run 3 has 17,000 moments, and most attempts in it stop.
+  The student learns to hold, with the note and without it.
+
+So the two ways are not rivals. The attempts of the student give the states off the path of the teacher, where the plain
+student takes the wrong board. The commands of the exact program give the way out of a stop. The run with `--labels program`
+has both. It is running (file `train_program_share.jsonl`, 12 rounds, tests after rounds 6 and 12).
+
+The plain training is also the cheap first step for the curve of C1: the same training with more attempts of the teacher,
+and with more steps.
 
 ## 7. Work of other people
 
