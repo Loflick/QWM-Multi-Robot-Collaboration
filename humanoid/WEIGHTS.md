@@ -430,6 +430,37 @@ and in two more rooms of the design.
   of 36. Then the student is the limit, and the path "learn the outputs of the brain that reads the note" is closed in this form.
 - Between the two the record says "no signal yet", and the queue goes on with the next cause.
 
+### 6.6 Measure 4: training of all text layers moves each layer, in many directions (2026-12-23)
+
+`moved.py` compares the saved students of the first three runs of 6.4 with the unchanged brain. Each student has 1,800 steps from
+the same start. The script runs on the CPU in 47 s. One number of it has a second calculation by hand that agrees (layer 14,
+`mlp.down_proj`, run 3: ratio 0.069, stable rank 44.8).
+
+| Question | Answer |
+|---|---|
+| How many numbers change? | All 753 M that can learn. The weight decay of the training moves each number |
+| How large is the change? | 2.5% to 2.6% of the norm of the weights, 2.1% to 4.7% in each layer |
+| Which layers? | Each one. Layers 0 to 13 hold 56% to 60% of the squared change, layers 14 to 23 hold 38% to 43%. The share of a layer follows its count of numbers |
+| Which matrices? | Attention input and the three MLP matrices hold about 17% to 23% each, near their share of the numbers. The state layer holds 1.2% of the change with 0.14% of the numbers |
+| How many directions? | The change of one MLP or attention matrix has a stable rank of 13 to 32, and 150 to 330 of 1,024 singular values hold 90% of it. Noise of this shape has a stable rank near 435 |
+| Do the runs agree? | In part. The cosine of two changes is 0.17 to 0.24 for the whole model, 0.12 to 0.25 in layers 0 to 19, and it rises to 0.50 to 0.72 in layer 23. Chance is near 0.0005 |
+
+What this shows: plain training of all text layers does not put the memory into the layers where the note acts (from layer 14,
+6.1), and not into few directions. What it does not show:
+
+- The optimizer takes steps of about the same size for each number. A flat share can come from the optimizer and not from the
+  memory.
+- The three runs share the start, the room, and most of the data. The shared part of their changes can be the shared data and
+  not the routine.
+- A norm does not say which part of the change carries the routine. Only a test in the room says it.
+
+So the question of the paper, "which weights must change", needs runs and not norms. Two kinds, for the queue of 6.5 after its
+first five runs:
+
+- Cut a saved change and test it in the room, with no new training: only the layers from 14 on, only the layers before 14, and
+  each matrix cut to its first k singular directions.
+- Train fewer weights from the start (C3): `--weights low`, `one`, and `head`, and the layers from 14 on.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
