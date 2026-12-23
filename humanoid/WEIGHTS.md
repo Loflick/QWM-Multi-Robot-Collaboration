@@ -210,6 +210,50 @@ the loss against the teacher is 3.04 (choose) and 3.26 (report), and the loss on
 
 The open loop does not say if the robot does the routine. Section 6.3 has the closed loop with the student in control.
 
+### 6.3 Rung B with the student in control: the coarse routine goes into the weights, the exact spot does not (2026-12-23)
+
+The stage `refit` of `weights.py` is the fix that section 5 names, with no gradient step. A round has three parts. The change
+is solved from the pool of moments. The robot drives 12 attempts alone with the change and the quiet input. The teacher, which
+has the unchanged weights and reads the note, gives its states for each 6th moment of these attempts, and the moments go into
+the pool. The teacher does not drive, and no human time is used. Settings from the second scan of 6.2: strength 1, last 10.
+
+Three layers (14, 17, 21), file `refit_900_12_three.json`:
+
+| round | moments in the pool | loss where the student drives | place error | heading error | whole routines | attempts with a touch |
+|---|---|---|---|---|---|---|
+| 0 | 1,983 | 8.34 | 0.51 | 0.63 | 0 of 12 | 1 |
+| 1 | 3,203 | 1.46 | 0.10 | 0.07 | 0 of 12 | 2 |
+| 2 | 4,285 | 1.71 | 0.10 | 0.10 | 0 of 12 | 6 |
+| 3 | 5,320 | 1.24 | 0.06 | 0.05 | 0 of 12 | 2 |
+| 4 | 6,057 | 1.31 | 0.07 | 0.06 | 0 of 12 | 3 |
+
+The last change, 36 attempts alone from the starts of the choice: 0 whole routines. 16 attempts have 1 or 2 right touches. 20
+attempts end with no touch, and 16 with a touch beside the spot. Speech on the scenes 700 to 735: 24 of 36 (35 with no change).
+
+One layer (21), file `refit_900_12_one.json`: the loss where the student drives falls from 13.4 to 1.0 and the place error from
+0.82 to 0.10. No attempt of a round has a touch. The last change has 0 whole routines of 36 (4 attempts with one touch), and the
+speech check has 8 of 36.
+
+What the rounds show:
+
+- In round 0 the loss where the student drives is 8.3, and the loss on the moments of the teacher is 0.44. The student leaves
+  the states of the rehearsal at once. This is the cause of the failure of 6.2.
+- One round with the student in control removes most of this. The place error falls from 0.51 to 0.10. The robot then walks
+  to the right board and reaches out.
+- The rounds after that do not help. The loss on the moments of the teacher rises from 0.44 to 0.57 as the pool grows: a
+  linear change of three matrices does not hold all moments.
+- The part that stays wrong is the fine part. After round 4 the press agrees with the teacher in 84% of the moments: the
+  teacher presses in 23% of them and the student in 12%. The other yes and no outputs agree in more than 99%.
+- This fine part is what the note carries: the place of the hidden spot on the board, and from that the moment of the push.
+  The order of the boards goes into the weights. The exact spot does not.
+- The loss on other rooms in the open loop (0.41 and 0.36) does not predict the speech check (24 and 8 of 36). The closed
+  loop is the only fair test for measure 2 also.
+- One round takes about 60 to 80 seconds for the solution, 2 to 4 minutes for the 12 attempts, and 15 seconds for the teacher.
+
+The gate of rung B fails for these versions: 0% of the reference in measure 1, and 11 or more routines lost in measure 2.
+Rung B gives two results that stay: the place where the note acts, and the split between the coarse routine and the exact
+spot. Rung C tests if training with the same teacher and the same student-in-control data gets the exact spot.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
