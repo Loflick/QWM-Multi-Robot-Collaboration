@@ -765,7 +765,7 @@ The stall check on the student of 3,600 steps (`stall.py`, 12 attempts from star
 - Over all moments the student is 4.0 cm from the hand of the program (the teacher: 2.2 cm) and 6.9 cm from its place (the
   teacher: 4.1 cm). The allowed error of a touch is 6 cm.
 
-What the four runs of the recipe say together (whole routines alone of 36):
+What the three runs of the recipe say together (whole routines alone of 36):
 
 | | after 1,800 steps | after 3,600 steps | brain with the note before |
 |---|---|---|---|
@@ -782,6 +782,41 @@ So the recipe is not frozen yet, and the rule of 6.5 has no answer yet. The next
 `--repeat 1` and a short test alone (12 attempts, option `--alone-each 2`) after each second round, file
 `train_program_share_901_r1.jsonl`. A swing from round to round asks for a falling rate or a mean of the weights over the
 last rounds. A drift asks for a rule that stops the training.
+
+### 6.14 The course of a run in room 901: the result swings from round to round (2026-12-23)
+
+The recipe of 6.9 in room 901 with `--repeat 1` and `--alone-each 2`, file `train_program_share_901_r1.jsonl`. A short test is
+12 attempts alone with the quiet input, from the first 12 starts of a full test. The training takes 1,469 seconds and the 132
+attempts take 2,149 seconds.
+
+| steps | test | whole routines alone | right touches | brain with the note | speech in other scenes |
+|---|---|---|---|---|---|
+| 600 | short | 0 of 12 | 34 of 144 | | |
+| 1,200 | short | 0 of 12 | 26 of 144 | | |
+| 1,800 | full | 5 of 36 | 258 of 432 | 21 of 36 | 25 of 36 |
+| 2,400 | short | 0 of 12 | 35 of 144 | | |
+| 3,000 | short | **8 of 12** | 119 of 144 | | |
+| 3,600 | full | 2 of 36 | 83 of 432 | 0 of 36 | 10 of 36 |
+
+Touches in the 12 attempts with shared control, rounds 1 to 11: 32, 69, 82, 59, 97, 100, 104, 55, 51, 138, 127 of 144.
+
+- The result swings. 600 steps lie between 0 of 12 and 8 of 12, and 600 more steps lie between 8 of 12 and 2 of 36. This is
+  not a drift that a stop rule can catch: no test before 3,000 steps points to the good round, and the touches with
+  shared control are high (138, 127) just before the worst test.
+- After 3,600 steps the whole brain is damaged, not only the routine. The brain with the note has 16 right touches of 432,
+  and the speech check has 10 of 36. 34 of the 34 failures alone and 35 of the 36 failures with the note are a touch of the
+  board that is due, beside its spot: the brain presses in the wrong place.
+- Room 901 now has two runs: 20 and 5 whole routines of 36 after 1,800 steps, 1 and 2 after 3,600 steps.
+
+Meaning for the method: the recipe has a training problem, and it is separate from the question of the labels and the
+states. A rate that stays at its full value to the last step, goals at the cut on both sides, and a pool that changes each
+round give weights that differ much from one round to the next. The next runs test the two usual repairs, one at a time,
+in room 901 with the short tests:
+
+1. A rate that falls to zero over the run.
+2. A mean of the weights over the last rounds, which the tests and the saved file use.
+
+The GPU is with the user from 23:55 on 2026-12-23. No run of this record uses it until the user gives it back.
 
 ## 7. Work of other people
 
