@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 08:10). The sections below have the numbers.**
+**Where the work stands (2026-12-24, 10:30). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -117,7 +117,8 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | What does it cost? | The speech check loses 6 to 10 of 36, and the brain with the note loses half. `--keep` does not repair it | 6.9, 6.11 |
 | Why is it not a result yet? | The weights swing from round to round: 0 of 12, then 8 of 12, then 2 of 36 within 1,200 steps | 6.14 |
 | Does the choice of the best round of a run repair the swing? | No. The rule rejects the worst round and picks the best tested round (138 right touches against 40 at the last round), and that round has 2 of 36 | 6.16 |
-| Does a running mean of the weights repair the swing? | In both runs so far, yes. Room 901: 20 and 22 of 36 after 1,800 steps, 28 and 26 after 3,600, and no fall between. The same draws with no mean: 5 and 0, then 2 and 0. Room 900 with the mean runs | 6.17, 6.18 |
+| Does a running mean of the weights repair the swing? | In both runs so far, yes. Room 901: 20 and 22 of 36 after 1,800 steps, 28 and 26 after 3,600, and no fall between. The same draws with no mean: 5 and 0, then 2 and 0. Room 900: 20, then 21, with an order error at the last step after 3,600 steps | 6.17 to 6.19 |
+| Is the recipe frozen? | Yes, as a proposal: the recipe of 6.9 with the mean and 1,800 steps. It runs in rooms 902, 903, and 900 with unused starts, three repeats each | 6.20 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
 Not shown yet: a recipe that is stable over the steps, a third room, notes of a real lesson in place of the exact notes, and
@@ -1102,6 +1103,91 @@ starts that no choice has seen, and the speech check after 3,600 steps.
 **The recipe as it stands**, to be frozen if room 900 holds: `--policy student --weights all --soft --share 0.7
 --labels program --mean 0.998`, 12 rounds of 300 steps. The earlier runs chose its parts on the 36 test starts of
 rooms 900 and 901, so the numbers for a claim need other starts and other rooms.
+
+### 6.19 Room 900 with the mean: 20, then 21 of 36 alone; a plateau from 1,200 steps, and an order error at the last step (2026-12-24)
+
+The recipe of 6.9 with `--mean 0.998` and the short tests. Record `train_program_share_900_mean`; wall 7,567 s; pool
+24,961. The runs with no mean in room 900 had no short tests.
+
+| Steps | With the mean, alone | First run, no mean (6.9) | Repeat, no mean (6.12) |
+|---|---|---|---|
+| 600 | 0 of 12, 17 touches | | |
+| 1,200 | 9 of 12, 119 touches | | |
+| 1,800 | **20 of 36**, 347 touches | 17 of 36, 308 touches | 9 of 36, 307 touches |
+| 2,400 | 9 of 12, 135 touches | | |
+| 3,000 | 11 of 12, 132 touches | | |
+| 3,600 | **21 of 36**, 372 touches | 23 of 36, 332 touches | 17 of 36, 311 touches |
+
+| Steps | The brain with the note | Speech check |
+|---|---|---|
+| unchanged brain (four tests, 6.15) | 30 to 31 of 36 | 31 to 33 of 36 |
+| 1,800, with the mean | 21 of 36, 308 touches | 28 of 36 |
+| 3,600, with the mean | 19 of 36, 281 touches | 27 of 36 |
+| 1,800 and 3,600, first run, no mean | 20, then 13 of 36 | 30, then 23 of 36 |
+
+**Readings.**
+
+1. *The student has the routine after 1,200 steps.* 9 of 12 after 4 rounds, and 9, then 11 of 12 later. A short test
+   uses the first 12 starts of a full test. On those starts the full tests have 8 of 12 after 1,800 steps and 7 of 12
+   after 3,600; in five of the six full tests of the runs with the mean the first 12 starts have the most whole
+   routines, so a short test reads a little high.
+2. *The last 600 steps add an order error.* After 3,600 steps 7 of the 15 failures are at step 12: the student touches
+   the purple board at its spot (1 to 4 cm) where the green board is due. On the same 12 starts the count falls from 11
+   to 7. The mean removes the swing between rounds; it does not stop each late change. The right touches still rise
+   (347 to 372 of 432).
+3. *In whole routines the mean is level with the better run with no mean in this room (21 against 23), and above the
+   repeat (17).* The gain of the mean in room 900 is the course: a plateau, and 20 of 36 after 1,800 steps where the runs
+   with no mean have 17 and 9.
+4. *The cost in this room is in the brain with the note.* It falls from 30 to 21 and 19 of 36. The speech check loses 3
+   to 6 of 36.
+
+The three runs with the mean, alone, whole routines of 36 and right touches of 432:
+
+| Run | 1,800 steps | 3,600 steps | Speech check, of 36 (before, 1,800, 3,600) |
+|---|---|---|---|
+| room 901, `--repeat 1` (6.17) | 20, 334 | 28, 387 | 34, 27, 24 |
+| room 901, `--repeat 2` (6.18) | 22, 344 | 26, 363 | 34, 30, 26 |
+| room 900 (this run) | 20, 347 | 21, 372 | 31 to 33, 28, 27 |
+
+The five runs with no mean have 17, 9, 20, 5, and 0 after 1,800 steps, and 23, 17, 1, 2, and 0 after 3,600.
+
+### 6.20 The frozen recipe and its runs (2026-12-24, 10:30)
+
+This section is written before the runs. It is a proposal of this record; the authors can change it. The rule of 6.5
+reads the result, with no change.
+
+**The recipe.** `consolidate.py --policy student --weights all --soft --share 0.7 --labels program --mean 0.998
+--rounds 6 --steps 300`. Each other option has its default. In words: the student has the quiet input and learns all
+text layers. The goal of each moment is the command of the exact program, which reads the note of the step and the true
+state. From round 1 on, the student and the note-reading copy share the control of 12 new attempts for each round
+(the student has 0.7 of the stretches). The tests and the saved file use the running mean of the weights.
+
+**Why 1,800 steps and not 3,600.** The three runs with the mean have 20, 22, and 20 whole routines of 36 after 1,800
+steps and 28, 26, and 21 after 3,600. The speech check loses 3 to 7 of 36 after 1,800 steps and 4 to 10 after 3,600, and
+room 900 gets an order error in the last 600 steps (6.19). The shorter run costs half, and it is nearer to the limit of
+the rule for the speech check. The price is known: fewer whole routines than 3,600 steps give in room 901.
+
+**The runs.**
+
+| Part | Choice |
+|---|---|
+| Rooms | 902 and 903, which no run of this record has used, and 900 |
+| Repeats | `--repeat 0`, `1`, `2` in each room: 9 runs |
+| Test starts | `--starts 2000000`: 36 attempts alone and 36 with the note, on starts that no run has used |
+| Scenes of the speech check | `--scenes 800`: scenes 800 to 835 |
+| Reference | the two tests of the unchanged brain at the start of the first run of each room, on the same starts and scenes |
+| Comparison | plain training on attempts of the teacher with the same steps (`--policy teacher --weights all --soft --rounds 6 --steps 300`, the run of 6.8), one run for each room, same starts and scenes |
+| Order | `--repeat 0` in rooms 902, 903, 900; then the repeats 1 and 2; then the plain training. One GPU job at a time, about 15 hours |
+
+**How the rule of 6.5 reads them.** A clear yes needs three things. (1) In each of the 9 runs the student alone has at
+least half of the whole routines that the unchanged brain has with the note in that room. (2) In each room the plain
+training has less than half of the mean of the three runs of the recipe. (3) In each run the speech check loses 4 of 36
+or fewer against the start test of the room. A result that fails one part is reported with that part named; it is
+then not a clear yes.
+
+**What the runs do not show.** The notes are exact notes from the true spots, not the notes of a lesson. The program
+that gives the goals reads the true state of the simulator. The student has no name for the room, so one set of weights
+holds one routine. Rooms 900 to 908 are rooms of the design.
 
 ## 7. Work of other people
 
