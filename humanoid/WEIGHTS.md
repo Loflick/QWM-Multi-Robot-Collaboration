@@ -695,6 +695,40 @@ The training takes 1,435 seconds and the 132 attempts take 1,895 seconds.
 So the next run measures that spread: the recipe of 6.9 again with other draws of the batches and of the drivers
 (`--repeat 1`, file `train_program_share_r1.jsonl`, running). No reading of `--keep` stands before that number is known.
 
+### 6.12 A repeat of the recipe of 6.9: 9, then 17 of 36. The spread between training runs is about 6 to 8 (2026-12-23)
+
+The options of 6.9 with `--repeat 1`: other draws of the batches and of the drivers. File `train_program_share_r1.jsonl`. The
+tests are those of 6.9.
+
+| Labels of the program, shared control | steps | whole routines alone | right touches of 432 | no touch | wrong touch | brain with the note | speech in other scenes |
+|---|---|---|---|---|---|---|---|
+| first run (6.9) | 1,800 | 17 of 36 | 308 | 3 | 16 | 20 of 36 | 30 of 36 |
+| repeat 1 | 1,800 | 9 of 36 | 307 | 6 | 21 | 9 of 36 | 25 of 36 |
+| first run (6.9) | 3,600 | 23 of 36 | 332 | 2 | 11 | 13 of 36 | 23 of 36 |
+| repeat 1 | 3,600 | 17 of 36 | 311 | 5 | 14 | 15 of 36 | 26 of 36 |
+
+- The right touches repeat well (308 and 307; 332 and 311). The whole routines differ by 8 and by 6. A whole routine needs
+  12 right touches in a row, so a small change of the miss rate moves it much.
+- After 3,600 steps the repeat fails as the first run does: each of its 14 wrong touches is on the board that is due, beside
+  its spot, and 5 attempts end with no touch. No failure is an order error.
+- Both runs after 3,600 steps (23, 17) are above each comparison at that size: the teacher in control 10 (6.10), `--keep` 8
+  (6.11). After 1,800 steps the two runs (17, 9) are above the teacher in control (6), the plain training (4), and run 3 (1).
+- With this spread the low result of `--keep` for the routine (0, then 8) can be the spread in part. Its speech check (17,
+  then 15) is below both runs without it (30 and 25; 23 and 26).
+
+Against the rule of 6.5, with two runs in one room:
+
+- **The routine is in the weights.** After 3,600 steps the student alone has 20 of 36 whole routines in the mean of two runs,
+  which is more than half of the brain with the note (30 or 31). After 1,800 steps the mean is 13, which is less than half.
+- **The other skills pay more than the rule allows.** The speech check loses 6 to 10 of 36 after 3,600 steps (the rule: 4 or
+  fewer), and the brain with the note loses half of its whole routines.
+- **The rule also asks for two more rooms.** Room 901 runs now (file `train_program_share_901.jsonl`, with a test before the
+  training).
+
+So the state is: the method puts the order of a 12-step routine into the weights, both of its parts are needed, and two
+problems are open. One is the last centimetres of the hidden spot. The other is the cost for the speech and for the brain
+with the note, which `--keep` in its present form does not repair.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
