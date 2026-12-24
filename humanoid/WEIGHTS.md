@@ -887,7 +887,7 @@ attempts at 1,800 steps in the table of 6.10 (76, not 148), and the range of the
   of the program has few stops at its first test. (Run 3 has an older record with no field for its test starts; its
   starts were the default, as in the later runs.)
 - In room 900 two runs of the recipe have 17 and 23, and 9 and 17, whole routines alone, where the unchanged brain has
-  none with the quiet input (6.3, 6.4).
+  0 of 12 with the quiet input (6.2).
 - A miss is most often 6 to 8 cm beside a spot with an allowed error of 6 cm. A shift of 1 cm moves the count of whole
   routines much. The right touches of 432 are the steadier measure, and each table has them.
 
