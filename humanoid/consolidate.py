@@ -164,6 +164,8 @@ def main() -> None:
     p.add_argument("--keep", action="store_true", help="the old practice learns the output of the unchanged brain, and its "
                    "quiet samples stay in; needs --soft")
     p.add_argument("--test-each", type=int, default=1, help="the tests run after each so many rounds, and after the last")
+    p.add_argument("--alone-each", type=int, default=0, help="after each n-th round with no tests: one short test of 12 "
+                   "attempts alone with the quiet input, for the curve of a run; 0 is none")
     p.add_argument("--starts", type=int, default=10**6, help="first start of the tests alone; the choice of a setting uses "
                    "the default, and a number of the record needs another value")
     p.add_argument("--scenes", type=int, default=700, help="first scene of the check with speech")
@@ -188,6 +190,8 @@ def main() -> None:
         raise SystemExit(f"--share is {a.share}; it must be from 0 to 1")
     if a.test_each < 1:
         raise SystemExit(f"--test-each is {a.test_each}; it must be 1 or more")
+    if a.alone_each < 0:
+        raise SystemExit(f"--alone-each is {a.alone_each}; it must be 0 or more")
     if a.keep and not a.soft:
         raise SystemExit("--keep needs --soft: the goal of an old sample is then an output and not a label. Nothing ran.")
     if a.labels == "program" and a.policy != "student":
@@ -305,6 +309,8 @@ def main() -> None:
             row["with_notes"] = alone_many(robots, brain, seed, steps, notes, a.tests, a.starts)
             if key:                      # the quiet text with no name in this room: it must stay as it was
                 row["bare"] = alone_many(robots, brain, seed, steps, quiet_notes, 1, a.starts)
+        elif a.alone_each and (number + 1) % a.alone_each == 0:
+            row["alone"] = alone_many(robots, student, seed, steps, quiet_notes, 1, a.starts)   # the first 12 starts of a test
         write(row)
     if a.save:                           # before the last tests: a failure of a test does not lose the training
         part = a.out / f"{a.name}.pt.part"

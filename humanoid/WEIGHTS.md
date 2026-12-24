@@ -729,6 +729,60 @@ So the state is: the method puts the order of a 12-step routine into the weights
 problems are open. One is the last centimetres of the hidden spot. The other is the cost for the speech and for the brain
 with the note, which `--keep` in its present form does not repair.
 
+### 6.13 Room 901: the student alone equals the brain with the note after 1,800 steps, and falls to 1 of 36 after 3,600 (2026-12-23)
+
+The recipe of 6.9 in a second room of the design. The rehearsal of room 901 has 24 attempts of the brain with the exact
+notes; 16 are whole (file `rehearsal_901_12.pkl`, 17,323 moments, 375 seconds). The run is `train_program_share_901.jsonl`,
+with a test before the training. The order of room 901 is purple, blue, green, blue, green, yellow, purple, green, yellow,
+red, purple, white. No run of the weights used this room before, so its starts and scenes are new for it.
+
+| Room 901 | steps | whole routines alone | right touches of 432 | no touch | wrong touch | brain with the note | speech in other scenes |
+|---|---|---|---|---|---|---|---|
+| the unchanged brain | 0 | no test | | | | 21 of 36 | 34 of 36 |
+| labels of the program, shared control | 1,800 | **20 of 36** | 341 | 2 | 14 | 16 of 36 | 24 of 36 |
+| the same run | 3,600 | 1 of 36 | 214 | 9 | 26 | 6 of 36 | 27 of 36 |
+
+Touches in the 12 attempts with shared control, rounds 1 to 11: 41, 50, 77, 88, 58, 105, 71, 105, 120, 61, 111 of 144.
+
+- **After 1,800 steps** the student with no note has as many whole routines as the unchanged brain with the note (20 and
+  21). Each of its 14 wrong touches is on the board that is due, beside its spot.
+- **After 3,600 steps** the same run has 1 whole routine. 9 attempts alone and 16 attempts with the note stop at step 12 and
+  never touch the white board. The 26 wrong touches alone are all on the board that is due, 7 of them at step 4.
+- In no test of this room does the student touch a board that is not due, except one touch with the note. The order is in
+  the weights at both sizes. The loss is in the press and in the last centimetres.
+
+The stall check on the student of 3,600 steps (`stall.py`, 12 attempts from start 500,000, file `stall_program_901.json`):
+0 whole routines, 9 touches of the board that is due 6 to 9 cm beside its spot, and 3 stops at step 12.
+
+- At the 3 stops the hands of the student, the teacher, and the program are 2 to 4 cm apart. The program presses in 33%,
+  100%, and 100% of the last moments. The press output of the teacher is -1.0, 0.3, and 2.6. The press output of the
+  student is -5.9, -5.7, and -5.7: a firm no.
+- This is not the stop of run 3 (6.7), where the goal itself said "hold". Here the goal says "press" and the student does
+  not learn it at this step.
+- The press output of the student has two values and little between them. Where the teacher presses, its quantiles are
+  -5.7, -5.6, 5.1, 7.2, 7.7. The goals of the program stand at the cut (plus or minus 6), so the student is firm on each
+  side, and a firm wrong value at one step ends each attempt there.
+- Over all moments the student is 4.0 cm from the hand of the program (the teacher: 2.2 cm) and 6.9 cm from its place (the
+  teacher: 4.1 cm). The allowed error of a touch is 6 cm.
+
+What the four runs of the recipe say together (whole routines alone of 36):
+
+| | after 1,800 steps | after 3,600 steps | brain with the note before |
+|---|---|---|---|
+| room 900, first run | 17 | 23 | 30, 31 |
+| room 900, repeat 1 | 9 | 17 | 30, 31 |
+| room 901 | 20 | 1 | 21 |
+
+- The order of a 12-step routine goes into the weights in each run. That part repeats.
+- The number of whole routines does not have a stable course over the steps. Room 900 rises from 1,800 to 3,600 steps, and
+  room 901 falls. Two tests in a run cannot show whether the result swings from round to round or drifts.
+- The speech check loses 6 to 10 of 36 in each run.
+
+So the recipe is not frozen yet, and the rule of 6.5 has no answer yet. The next run shows the course: room 901 with
+`--repeat 1` and a short test alone (12 attempts, option `--alone-each 2`) after each second round, file
+`train_program_share_901_r1.jsonl`. A swing from round to round asks for a falling rate or a mean of the weights over the
+last rounds. A drift asks for a rule that stops the training.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
