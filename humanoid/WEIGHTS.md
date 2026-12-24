@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 10:30). The sections below have the numbers.**
+**Where the work stands (2026-12-24, 14:30). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -119,10 +119,11 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does the choice of the best round of a run repair the swing? | No. The rule rejects the worst round and picks the best tested round (138 right touches against 40 at the last round), and that round has 2 of 36 | 6.16 |
 | Does a running mean of the weights repair the swing? | In both runs so far, yes. Room 901: 20 and 22 of 36 after 1,800 steps, 28 and 26 after 3,600, and no fall between. The same draws with no mean: 5 and 0, then 2 and 0. Room 900: 20, then 21, with an order error at the last step after 3,600 steps | 6.17 to 6.19 |
 | Is the recipe frozen? | Yes, as a proposal: the recipe of 6.9 with the mean and 1,800 steps. It runs in rooms 902, 903, and 900 with unused starts, three repeats each | 6.20 |
+| Does the frozen recipe hold on unused starts? | Not as written. First run of each room, alone: 0, 18, and 11 of 36, where the unchanged brain with the note has 24, 31, and 34. No run passes each part of the rule, so a clear yes is out for this recipe. It is not a clear no | 6.21 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
 Not shown yet: a recipe that is stable over the steps, a third room, notes of a real lesson in place of the exact notes, and
-a teacher that does not read the true state of the simulator. The next runs are in 6.15 and 6.16.
+a teacher that does not read the true state of the simulator. The next runs are in 6.21.
 
 ### 6.1 Rung A in room 900: the note acts in the middle layers, and a linear map holds most of it (2026-12-22)
 
@@ -1188,6 +1189,66 @@ then not a clear yes.
 **What the runs do not show.** The notes are exact notes from the true spots, not the notes of a lesson. The program
 that gives the goals reads the true state of the simulator. The student has no name for the room, so one set of weights
 holds one routine. Rooms 900 to 908 are rooms of the design.
+
+### 6.21 The frozen recipe, first run in each room: 0, 18, and 11 of 36 alone; not a clear yes (2026-12-24, 14:30)
+
+The first three runs of 6.20 are done: `--repeat 0` in rooms 902, 903, and 900 (`frozen_902_r0`, `frozen_903_r0`,
+`frozen_900_r0`). Each run tests at the start and after 1,800 steps (`--test-each 6`, which changes only the time of
+the tests). The runs take 80, 88, and 73 minutes. No log has an error.
+
+The rehearsal with exact notes that gives the first moments has 19 whole routines of 24 in room 902, 23 of 24 in room
+903, and 23 of 24 in room 900.
+
+| Room | Unchanged brain with the note | Student alone | Student with the note | Speech check, start to end | Right touches in shared control, rounds 1 to 5 |
+|---|---|---|---|---|---|
+| 902 | 24 of 36 (347 touches) | **0 of 36** (112) | 4 of 36 (270) | 31 to 30 | 46, 33, 86, 64, 62 |
+| 903 | 31 of 36 (391) | **18 of 36** (339) | 12 of 36 (280) | 34 to 29 | 31, 65, 57, 35, 94 |
+| 900 | 34 of 36 (413) | **11 of 36** (254) | 17 of 36 (303) | 34 to 31 | 18, 24, 18, 80, 65 |
+
+**How the rule of 6.5 reads them.**
+
+| Room | Part 1: alone at least half of the brain with the note | Part 3: speech loses 4 or fewer |
+|---|---|---|
+| 902 | no: 0, and the limit is 12 | yes: 1 |
+| 903 | yes: 18, and the limit is 15.5 | no: 5 |
+| 900 | no: 11, and the limit is 17 | yes: 3 |
+
+No run passes both parts. The rule needs each of the 9 runs, so a clear yes is out for the frozen recipe. It is not a
+clear no: the clear no needs under 4 of 36 with twice the steps, and two rooms are above that with 1,800 steps. By the
+rule the record says "no signal yet". In plain words: the recipe gives a student that does the routine alone in some
+runs, and it is not a reliable method on a new room or on new starts.
+
+**Where the attempts end.**
+
+- Room 902, alone: 27 of 36 attempts end with "no touch" after 3 right touches, and the others miss a spot at step 4
+  or 5. The student does the first three steps each time and then stops. This is the stop of 6.4 in a new place.
+- Room 902, with the note: 16 attempts miss the spot of blue, 14 miss the spot of white. The unchanged brain misses
+  blue 2 times.
+- Room 903, alone: 18 whole routines; 7 attempts miss the spot of yellow, 6 end with "no touch".
+- Room 900, alone: 11 whole routines; 11 attempts miss the spot of yellow, 5 red, 5 purple; 2 end with "no touch".
+
+**The cost.** The brain with the note loses much in each room: 24 to 4, 31 to 12, and 34 to 17. The training on the
+quiet input of one room damages the use of the note in that room.
+
+**Room 900 against 6.19.** The run of 6.19 has the same recipe and the same `--repeat`, and it has 20 of 36 alone
+after 1,800 steps on the first test starts. The two trainings are not the same run: the loss of round 0 is 0.71 there
+and 0.68 here, and the pools differ from round 1 on. So 20 against 11 mixes two causes, the run and the starts. The
+unchanged brain with the note is not worse on the unused starts (34 of 36, against 30 and 31 on the first ones).
+
+**What the swing looks like now.** With the mean, the tests inside one run no longer swing (6.17 to 6.19). Between
+runs and rooms the result still swings: 0, 11, 18, 20, 20, 22 after 1,800 steps over six runs with the mean. The count
+of right touches in shared control is low in the first rounds where the result is low (rooms 902 and 900 here).
+
+**The next checks, in this order.** One GPU job at a time.
+
+1. Stall check on the saved student of room 902 (`stall.py`): what do the student and the teacher say at the moments
+   where the student stops after step 3? About 20 minutes.
+2. Tests of saved students on the other set of starts (`elsewhere.py`, tests only): `frozen_900_r0` on the first
+   starts. This splits the run from the starts in the 20 against 11 of room 900.
+3. The plain training of 6.20 in the three rooms. It is part of the frozen set; only the order changes. It comes before
+   the repeats 1 and 2, because a clear yes is out and the open question is now part 2: does the recipe give more than
+   plain training on the same unused starts?
+4. The repeats 1 and 2, when the authors still want them.
 
 ## 7. Work of other people
 
