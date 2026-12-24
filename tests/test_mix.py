@@ -45,3 +45,13 @@ def test_the_script_writes_the_file_and_keeps_an_existing_one(tmp_path):
     assert (torch.load(tmp_path / "new.pt", weights_only=True)[HEAD] == 3.0).all() and not (tmp_path / "new.pt.part").exists()
     with pytest.raises(SystemExit, match="exists"):
         main(args)
+
+
+def test_a_student_with_another_shape_or_a_tensor_that_the_brain_lacks_is_refused():
+    wide = brain(2.0)
+    wide[HEAD] = torch.full((1,), 2.0)             # it would broadcast with no error
+    with pytest.raises(ValueError, match="student 2 has"):
+        mix(brain(0.0), [brain(2.0), wide], set())
+    low = {**brain(2.0), "body.language_model.layers.3.mlp.down_proj.up": torch.zeros(2, 1)}
+    with pytest.raises(ValueError, match="lacks"):
+        mix(brain(0.0), [low], set())

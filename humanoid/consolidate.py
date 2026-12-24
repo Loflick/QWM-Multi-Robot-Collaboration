@@ -89,18 +89,20 @@ class Mean:
     """A running mean of the weights that learn. `swap` exchanges the mean and the weights of the training, so a test or a
     saved file can use the mean, and a second `swap` gives the weights of the training back."""
     def __init__(self, params: list, keep: float):
-        self.params, self.keep = params, keep
+        self.params, self.keep, self.steps = params, keep, 0
         self.mean = [q.detach().clone() for q in params]
 
     def step(self) -> None:
+        # The mean keeps less in the first steps. Else the weights of the start stay in it for some rounds, and an early
+        # test measures the unchanged brain.
+        keep = min(self.keep, (1 + self.steps) / (10 + self.steps))
+        self.steps += 1
         for m, q in zip(self.mean, self.params):
-            m.lerp_(q.detach(), 1 - self.keep)
+            m.lerp_(q.detach(), 1 - keep)
 
     def swap(self) -> None:
-        for m, q in zip(self.mean, self.params):
-            mine = q.detach().clone()
-            q.data.copy_(m)
-            m.copy_(mine)
+        for i, q in enumerate(self.params):   # the two tensors change places; a copy needs memory that the GPU lacks
+            self.mean[i], q.data = q.data, self.mean[i]
 
 
 class Named:
@@ -220,6 +222,8 @@ def main() -> None:
         raise SystemExit(f"--test-each is {a.test_each}; it must be 1 or more")
     if not 0 <= a.mean < 1:
         raise SystemExit(f"--mean is {a.mean}; it must be from 0 to below 1")
+    if a.mean and a.weights == "low":
+        raise SystemExit("--mean with --weights low gives a mean of the two factors, not of their product. Nothing ran.")
     if a.alone_each < 0:
         raise SystemExit(f"--alone-each is {a.alone_each}; it must be 0 or more")
     if a.keep and not a.soft:
@@ -331,14 +335,19 @@ def main() -> None:
             losses.append(value)
             done += 1
         spent += time.time() - began
+        if mean:                         # the open loss, the tests, and the saved file of this round use the mean
+            mean.swap()
         row = dict(kind="round", number=number, steps=done, pool=len(pool), student_attempts=drove, train_seconds=round(spent), student_seconds=round(labelled),
                    loss=round(float(np.mean(losses)), 4), open=round(open_loss(brain, held), 4), wall=round(time.time() - start))
         if a.policy == "student" and number:
             # The student of the round before against the teacher, on the moments of the attempts for the pool. With
-            # --share below 1 the teacher drives a part of them, and the touches are not touches of the student alone.
+            # --share below 1 the teacher drives a part of them (at 0 each of them), and the touches are not touches
+            # of the student alone.
             row["drive"] = driven
-        if mean:                         # the tests of this round use the mean
-            mean.swap()
+        if a.save and number == a.rounds - 1:   # before the last tests: a failure of a test does not lose the training
+            part = a.out / f"{a.name}.pt.part"
+            torch.save({k: v for k, v in brain.state_dict().items() if not k.startswith("body.visual")}, part)
+            part.replace(a.out / f"{a.name}.pt")
         if a.tests and number >= a.test_from and ((number + 1) % a.test_each == 0 or number == a.rounds - 1):
             row["quiet"] = alone_many(robots, student, seed, steps, quiet_notes, a.tests, a.starts)
             row["speech"] = summary(check(robots, brain, 36, False, first=a.scenes), False)
@@ -350,10 +359,6 @@ def main() -> None:
         if mean and number < a.rounds - 1:   # the next round trains and drives with its own weights; the end keeps the mean
             mean.swap()
         write(row)
-    if a.save:                           # before the last tests: a failure of a test does not lose the training
-        part = a.out / f"{a.name}.pt.part"
-        torch.save({k: v for k, v in brain.state_dict().items() if not k.startswith("body.visual")}, part)
-        part.replace(a.out / f"{a.name}.pt")
     if "speech" in row:                  # the last round has the tests of these weights
         write(dict(kind="end", wall=round(time.time() - start)))
     else:

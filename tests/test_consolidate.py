@@ -95,7 +95,11 @@ def test_the_mean_follows_the_weights_and_swaps_with_them():
     weight = torch.nn.Parameter(torch.zeros(3))
     mean = Mean([weight], 0.5)
     weight.data.fill_(4.0)
-    mean.step()                                   # half of the way from 0 to 4
+    mean.step()                                   # the first step keeps 1 part of 10 of the start
+    assert torch.allclose(mean.mean[0], torch.full((3,), 3.6))
+    mean.mean[0].fill_(0.0)
+    mean.steps = 100                              # later the mean keeps its own share: half of the way from 0 to 4
+    mean.step()
     assert mean.mean[0].tolist() == [2.0] * 3
     mean.swap()
     assert weight.tolist() == [2.0] * 3 and mean.mean[0].tolist() == [4.0] * 3

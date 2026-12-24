@@ -21,16 +21,20 @@ NEED_DISK_GIB = 5.0                      # a saved student has 3 GiB
 def mix(base: dict, students: list[dict], only: set[str]) -> dict:
     """The mean of the students in the groups of `only` (all groups when it is empty), the unchanged brain elsewhere."""
     keys = list(students[0])
-    for number, student in enumerate(students[1:], 2):
+    for number, student in enumerate(students, 1):
         if list(student) != keys:
             raise ValueError(f"student {number} has other tensors than student 1")
+        for key in keys:
+            # A student of `--weights low` has two factors for each matrix: the mean of factors is not the mean of products.
+            if key not in base or key.endswith((".down", ".up")):
+                raise ValueError(f"student {number} has the tensor {key}, which the unchanged brain lacks")
+            if student[key].shape != base[key].shape:
+                raise ValueError(f"{key}: the unchanged brain has shape {tuple(base[key].shape)}, student {number} has {tuple(student[key].shape)}")
     unknown = only - {place(key)[0] for key in keys}
     if unknown:
         raise ValueError(f"no tensor is in the groups {sorted(unknown)}")
     out = {}
     for key in keys:
-        if base[key].shape != students[0][key].shape:
-            raise ValueError(f"{key}: the unchanged brain has shape {tuple(base[key].shape)}, student 1 has {tuple(students[0][key].shape)}")
         mean = (not only or place(key)[0] in only) and base[key].is_floating_point()
         out[key] = (sum(s[key].double() for s in students) / len(students)).to(base[key].dtype) if mean else base[key].clone()
     return out
