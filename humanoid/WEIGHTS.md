@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 14:30). The sections below have the numbers.**
+**Where the work stands (2026-12-24, 15:30). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -120,10 +120,12 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does a running mean of the weights repair the swing? | In both runs so far, yes. Room 901: 20 and 22 of 36 after 1,800 steps, 28 and 26 after 3,600, and no fall between. The same draws with no mean: 5 and 0, then 2 and 0. Room 900: 20, then 21, with an order error at the last step after 3,600 steps | 6.17 to 6.19 |
 | Is the recipe frozen? | Yes, as a proposal: the recipe of 6.9 with the mean and 1,800 steps. It runs in rooms 902, 903, and 900 with unused starts, three repeats each | 6.20 |
 | Does the frozen recipe hold on unused starts? | Not as written. First run of each room, alone: 0, 18, and 11 of 36, where the unchanged brain with the note has 24, 31, and 34. No run passes each part of the rule, so a clear yes is out for this recipe. It is not a clear no | 6.21 |
+| Are the earlier numbers an effect of the first test starts? | No. Four saved students change by -8, -4, +4, and -3 whole routines of 36 on unused starts. Room 901 with 3,600 steps: 32 and 23 of 36 alone | 6.22 |
+| Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
 Not shown yet: a recipe that is stable over the steps, a third room, notes of a real lesson in place of the exact notes, and
-a teacher that does not read the true state of the simulator. The next runs are in 6.21.
+a teacher that does not read the true state of the simulator. The next runs are in 6.21 and 6.22.
 
 ### 6.1 Rung A in room 900: the note acts in the middle layers, and a linear map holds most of it (2026-12-22)
 
@@ -1249,6 +1251,50 @@ of right touches in shared control is low in the first rounds where the result i
    the repeats 1 and 2, because a clear yes is out and the open question is now part 2: does the recipe give more than
    plain training on the same unused starts?
 4. The repeats 1 and 2, when the authors still want them.
+
+### 6.22 Two checks after the first pass: where room 902 stops, and the unused starts (2026-12-24, 15:30)
+
+**Check 1: the stop of room 902** (`stall.py` on `frozen_902_r0`, 12 attempts alone on starts from 500,000;
+`stall_frozen_902.json`). The order of room 902 starts with yellow, red, white, yellow. The student has 0 whole
+routines of 12; the touches are 3, 3, 3, 4, 3, 4, 3, 6, 3, 0, 3, 3.
+
+- 9 of the 12 attempts end at step 4 with the text "Touched: yellow, red, white", where yellow is due a second time.
+- 3 of these 9 end with a touch of red, 1 to 4 cm from the spot of red. The touch is exact and the board is wrong: red
+  is the board that follows the first yellow.
+- In 7 of the 12 end moments the exact program orders a step of 0.27 to 0.37 m back, and the student orders no step
+  (-0.02 to 0.05 m). The note-reading brain orders no step there either (0.04 to 0.10 m). In 2 end moments the program
+  and the note-reading brain order a step of 0.23 to 0.29 m ahead, and the student orders none.
+- The press output of the student is low at 11 of the 12 end moments (-6.0 to -7.2), as is the output of the
+  note-reading brain.
+
+Reading: after white, the student goes to red and not to yellow, and then it stands there. The text tells the two
+steps apart ("Touched: yellow" against "Touched: yellow, red, white"), and the student does not use that difference
+after 1,800 steps. The note-reading brain does not leave that place either, so shared control does not repair it: the
+unchanged brain has 9 ends with "no touch" of 36 in this room. This is one room and one run; it is a cause that fits,
+not a proof.
+
+**Check 2: saved students on the other set of starts** (`elsewhere.py`, tests only, 36 attempts alone and 36 with the
+note for each line).
+
+| Student | Steps | Alone, first starts | Alone, unused starts | With the note, first starts | With the note, unused starts |
+|---|---|---|---|---|---|
+| `frozen_900_r0` (room 900) | 1,800 | 19 (326 touches) | 11 (254) | 16 | 17 |
+| `train_program_share_900_mean` (room 900, 6.19) | 3,600 | 21 (372) | 17 (365) | 19 | 18 |
+| `train_program_share_901_r1_mean` (room 901, 6.17) | 3,600 | 28 (387) | **32** (397) | 15 | 17 |
+| `train_program_share_901_r2_mean` (room 901, 6.18) | 3,600 | 26 (363) | 23 (336) | 21 | 21 |
+
+- The run of room 900 in 6.21 is as good as the run of 6.19 on the same starts: 19 against 20 after 1,800 steps. The
+  fall to 11 comes from the starts.
+- The unused starts do not lower the result in general: the four students change by -8, -4, +4, and -3 whole routines.
+  In room 900 both students lose; in room 901 one gains and one loses. So the numbers of 6.17 to 6.19 are not an
+  effect of the first starts.
+- In room 901 the students of 3,600 steps hold on starts that no run has used: 32 and 23 of 36 alone.
+
+**What follows.** The frozen recipe has 1,800 steps (6.20), and room 902 has 0 of 36 with them. Room 901 has 0 of 12
+at 1,200 steps and 20 to 22 of 36 at 1,800 in the runs with the mean, so "room 902 is slower" is open. One run with
+3,600 steps in room 902 tests it. That run is outside the frozen recipe, and the record says so with its result. It
+comes after the plain training of 6.21, which runs now in the order 903, 900, 902. Also open: the unchanged brain
+with the note on the unused starts of room 901 (one test, 15 minutes).
 
 ## 7. Work of other people
 
