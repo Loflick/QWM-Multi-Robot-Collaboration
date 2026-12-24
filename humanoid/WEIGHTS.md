@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 00:15). The sections below have the numbers.**
+**Where the work stands (2026-12-24, 04:00). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -112,14 +112,15 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does a change of weights with no gradient step hold the routine? | No. It holds in the open loop and gives 0 whole routines in the closed loop | 6.2, 6.3 |
 | Does training with the outputs of the note-reading brain as goals hold it? | No. The student stops where the teacher says "hold": 0 or 1 of 36 | 6.4, 6.7 |
 | Does plain training on attempts of the teacher hold it? | 4 of 36; the student takes a board that is not due | 6.8 |
-| Does training with the commands of the exact program on states that the student shares hold it? | In part. Room 900: 17 and 9 of 36 after 1,800 steps, 23 and 17 after 3,600. Room 901: 20 and 5, then 1 and 2 | 6.9, 6.12 to 6.14 |
+| Does training with the commands of the exact program on states that the student shares hold it? | In part. Room 900: 17 and 9 of 36 after 1,800 steps, 23 and 17 after 3,600. Room 901, three runs: 20, 5, and 0, then 1, 2, and 0 | 6.9, 6.12 to 6.14, 6.16 |
 | What do the two parts of that recipe do? | The commands of the program remove the stops. The states of the student give more right touches (307 to 332 of 432 against 174 and 151); in whole routines one comparison run does not settle it | 6.10, 6.15 |
 | What does it cost? | The speech check loses 6 to 10 of 36, and the brain with the note loses half. `--keep` does not repair it | 6.9, 6.11 |
 | Why is it not a result yet? | The weights swing from round to round: 0 of 12, then 8 of 12, then 2 of 36 within 1,200 steps | 6.14 |
+| Does the choice of the best round of a run repair the swing? | No. The rule rejects the worst round and picks the best tested round (138 right touches against 40 at the last round), and that round has 2 of 36 | 6.16 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
 Not shown yet: a recipe that is stable over the steps, a third room, notes of a real lesson in place of the exact notes, and
-a teacher that does not read the true state of the simulator. The next runs are in 6.15. They wait for the GPU.
+a teacher that does not read the true state of the simulator. The next runs are in 6.15 and 6.16.
 
 ### 6.1 Rung A in room 900: the note acts in the middle layers, and a linear map holds most of it (2026-12-22)
 
@@ -855,7 +856,7 @@ Ready on the CPU for these tests (`mix.py`, no weight learns): three brains of r
 | `mix_900_late14.pt` | the first run in layers 14 to 23, the state layer, and the head; layers 0 to 13 unchanged | is the routine in the layers where the note acts (6.1) |
 | `mix_900_early14.pt` | the first run in layers 0 to 13; the rest unchanged | the other half of the same cut |
 
-The GPU is with the user from 23:55 on 2026-12-23. No run of this record uses it until the user gives it back.
+The three brains wait for their test (6.16).
 
 ### 6.15 Review of 6.9 to 6.14: what stands, what does not, and a signal for each round (2026-12-24)
 
@@ -922,6 +923,74 @@ count as a failure, as it does now (one case)? The choice of the recipe looked a
 3. Two more runs with the teacher in control, with the short tests, and the cell "states of the teacher, outputs of the
    teacher, 148 attempts". They settle point 2 and show whether the swing needs the shared control (point 6).
 4. The three brains of `mix.py`, with the comparison of point 7.
+
+### 6.16 Room 901 with the choice of a round: the rule picks the best tested round, and no round of this run holds the routine (2026-12-24)
+
+The first step of the plan of 6.15. The recipe of 6.9 in room 901 with other draws (`--repeat 2`), a short test alone after
+each second round (`--alone-each 2`), and `--choose`. With `--choose` the run scores the weights after each round with the
+right touches of the next 12 attempts with shared control. Those attempts are a part of the training, so the score costs
+no test start. The last round gets 12 attempts more. The run keeps the round with the highest score as
+`<name>.chosen.pt` and gives it the full test when it is not the last round. Record `train_program_share_901_choose`;
+wall 10,486 s; pool 27,509.
+
+| Weights after round | Steps | Score (touches of the next 12 shared attempts) | Test alone | With the note | Speech check |
+|---|---|---|---|---|---|
+| 0 | 300 | 40 | | | |
+| 1 | 600 | 39 | 0 of 12, 14 touches | | |
+| 2 | 900 | 77 | | | |
+| 3 | 1,200 | 75 | 0 of 12, 14 touches | | |
+| 4 | 1,500 | 79 | | | |
+| 5 | 1,800 | 89 | 0 of 36, 124 touches | 10 of 36, 255 touches | 20 of 36 |
+| 6 | 2,100 | 49 | | | |
+| 7 | 2,400 | 58 | 1 of 12, 51 touches | | |
+| 8 | 2,700 | 89 | | | |
+| 9, chosen | 3,000 | 123 | 0 of 12, 46 touches; full test 2 of 36, 138 touches | 1 of 36, 101 touches | 12 of 36 |
+| 10 | 3,300 | 88 | | | |
+| 11, last | 3,600 | 40 | 0 of 36, 40 touches | 0 of 36, 33 touches | 17 of 36 |
+
+At the last round most attempts make one right touch and then miss the spot of the blue board, which is due at step 2
+(25 of 36 alone, 31 of 36 with the note). At the chosen round 13 attempts end with no touch and 21 with a miss.
+
+The three runs of the recipe in room 901, alone, whole routines of 36 and right touches of 432:
+
+| Run | 1,800 steps | 3,600 steps | Best other test |
+|---|---|---|---|
+| first (6.13) | 20, 341 | 1, 214 | |
+| `--repeat 1` (6.14) | 5, 258 | 2, 83 | 8 of 12 at 3,000 steps (short test) |
+| `--repeat 2` (this run) | 0, 124 | 0, 40 | 2 of 36, 138 touches at 3,000 steps (chosen round) |
+
+**Readings.**
+
+1. *The rule does what it is for, in direction.* It rejects the last round, which has the lowest score and the worst
+   test, and it picks the round with the most right touches of the three full tests (138 against 124 and 40). Inside
+   this run the rank correlation of the score and the right touches of the test is 0.52 over six tested rounds. Over the
+   15 tested rounds of the six runs with shared control it is 0.78 (0.87 before this run; the rounds of one run are not
+   independent, so the number has no valid error rate).
+2. *The rule does not make a poor run good.* No tested round of this run has more than 2 of 36 whole routines alone.
+   The choice of a round repairs a late fall. It cannot repair a run that has no good round.
+3. *The score orders the rounds of one run and does not compare two runs.* A score of 123 goes here with 3.8 right
+   touches for each attempt alone. In the run of 6.14 a score of 138 goes with 9.9, and in 6.13 a score of 105 goes with
+   9.5. With a share of 0.7 the teacher carries a weak student through many touches.
+4. *The spread between runs is as large as the swing inside a run.* Three runs of one recipe give 20, 5, and 0 whole
+   routines after 1,800 steps in room 901. Room 900 gives 17 and 9. So a repair must act on the run as a whole, not only
+   on the choice of its end.
+5. *The cost stays, and the choice does not protect the other skills.* The chosen round has the lowest speech check of
+   the run (12 of 36; the unchanged brain has 31 to 33), and the brain with the note falls from 21 of 36 to 10, 1, and 0.
+
+**Against the rule of 6.5.** The "no" case stays out (room 900). The "yes" case is further away for this recipe as it
+is: the result is not stable between runs in room 901, and the other skills fall.
+
+**What follows, in this order.**
+
+1. `--mean 0.998` on the draws of 6.14 (`--repeat 1`), with the short tests. The pool attempts use the weights of the
+   training and the tests use the mean, so the run shows the mean beside a course that is known to swing. On the GPU
+   from 03:41 on 2026-12-24, record `train_program_share_901_r1_mean`.
+2. The three brains of `mix.py` in room 900 with `elsewhere.py`. The cut at layer 14 asks whether a change of fewer,
+   named weights holds the routine with less cost. The repeats agree only in the head (cosine 0.93), the state layer
+   (0.71 to 0.76), and layer 23 (0.55 to 0.58), so the part of the change that two runs share is small and late.
+3. If the mean does not give a steady course: a smaller change in place of a better end. `--weights low`, `one`, and
+   `head`, and a lower rate, with the short tests. `--fall` comes with this step.
+4. The two runs with the teacher in control (6.15, point 2).
 
 ## 7. Work of other people
 
