@@ -816,6 +816,17 @@ in room 901 with the short tests:
 1. A rate that falls to zero over the run.
 2. A mean of the weights over the last rounds, which the tests and the saved file use.
 
+A fact from the weights that fits the swing (`moved.py` on the CPU, file `moved_900_repeats.json`; three students of room 900
+after 3,600 steps: the first run of 6.9, its repeat of 6.12, and the run with the teacher in control of 6.10):
+
+- Each change is 4.4% to 4.8% of the norm of the weights. The two repeats of one recipe have a cosine of 0.12 over all
+  weights. That is no more than each has with the run of the other recipe (0.14, 0.12).
+- The runs agree in the head (0.93), in the state layer (0.71 to 0.76), and in layer 23 (0.55 to 0.58). In layers 1 to 21
+  the cosine is 0.09 to 0.13.
+- So most of the movement of the text layers belongs to the run and not to the routine: the draws of the batches decide
+  it. The part that two runs share is small beside it. This fits a result that swings, and it names a third repair to
+  test: a mean of the weights of two runs, in which the shared part stays and the other part shrinks.
+
 The GPU is with the user from 23:55 on 2026-12-23. No run of this record uses it until the user gives it back.
 
 ## 7. Work of other people
