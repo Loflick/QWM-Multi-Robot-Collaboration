@@ -983,3 +983,50 @@ policy. No paper compares, on the same lesson, the memory in the input with thre
 distillation, on-policy distillation) and reports cost and what the policy keeps. No paper uses many keys for each step of a
 routine with a covariance of other keys in a policy. The claim needs care: all of this is simulation, one model, and one kind
 of task.
+
+### 7.5 The swing between checkpoints: what other work reports, and the usual repairs (survey of 2026-12-24)
+
+One agent, reading only. "Full" means that the agent read the full text or the part with the number; "abstract" means the
+abstract only. Each number needs a check against the paper before the paper of this project cites it.
+
+**The swing is known in imitation learning, and the loss does not show it.**
+
+- robomimic ([2108.03298](https://arxiv.org/abs/2108.03298), 2021, full): the success rate "can vary drastically" from one epoch
+  to the next. The checkpoint with the lowest validation loss has 2.7% where the best checkpoint has 80.7% (Square), and
+  0.7% against 64.0% (Transport).
+- Diffusion Policy ([2303.04137](https://arxiv.org/abs/2303.04137), 2023, full): the tables give the best checkpoint and the mean
+  of the last 10. For LSTM-GMM on Transport they are 0.88 and 0.62.
+- "Butterfly Effects of SGD Noise" ([2310.11428](https://arxiv.org/abs/2310.11428), 2023, full): the reward of a rollout swings
+  between near checkpoints while the cloning loss stays smooth. More fresh data does not remove it.
+- "Does Validation Loss Predict Real-Robot Success?" ([2611.00283](https://arxiv.org/abs/2611.00283), 2026, full): 82 checkpoints
+  and 930 robot rollouts. The error on held-out actions does not predict the success among seeds on the same data.
+
+**Repairs with a measured effect.**
+
+- A running mean of the weights. In 2310.11428 it cuts the range of the reward over the middle of the training from 0.61 to
+  0.06 for a small Transformer, and it never hurt. Diffusion Policy uses it as a standard part. In 2611.00283 two pairs of
+  policies start 12 of 20 real rollouts with it and 2 of 20 without; the authors cannot separate it from the spread
+  between runs.
+- A falling rate and larger batches also help in 2310.11428, at a higher cost of compute.
+- A mean of the weights of several policies: [2602.09021](https://arxiv.org/abs/2602.09021) (2026, full) merges policies that
+  train on parts of the data, and each merge is better than the best single one. [2512.08333](https://arxiv.org/abs/2512.08333)
+  (2025, abstract) puts the weights between the trained and the first policy.
+
+**Training with a shared control.**
+
+- DAgger ([1011.0686](https://arxiv.org/abs/1011.0686), 2011, full) does not return the last policy. Its algorithm ends with
+  "Return best policy on validation".
+- The sequence of policies does not always converge ([1801.07292](https://arxiv.org/abs/1801.07292), 2018, abstract). HG-DAgger
+  ([1810.02890](https://arxiv.org/abs/1810.02890), 2019, full) reports "instability in later epochs".
+- Work with a teacher that has privileged information keeps the samples of all rounds
+  ([2010.11251](https://arxiv.org/abs/2010.11251), [1912.12294](https://arxiv.org/abs/1912.12294)), as this project does.
+
+**What the survey did not find.** No work uses the outcome of the attempts with shared control of the next round as the
+signal that selects the policy of a round (the rule of `--choose`, 6.15). The closest: Sirius
+([2211.08416](https://arxiv.org/abs/2211.08416)) selects with separate trials, and 2602.09021 uses the loss on such data, not
+the outcome. The survey also found no clean test of a running mean in a vision-language-action paper, and no measured
+swing over the rounds for a student of a privileged teacher.
+
+**Meaning for the plan of 6.15.** The swing of 6.14 is the known problem, not a fault of this recipe alone. The running mean
+has the best evidence, so `--mean` runs before `--fall`. The choice of a round is what the first algorithm of this kind
+asks for, and the signal that `--choose` uses seems to be new.
