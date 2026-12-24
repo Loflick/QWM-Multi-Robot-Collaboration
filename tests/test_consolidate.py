@@ -81,3 +81,23 @@ def test_a_command_of_the_program_costs_nothing_for_an_output_beyond_the_cut_and
     unsure[0, 9] = 1.0                   # above 0 and below the bar of the press: the label alone asks for little more
     assert distance(unsure, goal).item() > 4.0
     assert list(label(firm(told))) == pytest.approx(list(told))
+
+
+def test_the_rate_rises_then_stays_or_falls_to_zero():
+    from consolidate import pace
+    assert pace(0, 3600, False) == 1 / 30 and pace(29, 3600, False) == 1.0 and pace(3599, 3600, False) == 1.0
+    assert pace(1800, 3600, True) == 0.5 and 0 < pace(3599, 3600, True) < 0.001
+
+
+def test_the_mean_follows_the_weights_and_swaps_with_them():
+    import torch
+    from consolidate import Mean
+    weight = torch.nn.Parameter(torch.zeros(3))
+    mean = Mean([weight], 0.5)
+    weight.data.fill_(4.0)
+    mean.step()                                   # half of the way from 0 to 4
+    assert mean.mean[0].tolist() == [2.0] * 3
+    mean.swap()
+    assert weight.tolist() == [2.0] * 3 and mean.mean[0].tolist() == [4.0] * 3
+    mean.swap()
+    assert weight.tolist() == [4.0] * 3 and mean.mean[0].tolist() == [2.0] * 3

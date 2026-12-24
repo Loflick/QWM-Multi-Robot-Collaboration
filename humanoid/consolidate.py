@@ -78,6 +78,31 @@ def learners(brain, which: str, rank: int, layer: int | None) -> list[dict]:
     return groups
 
 
+def pace(done: int, total: int, fall: bool) -> float:
+    """The factor of the learning rate at a step: a rise over the first 30 steps, then level, or a line to zero with `fall`.
+
+    A rate that stays full to the last step leaves weights that differ much from round to round (WEIGHTS.md 6.14)."""
+    return min(1.0, (done + 1) / 30) * ((1 - done / total) if fall else 1.0)
+
+
+class Mean:
+    """A running mean of the weights that learn. `swap` exchanges the mean and the weights of the training, so a test or a
+    saved file can use the mean, and a second `swap` gives the weights of the training back."""
+    def __init__(self, params: list, keep: float):
+        self.params, self.keep = params, keep
+        self.mean = [q.detach().clone() for q in params]
+
+    def step(self) -> None:
+        for m, q in zip(self.mean, self.params):
+            m.lerp_(q.detach(), 1 - self.keep)
+
+    def swap(self) -> None:
+        for m, q in zip(self.mean, self.params):
+            mine = q.detach().clone()
+            q.data.copy_(m)
+            m.copy_(mine)
+
+
 class Named:
     """The brain with the name of the routine before each text. The name replaces the note: the routine is in the weights,
     and a quiet text with no name stays free for the other rooms."""
@@ -164,6 +189,9 @@ def main() -> None:
     p.add_argument("--keep", action="store_true", help="the old practice learns the output of the unchanged brain, and its "
                    "quiet samples stay in; needs --soft")
     p.add_argument("--test-each", type=int, default=1, help="the tests run after each so many rounds, and after the last")
+    p.add_argument("--fall", action="store_true", help="the learning rate falls on a line to zero at the last step")
+    p.add_argument("--mean", type=float, default=0.0, help="share that the running mean of the weights keeps at each step, "
+                   "for example 0.998. The tests and the saved file use the mean; the student that drives does not. 0 is off")
     p.add_argument("--alone-each", type=int, default=0, help="after each n-th round with no tests: one short test of 12 "
                    "attempts alone with the quiet input, for the curve of a run; 0 is none")
     p.add_argument("--starts", type=int, default=10**6, help="first start of the tests alone; the choice of a setting uses "
@@ -190,6 +218,8 @@ def main() -> None:
         raise SystemExit(f"--share is {a.share}; it must be from 0 to 1")
     if a.test_each < 1:
         raise SystemExit(f"--test-each is {a.test_each}; it must be 1 or more")
+    if not 0 <= a.mean < 1:
+        raise SystemExit(f"--mean is {a.mean}; it must be from 0 to below 1")
     if a.alone_each < 0:
         raise SystemExit(f"--alone-each is {a.alone_each}; it must be 0 or more")
     if a.keep and not a.soft:
@@ -212,9 +242,10 @@ def main() -> None:
     import torch
     from brain import Brain
     free, total = (x / 2**30 for x in torch.cuda.mem_get_info())
-    if free < 25:
-        raise SystemExit(f"only {free:.1f} GiB of GPU memory is free; this training needs 25. Nothing ran.")
-    torch.cuda.set_per_process_memory_fraction(22 / total)
+    need = 25 + 3 * bool(a.mean)        # the mean is one more copy of the weights that learn
+    if free < need:
+        raise SystemExit(f"only {free:.1f} GiB of GPU memory is free; this training needs {need}. Nothing ran.")
+    torch.cuda.set_per_process_memory_fraction((need - 3) / total)
     torch.manual_seed(a.repeat)
     brain = Brain(a.model).cuda()
     brain.load_state_dict(torch.load(a.load, weights_only=True, map_location="cpu"))
@@ -261,6 +292,7 @@ def main() -> None:
     groups = learners(brain, a.weights, a.rank, a.layer)
     learns = sum(q.numel() for g in groups for q in g["params"])
     optimizer = torch.optim.AdamW(groups, lr=a.rate, weight_decay=0.0 if a.weights != "all" else 0.01, fused=True)
+    mean = Mean([q for group in groups for q in group["params"]], a.mean) if a.mean else None
     brain.body.activation_checkpointing_enable()  # less memory for about 40% more time (`practice.py`)
     quiet_notes = [[] for _ in range(steps + 1)]
     student = Named(brain, key) if key else brain  # the robot of the room: its texts have the name
@@ -287,13 +319,15 @@ def main() -> None:
         began, losses = time.time(), []
         for _ in range(a.steps):
             for group in optimizer.param_groups:
-                group["lr"] = a.rate * group["times"] * min(1.0, (done + 1) / 30)
+                group["lr"] = a.rate * group["times"] * pace(done, a.rounds * a.steps, a.fall)
             ours = a.batch - int(a.replay * a.batch)
             batch = [pool[i] for i in rng.integers(len(pool), size=ours)] + [old[i] for i in rng.integers(len(old), size=a.batch - ours)] * bool(old)
             value, size = slopes(brain, sorted(batch, key=lambda x: len(x[1])), distance if a.soft else None)
             if not np.isfinite([value, size]).all():
                 raise FloatingPointError(f"training step {done}: loss {value}, gradient {size}. The run stops; its record is in {a.out}.")
             optimizer.step()
+            if mean:
+                mean.step()
             losses.append(value)
             done += 1
         spent += time.time() - began
@@ -303,6 +337,8 @@ def main() -> None:
             # The student of the round before against the teacher, on the moments of the attempts for the pool. With
             # --share below 1 the teacher drives a part of them, and the touches are not touches of the student alone.
             row["drive"] = driven
+        if mean:                         # the tests of this round use the mean
+            mean.swap()
         if a.tests and number >= a.test_from and ((number + 1) % a.test_each == 0 or number == a.rounds - 1):
             row["quiet"] = alone_many(robots, student, seed, steps, quiet_notes, a.tests, a.starts)
             row["speech"] = summary(check(robots, brain, 36, False, first=a.scenes), False)
@@ -311,6 +347,8 @@ def main() -> None:
                 row["bare"] = alone_many(robots, brain, seed, steps, quiet_notes, 1, a.starts)
         elif a.alone_each and (number + 1) % a.alone_each == 0:
             row["alone"] = alone_many(robots, student, seed, steps, quiet_notes, 1, a.starts)   # the first 12 starts of a test
+        if mean and number < a.rounds - 1:   # the next round trains and drives with its own weights; the end keeps the mean
+            mean.swap()
         write(row)
     if a.save:                           # before the last tests: a failure of a test does not lose the training
         part = a.out / f"{a.name}.pt.part"
