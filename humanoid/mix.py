@@ -1,0 +1,68 @@
+"""Write a brain from parts of saved students. No weight learns here, and the script uses no GPU.
+
+The result is the mean of the students. With --only the mean stays in the named groups, and each other tensor is that of the
+unchanged brain. A group is a layer of the text model (`layer23`) or a top-level part (`head`, `state`, `norm`,
+`embed_tokens`), as `moved.place` names it. `elsewhere.py` and `stall.py` test the result as they test a saved student.
+
+Two questions use it (WEIGHTS.md 6.14): does the mean of two runs keep the routine, and which groups carry it.
+
+Usage: mix.py --load <weights of the unchanged brain> --weights <student> [<student> ...] [--only <group> ...] --out <new file>
+"""
+import argparse
+import shutil
+from pathlib import Path
+
+from moved import available, place
+
+NEED_GIB = 10.0                          # the unchanged brain and one student are mapped; the result is in main memory
+NEED_DISK_GIB = 5.0                      # a saved student has 3 GiB
+
+
+def mix(base: dict, students: list[dict], only: set[str]) -> dict:
+    """The mean of the students in the groups of `only` (all groups when it is empty), the unchanged brain elsewhere."""
+    keys = list(students[0])
+    for number, student in enumerate(students[1:], 2):
+        if list(student) != keys:
+            raise ValueError(f"student {number} has other tensors than student 1")
+    unknown = only - {place(key)[0] for key in keys}
+    if unknown:
+        raise ValueError(f"no tensor is in the groups {sorted(unknown)}")
+    out = {}
+    for key in keys:
+        if base[key].shape != students[0][key].shape:
+            raise ValueError(f"{key}: the unchanged brain has shape {tuple(base[key].shape)}, student 1 has {tuple(students[0][key].shape)}")
+        mean = (not only or place(key)[0] in only) and base[key].is_floating_point()
+        out[key] = (sum(s[key].double() for s in students) / len(students)).to(base[key].dtype) if mean else base[key].clone()
+    return out
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--load", type=Path, required=True, help="full state dict of the unchanged brain")
+    p.add_argument("--weights", type=Path, required=True, nargs="+", help="saved students")
+    p.add_argument("--only", nargs="*", default=[], help="groups that get the mean; each other group stays unchanged")
+    p.add_argument("--out", type=Path, required=True, help="the new file; it must not exist")
+    a = p.parse_args(argv)
+    bad = [f"no file {x}" for x in (a.load, *a.weights) if not x.is_file()]
+    bad += [f"{a.out} exists"] * a.out.exists() + [f"no folder {a.out.parent}"] * (not a.out.parent.is_dir())
+    if not bad and (free := available()) < NEED_GIB:
+        bad.append(f"only {free:.1f} GiB of main memory is available, and the script needs {NEED_GIB}")
+    if not bad and (room := shutil.disk_usage(a.out.parent).free / 2**30) < NEED_DISK_GIB:
+        bad.append(f"only {room:.1f} GiB of disk is free in {a.out.parent}, and the script needs {NEED_DISK_GIB}")
+    if bad:
+        raise SystemExit("; ".join(bad) + ". Nothing ran.")
+    import torch
+    torch.set_num_threads(4)
+    load = lambda path: torch.load(path, map_location="cpu", mmap=True, weights_only=True)  # noqa: E731
+    try:
+        out = mix(load(a.load), [load(x) for x in a.weights], set(a.only))
+    except ValueError as error:
+        raise SystemExit(f"{error}. Nothing is written.")
+    part = a.out.with_name(a.out.name + ".part")   # a stopped run leaves no file with the final name
+    torch.save(out, part)
+    part.replace(a.out)
+    print(f"{len(out)} tensors, mean of {len(a.weights)} students in {sorted(a.only) or 'all groups'}; {a.out}")
+
+
+if __name__ == "__main__":
+    main()

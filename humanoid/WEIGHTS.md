@@ -827,6 +827,15 @@ after 3,600 steps: the first run of 6.9, its repeat of 6.12, and the run with th
   it. The part that two runs share is small beside it. This fits a result that swings, and it names a third repair to
   test: a mean of the weights of two runs, in which the shared part stays and the other part shrinks.
 
+Ready on the CPU for these tests (`mix.py`, no weight learns): three brains of room 900 from saved students of 3,600 steps.
+`elsewhere.py` tests each one alone and with the note when the GPU is free.
+
+| File | What it is | The question |
+|---|---|---|
+| `mix_900_mean2.pt` | the mean of the first run (23 of 36) and its repeat (17 of 36) | does the shared part hold the routine, and does the mean cost less speech |
+| `mix_900_late14.pt` | the first run in layers 14 to 23, the state layer, and the head; layers 0 to 13 unchanged | is the routine in the layers where the note acts (6.1) |
+| `mix_900_early14.pt` | the first run in layers 0 to 13; the rest unchanged | the other half of the same cut |
+
 The GPU is with the user from 23:55 on 2026-12-23. No run of this record uses it until the user gives it back.
 
 ## 7. Work of other people

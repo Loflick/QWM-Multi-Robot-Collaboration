@@ -1,0 +1,47 @@
+"""The brain from parts of saved students: the mean, the groups that get it, and the refusals."""
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "humanoid"))
+from mix import main, mix  # noqa: E402
+
+LOW, HIGH, HEAD = "body.language_model.layers.3.mlp.down_proj.weight", "body.language_model.layers.23.mlp.down_proj.weight", "head.weight"
+
+
+def brain(value: float) -> dict:
+    return {LOW: torch.full((2, 2), value), HIGH: torch.full((2, 2), value), HEAD: torch.full((2,), value)}
+
+
+def test_the_mean_of_two_students_is_in_each_tensor():
+    out = mix(brain(0.0), [brain(2.0), brain(4.0)], set())
+    assert all((t == 3.0).all() for t in out.values())
+
+
+def test_only_the_named_groups_get_the_mean():
+    out = mix(brain(0.0), [brain(2.0), brain(4.0)], {"layer23", "head"})
+    assert (out[LOW] == 0.0).all() and (out[HIGH] == 3.0).all() and (out[HEAD] == 3.0).all()
+
+
+def test_a_group_with_no_tensor_is_refused():
+    with pytest.raises(ValueError, match="layer07"):
+        mix(brain(0.0), [brain(2.0)], {"layer07"})
+
+
+def test_students_with_other_tensors_are_refused():
+    other = brain(1.0)
+    del other[HEAD]
+    with pytest.raises(ValueError, match="student 2"):
+        mix(brain(0.0), [brain(2.0), other], set())
+
+
+def test_the_script_writes_the_file_and_keeps_an_existing_one(tmp_path):
+    for name, value in (("base", 0.0), ("a", 2.0), ("b", 4.0)):
+        torch.save(brain(value), tmp_path / f"{name}.pt")
+    args = ["--load", str(tmp_path / "base.pt"), "--weights", str(tmp_path / "a.pt"), str(tmp_path / "b.pt"), "--out", str(tmp_path / "new.pt")]
+    main(args)
+    assert (torch.load(tmp_path / "new.pt", weights_only=True)[HEAD] == 3.0).all() and not (tmp_path / "new.pt.part").exists()
+    with pytest.raises(SystemExit, match="exists"):
+        main(args)
