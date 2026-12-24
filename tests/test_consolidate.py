@@ -105,3 +105,8 @@ def test_the_mean_follows_the_weights_and_swaps_with_them():
     assert weight.tolist() == [2.0] * 3 and mean.mean[0].tolist() == [4.0] * 3
     mean.swap()
     assert weight.tolist() == [4.0] * 3 and mean.mean[0].tolist() == [2.0] * 3
+
+
+def test_the_round_with_the_most_touches_is_kept_and_the_later_of_equal_rounds_wins():
+    from consolidate import pick
+    assert pick([40]) == 0 and pick([40, 90, 60]) == 1 and pick([40, 90, 90, 10]) == 2

@@ -22,6 +22,7 @@ import argparse
 import copy
 import json
 import pickle
+import shutil
 import time
 from pathlib import Path
 
@@ -83,6 +84,13 @@ def pace(done: int, total: int, fall: bool) -> float:
 
     A rate that stays full to the last step leaves weights that differ much from round to round (WEIGHTS.md 6.14)."""
     return min(1.0, (done + 1) / 30) * ((1 - done / total) if fall else 1.0)
+
+
+def pick(scores: list[int]) -> int:
+    """The round that a run keeps: the one whose weights have the most touches in the next 12 attempts with shared control.
+
+    The touches follow the tests alone (WEIGHTS.md 6.15) and use no start of a test. Of equal rounds the later one wins."""
+    return max(range(len(scores)), key=lambda i: (scores[i], i))
 
 
 class Mean:
@@ -194,6 +202,8 @@ def main() -> None:
     p.add_argument("--fall", action="store_true", help="the learning rate falls on a line to zero at the last step")
     p.add_argument("--mean", type=float, default=0.0, help="share that the running mean of the weights keeps at each step, "
                    "for example 0.998. The tests and the saved file use the mean; the student that drives does not. 0 is off")
+    p.add_argument("--choose", action="store_true", help="keep the weights of the round whose next 12 attempts with shared "
+                   "control have the most touches, as <name>.chosen.pt, and test them at the end; needs --policy student and --save")
     p.add_argument("--alone-each", type=int, default=0, help="after each n-th round with no tests: one short test of 12 "
                    "attempts alone with the quiet input, for the curve of a run; 0 is none")
     p.add_argument("--starts", type=int, default=10**6, help="first start of the tests alone; the choice of a setting uses "
@@ -224,6 +234,8 @@ def main() -> None:
         raise SystemExit(f"--mean is {a.mean}; it must be from 0 to below 1")
     if a.mean and a.weights == "low":
         raise SystemExit("--mean with --weights low gives a mean of the two factors, not of their product. Nothing ran.")
+    if a.choose and (a.policy != "student" or not a.save or a.rounds < 3 or a.mean):
+        raise SystemExit("--choose needs --policy student, --save, 3 or more rounds, and no --mean. Nothing ran.")
     if a.alone_each < 0:
         raise SystemExit(f"--alone-each is {a.alone_each}; it must be 0 or more")
     if a.keep and not a.soft:
@@ -271,6 +283,8 @@ def main() -> None:
     if not pool or not held:
         raise SystemExit(f"{len(pool)} moments to learn from and {len(held)} to test: both must be more than 0. Nothing ran.")
     a.out.mkdir(parents=True, exist_ok=True)
+    if a.choose and (room := shutil.disk_usage(a.out).free / 2**30) < 12:
+        raise SystemExit(f"only {room:.1f} GiB of disk is free in {a.out}; --choose needs 12 for three files of weights. Nothing ran.")
     record = (a.out / f"{a.name}.jsonl").open("x")   # a record of this name stays: the open fails when it exists
 
     def write(row: dict) -> None:
@@ -304,6 +318,19 @@ def main() -> None:
                with_notes=alone_many(robots, teacher, seed, steps, notes, a.tests, a.starts) if a.tests and not a.no_start else None,
                speech=None if a.no_start else summary(check(robots, teacher, 36, False, first=a.scenes), False)))
     done, drove, spent, labelled = 0, 0, 0.0, 0.0
+    last, picked, scores = a.out / f"{a.name}.last.pt", a.out / f"{a.name}.chosen.pt", []
+
+    def keep(path: Path) -> None:
+        part = path.with_name(path.name + ".part")   # a stopped run leaves no file with the final name
+        torch.save({k: v for k, v in brain.state_dict().items() if not k.startswith("body.visual")}, part)
+        part.replace(path)
+
+    def score(tries: list[dict]) -> None:
+        """The touches of these attempts belong to the weights in `last`. The best round so far becomes the chosen file."""
+        scores.append(sum(t["touches"] for t in tries))
+        if pick(scores) == len(scores) - 1:
+            last.replace(picked)
+
     for number in range(a.rounds):
         if a.policy == "student" and number:
             began = time.time()
@@ -315,6 +342,8 @@ def main() -> None:
             pool += [sample(m, told if program else goal) for t in tries
                      for m, mine in list(zip(t["moments"], t["ours"]))[::a.every] if mine or not a.own]
             drove += len(tries)
+            if a.choose:
+                score(tries)
             ours, wish = (torch.from_numpy(np.stack([m[k] for t in tries for m in t["moments"]])) for k in (3, 4))
             driven = dict(touches=[t["touches"] for t in tries], **detail(ours, wish))
             if program:                  # the student against the goal that it learns
@@ -335,6 +364,8 @@ def main() -> None:
             losses.append(value)
             done += 1
         spent += time.time() - began
+        if a.choose:
+            keep(last)
         if mean:                         # the open loss, the tests, and the saved file of this round use the mean
             mean.swap()
         row = dict(kind="round", number=number, steps=done, pool=len(pool), student_attempts=drove, train_seconds=round(spent), student_seconds=round(labelled),
@@ -345,9 +376,7 @@ def main() -> None:
             # of the student alone.
             row["drive"] = driven
         if a.save and number == a.rounds - 1:   # before the last tests: a failure of a test does not lose the training
-            part = a.out / f"{a.name}.pt.part"
-            torch.save({k: v for k, v in brain.state_dict().items() if not k.startswith("body.visual")}, part)
-            part.replace(a.out / f"{a.name}.pt")
+            keep(a.out / f"{a.name}.pt")
         if a.tests and number >= a.test_from and ((number + 1) % a.test_each == 0 or number == a.rounds - 1):
             row["quiet"] = alone_many(robots, student, seed, steps, quiet_notes, a.tests, a.starts)
             row["speech"] = summary(check(robots, brain, 36, False, first=a.scenes), False)
@@ -359,6 +388,20 @@ def main() -> None:
         if mean and number < a.rounds - 1:   # the next round trains and drives with its own weights; the end keeps the mean
             mean.swap()
         write(row)
+    if a.choose:
+        # The last round has no next round: 12 more attempts score it. They add nothing to the pool.
+        score(rehearse(robots, student, seed, steps, notes if program else quiet_notes,
+                       list(range(1000 * a.rounds, 1000 * a.rounds + a.more)), (teacher, notes), a.share, rng, program=program))
+        last.unlink(missing_ok=True)     # the chosen file and the file of the last round stay
+        best = pick(scores)
+        choice = dict(kind="chosen", round=best, steps=(best + 1) * a.steps, touches=scores)
+        if best != a.rounds - 1:         # else the tests of the last round are the tests of the chosen weights
+            brain.load_state_dict(torch.load(picked, weights_only=True, map_location="cpu"), strict=False)
+            if a.tests:
+                choice.update(quiet=alone_many(robots, student, seed, steps, quiet_notes, a.tests, a.starts),
+                              speech=summary(check(robots, brain, 36, False, first=a.scenes), False),
+                              with_notes=alone_many(robots, brain, seed, steps, notes, a.tests, a.starts))
+        write(choice)
     if "speech" in row:                  # the last round has the tests of these weights
         write(dict(kind="end", wall=round(time.time() - start)))
     else:
