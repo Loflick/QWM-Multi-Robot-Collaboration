@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 15:30). The sections below have the numbers.**
+**Where the work stands (2026-12-24, 17:45). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -121,11 +121,12 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Is the recipe frozen? | Yes, as a proposal: the recipe of 6.9 with the mean and 1,800 steps. It runs in rooms 902, 903, and 900 with unused starts, three repeats each | 6.20 |
 | Does the frozen recipe hold on unused starts? | Not as written. First run of each room, alone: 0, 18, and 11 of 36, where the unchanged brain with the note has 24, 31, and 34. No run passes each part of the rule, so a clear yes is out for this recipe. It is not a clear no | 6.21 |
 | Are the earlier numbers an effect of the first test starts? | No. Four saved students change by -8, -4, +4, and -3 whole routines of 36 on unused starts. Room 901 with 3,600 steps: 32 and 23 of 36 alone | 6.22 |
+| Does the recipe give more than plain training on the unused starts? | In two rooms of three. Plain training has 0 of 36 alone in each room; the recipe has 18, 11, and 0 | 6.23 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
 Not shown yet: a recipe that is stable over the steps, a third room, notes of a real lesson in place of the exact notes, and
-a teacher that does not read the true state of the simulator. The next runs are in 6.21 and 6.22.
+a teacher that does not read the true state of the simulator. The next runs are in 6.22 and 6.23.
 
 ### 6.1 Rung A in room 900: the note acts in the middle layers, and a linear map holds most of it (2026-12-22)
 
@@ -1295,6 +1296,37 @@ at 1,200 steps and 20 to 22 of 36 at 1,800 in the runs with the mean, so "room 9
 3,600 steps in room 902 tests it. That run is outside the frozen recipe, and the record says so with its result. It
 comes after the plain training of 6.21, which runs now in the order 903, 900, 902. Also open: the unchanged brain
 with the note on the unused starts of room 901 (one test, 15 minutes).
+
+### 6.23 Plain training on the same unused starts: 0 of 36 alone in each room (2026-12-24, 17:45)
+
+The comparison of 6.20 is done: plain training on the attempts of the note-reading brain, with the same 1,800 steps,
+starts, and scenes (`frozen_903_plain`, `frozen_900_plain`, `frozen_902_plain`; `--policy teacher --weights all --soft
+--rounds 6 --steps 300`). Each run takes 42 to 47 minutes. No log has an error.
+
+| Room | Recipe alone (6.21) | Plain alone | Recipe with the note | Plain with the note | Speech check, recipe | Speech check, plain |
+|---|---|---|---|---|---|---|
+| 903 | 18 of 36 (339 touches) | **0 of 36** (111) | 12 | 7 | 34 to 29 | 34 to 28 |
+| 900 | 11 of 36 (254) | **0 of 36** (88) | 17 | 20 | 34 to 31 | 34 to 33 |
+| 902 | 0 of 36 (112) | **0 of 36** (101) | 4 | 3 | 31 to 30 | 31 to 32 |
+
+- Plain training gives no whole routine alone in any room, with 88 to 111 right touches of 432. Its loss on the
+  rehearsal moments is low (0.17 to 0.21), so it fits the outputs of the teacher and fails in the closed loop. This is
+  the result of 6.8 again (4 of 36 there), on unused starts and in two new rooms.
+- In rooms 903 and 900 the recipe gives 18 and 11 whole routines where plain training gives 0. Part 2 of the rule
+  holds there with the one recipe run of each room. In room 902 both have 0, and the right touches are near
+  (112 against 101): after 1,800 steps the recipe gives nothing there that plain training does not give.
+- Both trainings lower the brain with the note in rooms 903 and 902 (31 to 12 and 7; 24 to 4 and 3). So this cost
+  comes from the training on the quiet input of the room, not from the commands of the program. Room 900 loses less
+  with plain training (34 to 20) than with the recipe (34 to 17) by a small margin.
+
+**State of the frozen set.** Done: `--repeat 0` in three rooms and the plain training in three rooms. Not done: the
+repeats 1 and 2 (6 runs, about 8 hours). A clear yes is out (6.21), so the repeats now only size the spread between
+runs; they wait for the word of the authors.
+
+**Running now, outside the frozen recipe:** room 902 with 3,600 steps (`longer_902_r0`: the recipe with `--rounds 12`,
+tests after 1,800 and 3,600 steps, same starts and scenes). It tests "room 902 is slower" (6.22). Its test after
+1,800 steps is also a second sample of the frozen recipe in room 902, because two trainings with one `--repeat` are
+not the same run (6.21).
 
 ## 7. Work of other people
 
