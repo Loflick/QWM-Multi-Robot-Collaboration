@@ -25,6 +25,19 @@ def test_only_the_named_groups_get_the_mean():
     assert (out[LOW] == 0.0).all() and (out[HIGH] == 3.0).all() and (out[HEAD] == 3.0).all()
 
 
+def test_a_scale_keeps_that_share_of_the_change():
+    out = mix(brain(1.0), [brain(3.0), brain(5.0)], {"head"}, 0.5)
+    assert (out[HEAD] == 2.5).all() and (out[LOW] == 1.0).all()
+
+
+def test_the_script_refuses_a_scale_of_zero(tmp_path):
+    for name, value in (("base", 0.0), ("a", 2.0)):
+        torch.save(brain(value), tmp_path / f"{name}.pt")
+    with pytest.raises(SystemExit, match="--scale is 0.0"):
+        main(["--load", str(tmp_path / "base.pt"), "--weights", str(tmp_path / "a.pt"), "--scale", "0", "--out", str(tmp_path / "new.pt")])
+    assert not (tmp_path / "new.pt").exists()
+
+
 def test_a_group_with_no_tensor_is_refused():
     with pytest.raises(ValueError, match="layer07"):
         mix(brain(0.0), [brain(2.0)], {"layer07"})

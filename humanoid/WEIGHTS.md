@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 04:00). The sections below have the numbers.**
+**Where the work stands (2026-12-24, 03:45). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -855,6 +855,7 @@ Ready on the CPU for these tests (`mix.py`, no weight learns): three brains of r
 | `mix_900_mean2.pt` | the mean of the first run (23 of 36) and its repeat (17 of 36) | does the shared part hold the routine, and does the mean cost less speech |
 | `mix_900_late14.pt` | the first run in layers 14 to 23, the state layer, and the head; layers 0 to 13 unchanged | is the routine in the layers where the note acts (6.1) |
 | `mix_900_early14.pt` | the first run in layers 0 to 13; the rest unchanged | the other half of the same cut |
+| `mix_900_scale76.pt` | the unchanged brain with 0.76 of the change of the first run (`mix.py --scale 0.76`) | the comparison for the mean: the change of the mean has 0.76 of the norm of the first run (16.98 against 22.34; the repeat has 22.97, the late half 14.55, the early half 16.96) |
 
 The three brains wait for their test (6.16).
 
@@ -984,7 +985,7 @@ is: the result is not stable between runs in room 901, and the other skills fall
 
 1. `--mean 0.998` on the draws of 6.14 (`--repeat 1`), with the short tests. The pool attempts use the weights of the
    training and the tests use the mean, so the run shows the mean beside a course that is known to swing. On the GPU
-   from 03:41 on 2026-12-24, record `train_program_share_901_r1_mean`.
+   from 03:39 on 2026-12-24, record `train_program_share_901_r1_mean`.
 2. The three brains of `mix.py` in room 900 with `elsewhere.py`. The cut at layer 14 asks whether a change of fewer,
    named weights holds the routine with less cost. The repeats agree only in the head (cosine 0.93), the state layer
    (0.71 to 0.76), and layer 23 (0.55 to 0.58), so the part of the change that two runs share is small and late.
