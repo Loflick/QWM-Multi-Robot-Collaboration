@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 06:10). The sections below have the numbers.**
+**Where the work stands (2026-12-24, 08:10). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -117,7 +117,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | What does it cost? | The speech check loses 6 to 10 of 36, and the brain with the note loses half. `--keep` does not repair it | 6.9, 6.11 |
 | Why is it not a result yet? | The weights swing from round to round: 0 of 12, then 8 of 12, then 2 of 36 within 1,200 steps | 6.14 |
 | Does the choice of the best round of a run repair the swing? | No. The rule rejects the worst round and picks the best tested round (138 right touches against 40 at the last round), and that round has 2 of 36 | 6.16 |
-| Does a running mean of the weights repair the swing? | In the one run so far, yes. Room 901: 20 of 36 after 1,800 steps and 28 of 36 after 3,600, with 5 and 7 of 12 between them. The same draws with no mean: 5, then 2. A repeat runs | 6.17 |
+| Does a running mean of the weights repair the swing? | In both runs so far, yes. Room 901: 20 and 22 of 36 after 1,800 steps, 28 and 26 after 3,600, and no fall between. The same draws with no mean: 5 and 0, then 2 and 0. Room 900 with the mean runs | 6.17, 6.18 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
 Not shown yet: a recipe that is stable over the steps, a third room, notes of a real lesson in place of the exact notes, and
@@ -1046,6 +1046,62 @@ still needs the repeat, room 900 with the mean, a third room, and the cost in th
 **What follows, in this order.** The repeat with the mean (runs). Then room 900 with the mean. Then the brains of
 `mix.py` (6.16, point 2). If both runs with the mean hold, the recipe is frozen with the mean in it, and the next
 runs are the unused starts, a third room, and the cost: fewer weights and `--keep` with the mean.
+
+### 6.18 The repeat with the mean in room 901: 22, then 26 of 36 alone, on the draws that gave 0 and 0 (2026-12-24)
+
+The run of 6.17 with the draws of 6.16 (`--repeat 2`), which gave 0 of 36 at both tests with no mean. Record
+`train_program_share_901_r2_mean`; wall 7,216 s; pool 24,243.
+
+| Steps | With the mean, alone | The run of 6.16 (no mean), alone |
+|---|---|---|
+| 600 | 0 of 12, 30 touches | 0 of 12, 14 touches |
+| 1,200 | 0 of 12, 67 touches | 0 of 12, 14 touches |
+| 1,800 | **22 of 36**, 344 touches | 0 of 36, 124 touches |
+| 2,400 | 6 of 12, 98 touches | 1 of 12, 51 touches |
+| 3,000 | 9 of 12, 116 touches | 0 of 12, 46 touches (full test: 2 of 36) |
+| 3,600 | **26 of 36**, 363 touches | 0 of 36, 40 touches |
+
+| Steps | The brain with the note | Speech check |
+|---|---|---|
+| before the training (6.13) | 21 of 36 | 34 of 36 |
+| 1,800, with the mean | 21 of 36, 327 touches | 30 of 36 |
+| 3,600, with the mean | 21 of 36, 320 touches | 26 of 36 |
+| 1,800 and 3,600, the run of 6.16 | 10, then 0 of 36 | 20, then 17 of 36 |
+
+The touches of the 12 shared attempts, by the weights of the training after rounds 0 to 10: 37, 43, 78, 84, 127, 62, 69,
+71, 74, 60, 137. After 3,600 steps the 10 failures alone are misses of a spot: 3 at step 2, 3 at steps 11 and 12, and 4
+at steps 4 to 6. No attempt ends with no touch.
+
+All runs of the recipe in room 901, alone, whole routines of 36:
+
+| Draws | No mean: 1,800 steps | No mean: 3,600 steps | Mean: 1,800 steps | Mean: 3,600 steps |
+|---|---|---|---|---|
+| first | 20 | 1 | not run | not run |
+| `--repeat 1` | 5 | 2 | 20 | 28 |
+| `--repeat 2` | 0 | 0 | 22 | 26 |
+
+**Readings.**
+
+1. *The mean holds in the repeat.* Two runs with the mean have 20 and 22 whole routines alone after 1,800 steps and 28
+   and 26 after 3,600. The short tests between them rise (5 and 7 of 12; 6 and 9 of 12). No test of a run with the mean
+   is below the test before it by more than the noise of a test.
+2. *The spread between runs is small with the mean.* 20 against 22, and 28 against 26, where the runs with no mean
+   have 20, 5, and 0. Two runs cannot give a spread; they do show that the draws of the worst run are not a bad start.
+   The weights of the training pass through a good region in each run, and the mean stays in it.
+3. *The student alone is at the level of the brain with the note.* 20 to 28 of 36 with the quiet input against 21 of 36
+   for the unchanged brain with the exact note of the room. The student reads no note in these tests.
+4. *The cost differs between the two runs.* Here the brain with the note keeps its 21 of 36 at both tests, and the
+   speech check has 30 and 26 of 36 against 34. In 6.17 the brain with the note has 10 and 15, and the speech check 27
+   and 24. After 1,800 steps this run is inside the limit of the rule of 6.5 for the speech check (a loss of 4); after
+   3,600 steps no run is. More steps give more whole routines and cost more speech.
+
+**Against the rule of 6.5.** Room 901 now fits the "yes" case in whole routines alone in two runs of two. Open for the
+case: room 900 with the mean (on the GPU from 08:01 on 2026-12-24, record `train_program_share_900_mean`), a third room,
+starts that no choice has seen, and the speech check after 3,600 steps.
+
+**The recipe as it stands**, to be frozen if room 900 holds: `--policy student --weights all --soft --share 0.7
+--labels program --mean 0.998`, 12 rounds of 300 steps. The earlier runs chose its parts on the 36 test starts of
+rooms 900 and 901, so the numbers for a claim need other starts and other rooms.
 
 ## 7. Work of other people
 
