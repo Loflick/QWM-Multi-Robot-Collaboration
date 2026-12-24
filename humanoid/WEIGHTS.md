@@ -541,7 +541,7 @@ of 16 attempts of the rehearsal, in which the teacher drives. The student drives
   touches are a clean touch of a board that is not due, most often blue when green or white is due (12 times), and purple
   or white at step 1 when red is due (6 times). The student in control goes to the right board and then stops.
 - A cause that fits the damage of runs 1 to 4: an attempt that stops lasts 120 s, and each of its moments goes into the
-  pool with the goal "hold" of the teacher (6.7). The pool of run 3 has 17,000 moments, and most attempts in it stop.
+  pool with the goal "hold" of the teacher (6.7). The pool of run 3 has 15,319 moments, and most attempts in it stop.
   The student learns to hold, with the note and without it.
 
 So the two ways are not rivals. The attempts of the student give the states off the path of the teacher, where the plain
@@ -565,10 +565,10 @@ of the exact program at that moment, and not the output of the teacher. The stud
 | the same run | 3,600 | **23 of 36** | 332 | 2 | 11 | 13 of 36 | 23 of 36 |
 | run 3: outputs of the teacher, the student shares the control | 1,800 | 1 of 36 | 219 | 28 | 7 | 4 of 36 | 18 of 36 |
 | plain training on 16 attempts of the teacher (6.8) | 1,800 | 4 of 36 | 136 | 4 | 28 | 32 of 36 | 29 of 36 |
-| the unchanged brain (start of runs 1 to 4) | 0 | no test | | | | 30, 31 of 36 | 32, 33 of 36 |
+| the unchanged brain (start of runs 1 to 4) | 0 | no test | | | | 30, 31 of 36 | 31 to 33 of 36 |
 
 Touches in the 12 attempts with shared control, rounds 1 to 11: 45, 34, 30, 74, 62, 87, 112, 108, 112, 139, 67 of 144. The
-pool has 28,052 moments at the end. Run 3 had 17,000 moments after half as many rounds: the attempts of this run stop less.
+pool has 28,052 moments at the end. Run 3 had 15,319 moments after half as many rounds: the attempts of this run stop less.
 
 What the failures are (the step of a failure is its touches plus 1):
 
@@ -612,7 +612,8 @@ other students have 1,800 steps):
 - The change is 4.6% of the norm of the weights (run 3: 2.6%, plain training: 2.3%). Each layer changes by 4.2% to 8.5%, and no
   layer holds more than 5% of the squared change. As in 6.6, the change has no place of its own.
 - The direction is its own. The cosine with the change of run 3 is 0.13 and with the plain training 0.15; those two have
-  0.29 with each other. Only layer 23 (0.47), the state layer (0.48, 0.58), and the head (0.66, 0.62) agree more.
+  0.29 with each other. Layer 22 (0.24, 0.26), layer 23 (0.47), the word table (0.46, 0.47), the state layer (0.48, 0.58), the head (0.66, 0.62),
+  and the last norm (0.99) agree more.
 - The limits of 6.6 hold: a norm does not show which part carries the routine. The cut of the change (item 5) tests that.
 
 The queue from here, one GPU job at a time:
@@ -645,8 +646,8 @@ The four cells that the record now has, whole routines alone of 36 after 1,800 s
 | | goal: output of the teacher | goal: command of the exact program |
 |---|---|---|
 | states of the teacher, 16 attempts | 4 (6.8) | no run |
-| states of the teacher, 148 attempts | no run yet | 6 (10) |
-| states of the student and the teacher, 148 attempts | 1 (run 3) | **17 (23)** |
+| states of the teacher, 76 attempts (148) | no run yet | 6 (10) |
+| states of the student and the teacher, 76 attempts (148) | 1 (run 3) | **17 (23)** |
 
 What the failures of the student of this run are, alone:
 
@@ -658,11 +659,12 @@ What the failures of the student of this run are, alone:
 Readings:
 
 - The states of the student matter. With equal attempts, steps, and labels, the student that shares the control has 17 and
-  23 whole routines, and the student that only watches the teacher has 6 and 10. A Fisher test on the attempts gives 0.011
-  and 0.004. The test counts attempts of one training run on each side; it does not count the spread between training runs.
+  23 whole routines, and the student that only watches the teacher has 6 and 10. The right touches of 432 differ more
+  steadily: 308 and 332 against 174 and 151. A Fisher test on the whole routines gives 0.011 and 0.004, but it has no
+  valid error rate here: the same test calls two runs of one recipe different (6.15). The repeat of 6.12 has 9 and 17.
 - The failure of the watching student is the failure of the plain training of 6.8: a clean touch of a board that is not due,
   most often at the first step. It has no sample of the states that its own errors lead to. More attempts of the teacher do
-  not repair this: 148 attempts give 6 and 10. The 16 attempts of 6.8, with the output of the teacher as the goal, give 4.
+  not repair this: 76 attempts give 6, and 148 attempts give 10. The 16 attempts of 6.8, with the output of the teacher as the goal, give 4.
 - So both parts of the method carry weight in this room. The command of the program repairs the stop (run 3: 1 of 36 with
   the same states). The states of the student repair the order (this run: 10 of 36 with the same labels).
 - The loss of the other skills is not a cost of the shared control. The watching student loses them too: the brain with the
@@ -800,9 +802,9 @@ attempts take 2,149 seconds.
 
 Touches in the 12 attempts with shared control, rounds 1 to 11: 32, 69, 82, 59, 97, 100, 104, 55, 51, 138, 127 of 144.
 
-- The result swings. 600 steps lie between 0 of 12 and 8 of 12, and 600 more steps lie between 8 of 12 and 2 of 36. This is
-  not a drift that a stop rule can catch: no test before 3,000 steps points to the good round, and the touches with
-  shared control are high (138, 127) just before the worst test.
+- The result swings. 600 steps lie between 0 of 12 and 8 of 12, and 600 more steps lie between 8 of 12 and 2 of 36. No test
+  before 3,000 steps points to the good round. (An earlier text of this point read the touches with shared control
+  wrongly; 6.15 has the right reading, and it gives a signal for each round.)
 - After 3,600 steps the whole brain is damaged, not only the routine. The brain with the note has 16 right touches of 432,
   and the speech check has 10 of 36. 34 of the 34 failures alone and 35 of the 36 failures with the note are a touch of the
   board that is due, beside its spot: the brain presses in the wrong place.
@@ -822,7 +824,7 @@ after 3,600 steps: the first run of 6.9, its repeat of 6.12, and the run with th
 - Each change is 4.4% to 4.8% of the norm of the weights. The two repeats of one recipe have a cosine of 0.12 over all
   weights. That is no more than each has with the run of the other recipe (0.14, 0.12).
 - The runs agree in the head (0.93), in the state layer (0.71 to 0.76), and in layer 23 (0.55 to 0.58). In layers 1 to 21
-  the cosine is 0.09 to 0.13.
+  the cosine is 0.06 to 0.19 over the three pairs; layer 0 has 0.20 and layer 22 has 0.29 to 0.33.
 - So most of the movement of the text layers belongs to the run and not to the routine: the draws of the batches decide
   it. The part that two runs share is small beside it. This fits a result that swings, and it names a third repair to
   test: a mean of the weights of two runs, in which the shared part stays and the other part shrinks.
@@ -837,6 +839,72 @@ Ready on the CPU for these tests (`mix.py`, no weight learns): three brains of r
 | `mix_900_early14.pt` | the first run in layers 0 to 13; the rest unchanged | the other half of the same cut |
 
 The GPU is with the user from 23:55 on 2026-12-23. No run of this record uses it until the user gives it back.
+
+### 6.15 Review of 6.9 to 6.14: what stands, what does not, and a signal for each round (2026-12-24)
+
+Two agents, both told to refute. One attacked the new code (`--share 0`, `--alone-each`, `--fall`, `--mean`, `mix.py`). It found
+no defect that breaks a run; its findings on the mean, on the order of the save, and on `mix.py` are repaired. The other
+checked about 180 numbers of 6.9 to 6.14 against the records and attacked the readings. Four numbers and two lists were
+wrong and are corrected in place: the pool of run 3 (15,319), the speech check of the unchanged brain (31 to 33), the
+attempts at 1,800 steps in the table of 6.10 (76, not 148), and the range of the cosines in 6.14.
+
+**Readings that the review takes back or narrows.**
+
+1. *The touches with shared control (6.14).* The 12 attempts of a round run before its training. So the touches in the
+   row of round k belong to the weights after round k-1. The 138 touches are those of the weights of 3,000 steps (8 of 12
+   alone), not a high value before a bad test. Read this way, the touches follow the tests: over the 9 tested rounds of
+   the five runs with shared control, the right touches of a test and the touches of the next round have a rank
+   correlation of 0.87 (the touches of the same row: -0.37). The run has a signal of its quality after each round, and
+   the signal does not use a test start.
+2. *"The states of the student matter" (6.10).* One run has the teacher in control. The spread between two runs of one
+   recipe is larger than a Fisher test on the attempts assumes: room 901 gives 20 and 5 after 1,800 steps, which the same
+   test calls different with 0.0004. Against the repeat of 6.12 the teacher in control is not clearly lower (9 against 6,
+   17 against 10). The right touches are the steadier measure, and they differ in each pair (307 to 332 against 174 and
+   151). The reading needs two more runs with the teacher in control.
+3. *"More attempts of the teacher do not repair the order" (6.10).* 17 of the 22 order errors are at step 1, where no error
+   of the student comes before. Step 1 is also a smaller share of the pool of the teacher (9% against 13%). The
+   explanation "no sample of its own errors" does not cover step 1; a run that gives step 1 more weight would test it.
+4. *"The order is in the weights in each run" (6.13).* After 1,800 steps the students still make order errors: 7 of 19
+   failures in 6.9, 6 of 27 in its repeat, 4 in the second run of room 901. The claim holds after 3,600 steps in room 900
+   (no order error in 32 failures of two runs). In the second run of room 901 after 3,600 steps most attempts end at
+   step 1, so few choices of a board are seen.
+5. *"The student equals the brain with the note" (6.13).* 20 against 21 is one run. The second run of room 901 has 5.
+6. *"A training problem, separate from the labels and the states" (6.14).* Not shown. No run with the teacher in control has
+   a test after each round, and a pool that follows the weights of the moment is a part of the shared control. Both runs
+   of room 901 end low after 3,600 steps, in two ways (stops at step 12; misses at step 1).
+7. *The cosines (6.14).* They compare the last weights of runs. They cannot show a swing inside a run, and they do not
+   follow the routine: two runs of one recipe are no closer than runs of two recipes. A mean of two changes with a cosine
+   of 0.12 has three quarters of the norm of one, so a smaller change alone can cost less speech. The test of
+   `mix_900_mean2.pt` needs the comparison "one run, scaled to that norm".
+8. *"The goal says press" (6.13).* True at 2 of the 3 stops. At the first the program presses in a third of the moments.
+
+**What stands.**
+
+- The swing is in the weights and not in the test. The unchanged brain with the note has 30, 30, 31, 31 whole routines in
+  four tests, and two tests disagree on 7 to 9 of the 36 attempts, as independent attempts do. So a test of 36 has the
+  noise of a draw and no more. 8 of 12 against 0 of 12, and against 2 of 36, is far outside that noise.
+- The labels of the program against the outputs of the teacher: run 3 has 1 of 36 and 28 stops; each run with the labels
+  of the program has few stops at its first test. (Run 3 has an older record with no field for its test starts; its
+  starts were the default, as in the later runs.)
+- In room 900 two runs of the recipe have 17 and 23, and 9 and 17, whole routines alone, where the unchanged brain has
+  none with the quiet input (6.3, 6.4).
+- A miss is most often 6 to 8 cm beside a spot with an allowed error of 6 cm. A shift of 1 cm moves the count of whole
+  routines much. The right touches of 432 are the steadier measure, and each table has them.
+
+**Open questions for the authors, from the review.** How far apart are the spots of two near boards (the white and the
+blue board of room 900 trade places in the errors of step 5)? Does an attempt with 12 right touches and one more touch
+count as a failure, as it does now (one case)? The choice of the recipe looked at the same 36 starts in each run of room
+900; the numbers of a frozen recipe need other starts (the rule of 6.5 says so).
+
+**The plan with the review in it**, for the time when the GPU is free again:
+
+1. The signal of point 1 as a rule: a run saves its weights after each round, and the saved file of the run is the round
+   whose next 12 attempts have the most touches. The first test of the rule needs no training: the second run of room 901
+   again with a file for each round, and a test of the chosen round.
+2. `--fall` and `--mean`, one at a time, in room 901 with the short tests.
+3. Two more runs with the teacher in control, with the short tests, and the cell "states of the teacher, outputs of the
+   teacher, 148 attempts". They settle point 2 and show whether the swing needs the shared control (point 6).
+4. The three brains of `mix.py`, with the comparison of point 7.
 
 ## 7. Work of other people
 
