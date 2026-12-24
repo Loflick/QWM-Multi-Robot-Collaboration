@@ -104,6 +104,23 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
+**Where the work stands (2026-12-24, 00:15). The sections below have the numbers.**
+
+| Question | Answer so far | Section |
+|---|---|---|
+| Where does the note act? | In the middle layers, from layer 14 on; a linear map holds most of it | 6.1 |
+| Does a change of weights with no gradient step hold the routine? | No. It holds in the open loop and gives 0 whole routines in the closed loop | 6.2, 6.3 |
+| Does training with the outputs of the note-reading brain as goals hold it? | No. The student stops where the teacher says "hold": 0 or 1 of 36 | 6.4, 6.7 |
+| Does plain training on attempts of the teacher hold it? | 4 of 36; the student takes a board that is not due | 6.8 |
+| Does training with the commands of the exact program on states that the student shares hold it? | In part. Room 900: 17 and 9 of 36 after 1,800 steps, 23 and 17 after 3,600. Room 901: 20 and 5, then 1 and 2 | 6.9, 6.12 to 6.14 |
+| What do the two parts of that recipe do? | The commands of the program remove the stops. The states of the student give more right touches (307 to 332 of 432 against 174 and 151); in whole routines one comparison run does not settle it | 6.10, 6.15 |
+| What does it cost? | The speech check loses 6 to 10 of 36, and the brain with the note loses half. `--keep` does not repair it | 6.9, 6.11 |
+| Why is it not a result yet? | The weights swing from round to round: 0 of 12, then 8 of 12, then 2 of 36 within 1,200 steps | 6.14 |
+| Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
+
+Not shown yet: a recipe that is stable over the steps, a third room, notes of a real lesson in place of the exact notes, and
+a teacher that does not read the true state of the simulator. The next runs are in 6.15. They wait for the GPU.
+
 ### 6.1 Rung A in room 900: the note acts in the middle layers, and a linear map holds most of it (2026-12-22)
 
 The robot rehearses 24 times alone with exact notes (`practice.exact_notes`): 23 whole routines, 16,963 moments. Each 6th moment is
