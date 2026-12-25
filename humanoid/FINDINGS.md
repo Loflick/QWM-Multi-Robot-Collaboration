@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-25, 13:43. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-25, 16:52. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -24,6 +24,9 @@ does the routine with no note?
 | The weights hold the routine of one room | in rooms 903 and 900: 0 of 36, each attempt starts with the first board of room 902 | 6.26 |
 | The test has no leak of the note | two reviews of the code, one told to refute | 6.25 |
 | The weights do not show which run is good | 7 students change the same parts by the same amount; two students have a cosine of 0.13 to 0.15 | 6.29 |
+| The mean of the weights of five runs does not keep the routine | 8 of 36 alone, where the five runs have 16.8 in the mean | 6.31 |
+| The routine needs the change of the first and of the last layers (one student) | without layers 0 to 5: 0 of 36, no touch; without layers 18 to 23: 0 of 36, the right first board and a miss of the spot; without layers 12 to 17: 24 of 36 | 6.32 |
+| The change of the last layers breaks the use of the note (one student) | with the note: 2 of 36 for the student, 31 of 36 without the change of layers 18 to 23 | 6.32 |
 | Other rooms show the same direction | rooms 903 and 900: 18 and 11 of 36, one run each; room 901 with 3,600 steps: 32 and 23 of 36 | 6.21, 6.22 |
 
 The recipe: the student controls the robot with a share of 0.7 beside the note-reading copy, the exact program
@@ -44,8 +47,8 @@ gives the training goals, the test uses a running mean of the weights. One run h
   Plain training has one run in each room. Three more plain runs in room 902 are in the queue.
 - **A repair of the spread.** The mean of the weights of five runs has 8 of 36 alone, where the five runs have
   16.8 in the mean (6.31). So the mean is no repair: each run has its own solution. The checks with no pose in
-  the state and with wider starts have their options and no run (6.28). The test that removes the change block
-  by block runs now (6.30).
+  the state and with wider starts have their options and no run (6.28). The second pass of the test that
+  removes the change block by block runs now (6.32).
 
 ## 4. Limits that a reader must know
 
