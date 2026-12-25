@@ -7,6 +7,9 @@ The student learns the routine of one room with the quiet input. This check asks
 
 Without --weights the check tests the unchanged brain. That run is the reference. The check changes no weight.
 
+Two options change the test and not the brain (`WEIGHTS.md` 6.25): --blind gives a state with no place and no heading
+in the room (V8), and --shift sets how far a start can be from the middle of the mat (V10).
+
 Usage: elsewhere.py --sonic <folder> --model <folder> --load <weights of the unchanged brain> [--weights <weights of the student>]
                     --rooms 901 902 ... --out <result file, JSON lines>
 """
@@ -16,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from practice import Robots, exact_notes
+from practice import SHIFT, Robots, exact_notes
 from routine import World
 from weights import SPARE, alone_many, available
 
@@ -30,6 +33,8 @@ def problems(a) -> list[str]:
     bad += [f"no file {x}" for x in (a.load, a.weights) if x is not None and not x.is_file()]
     bad += [f"{name} is {value}; it must be 1 or more" for name, value in (("--steps", a.steps), ("--tests", a.tests),
             ("--starts", a.starts), ("--workers", a.workers), ("--robots", a.robots)) if value < 1]
+    if not 0 <= a.shift <= 1:
+        bad.append(f"--shift is {a.shift}; it must be 0 to 1 m")
     if a.workers * a.robots < ATTEMPTS:
         bad.append(f"--workers times --robots is {a.workers * a.robots}; one test needs {ATTEMPTS} robots")
     if len(set(a.rooms)) < len(a.rooms):
@@ -59,6 +64,8 @@ def main() -> None:
     p.add_argument("--starts", type=int, default=10**6, help="first start of the tests alone")
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--robots", type=int, default=6, help="for each worker")
+    p.add_argument("--shift", type=float, default=SHIFT, help="metres: the farthest start from the middle of the mat, on each axis")
+    p.add_argument("--blind", action="store_true", help="the state has no place and no heading in the room")
     a = p.parse_args()
     bad = problems(a)
     if bad:
@@ -78,7 +85,8 @@ def main() -> None:
         if found.unexpected_keys or not all(k.startswith("body.visual") for k in found.missing_keys):
             raise SystemExit(f"{a.weights} does not fit the brain: {found.unexpected_keys[:3]} {found.missing_keys[:3]}. Nothing ran.")
     brain.eval().requires_grad_(False)
-    robots, quiet_notes = Robots(a.sonic, a.workers, a.robots), [[] for _ in range(a.steps + 1)]
+    robots = Robots(a.sonic, a.workers, a.robots, test=dict(shift=a.shift, blind=a.blind))
+    quiet_notes = [[] for _ in range(a.steps + 1)]
     try:
         with open(a.out, "x") as file:
             write(file, dict(kind="run", **{k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}))

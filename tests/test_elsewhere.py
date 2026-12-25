@@ -14,7 +14,7 @@ def options(tmp_path: Path, **change) -> SimpleNamespace:
         (tmp_path / name).mkdir(exist_ok=True)
     (tmp_path / "load.pt").write_bytes(b"")
     a = dict(sonic=tmp_path / "sonic", model=tmp_path / "model", load=tmp_path / "load.pt", weights=None, rooms=[901, 902],
-             steps=12, tests=3, starts=10**6, workers=2, robots=6, out=tmp_path / "result.jsonl")
+             steps=12, tests=3, starts=10**6, workers=2, robots=6, shift=0.15, blind=False, out=tmp_path / "result.jsonl")
     return SimpleNamespace(**{**a, **change})
 
 
@@ -33,6 +33,12 @@ def test_a_room_named_twice_is_a_problem(tmp_path):
 def test_numbers_below_one_are_problems(tmp_path):
     bad = problems(options(tmp_path, steps=0, tests=0))
     assert any("--steps" in x for x in bad) and any("--tests" in x for x in bad)
+
+
+def test_a_start_too_far_from_the_middle_is_a_problem(tmp_path):
+    assert any("--shift" in x for x in problems(options(tmp_path, shift=1.5)))
+    assert any("--shift" in x for x in problems(options(tmp_path, shift=-0.1)))
+    assert problems(options(tmp_path, shift=0.5)) == []
 
 
 def test_too_few_robots_for_one_test_is_a_problem(tmp_path):

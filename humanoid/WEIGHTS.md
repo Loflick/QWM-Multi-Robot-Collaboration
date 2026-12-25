@@ -1474,7 +1474,9 @@ Starts from 2,000,000 are the starts of the tests in the run.
 | V5 other rooms | holds: 0 of 36 in each, and the student does the routine of room 902 there |
 | V6 judge | no error found by the review; 6 unit tests pass. The step-by-step record of one attempt is open |
 | V7 count of good runs | 4 of 5 new runs have at least 12 of 36 alone (28, 15, 25, 3, 13); with the two earlier runs 5 of 7 (6.27) |
-| V8 to V11 | open (6.25) |
+| V8 pose set to zero, V10 wider starts | the test options exist and have unit tests; no run yet (6.28) |
+| V9 Step and Touched | by argument: the text has no more than the robot's own presses; the moment of acceptance is a limit (6.28) |
+| V11 batch independence | open (6.25) |
 
 ### 6.27 V7: five new runs of the frozen recipe in room 902 (2026-12-25, 02:50)
 
@@ -1571,6 +1573,47 @@ brain is 12 to 14 of 36.
 
 **Open after V7.** V8 to V11 of 6.25. The repeats of plain training in room 902. The selection step on new
 starts. The end of the routine (the touch after the twelfth touch). The lost use of the note.
+
+### 6.28 The test options for V8 and V10, and V9 by argument (2026-12-25, 03:40; no run yet)
+
+The user stopped all runs at 03:05. This section has only work that needs no GPU.
+
+**The problem.** The reviews of 6.25 name three inputs that can make the test easier than the claim says: the
+true pose in the state (V8), the words "Step N" and "Touched" (V9), and a start that is a small change (V10).
+
+**The design.** The checks change the test and not the brain. `elsewhere.py` gets two options. They hold for
+each attempt of the run, and the result file records them in its first row.
+
+| Option | What it does | Where |
+|---|---|---|
+| `--blind` | The first 4 values of the state are 0: the place in the room, and cos and sin of the heading. The other 7 values stay | `practice.without_pose` |
+| `--shift <m>` | A start is at most this far from the middle of the mat on each axis. The usual value is 0.15 | `practice.first_place` |
+
+- One start number gives the same heading and the same direction for each `--shift`. Only the distance
+  changes. The usual value gives the starts of the earlier results; a unit test holds this.
+- A value out of 0 to 1 m is refused before a robot starts.
+- A brain has not seen a state with 4 zeros. A failure with `--blind` has two readings: the brain needs the
+  pose, or the new input confuses it. The unchanged brain with the note gets the same test. The comparison of
+  the two results is the result of V8.
+- 10 unit tests pass (`tests/test_start.py`, `tests/test_elsewhere.py`). The options have not run with a robot.
+
+**V9 by argument.** A touch of a board that is not due ends the attempt. A touch beside the spot ends it.
+So in each attempt that still runs, each press of the robot was a right touch. "Step N" is then the count of
+its own presses plus 1, and "Touched" is the list of the boards that it pressed. The text has no fact about
+the routine that the robot's own presses do not have. One thing is left: the text changes at the moment at
+which the judge accepts a press. A real robot needs a sensor for "the board is pressed". This is a limit to
+state. It is not a leak of the routine. No run is planned for V9.
+
+**The queue when the user gives the machine back.** One GPU job at a time, with the memory guard.
+
+| # | Run | About |
+|---|---|---|
+| 1 | The rest of the queue of 6.27: the students `frozen_902_r2` to `r5` on starts 3,000,000, then three runs of plain training in room 902 | 4 h |
+| 2 | V8: `elsewhere.py --blind --rooms 902 --starts 2000000` for the student `frozen_902_r1` and for the unchanged brain | 30 min |
+| 3 | V10: `elsewhere.py --shift 0.5 --rooms 902 --starts 2000000` for the same two | 30 min |
+
+**V8 and V10 hold when** the student alone keeps at least half of its routines (14 of 36 for `frozen_902_r1`),
+or loses no more than the unchanged brain with the note loses in the same test.
 
 ## 7. Work of other people
 

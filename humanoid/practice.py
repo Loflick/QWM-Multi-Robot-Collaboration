@@ -40,6 +40,19 @@ PERSONS = ("eager", "patient", "none", "shows", "shows roughly")
 ROUGH = (0.03, np.deg2rad(10))           # a person who shows roughly: error of the hand in metres, and of the heading
 VIEW = ("around", "ahead")               # what the robot sees: all round, or only ahead (the strip of the picture is black)
 SHIFT = 0.15                             # metres: the farthest start from the middle of the mat, on each axis
+POSE = 4                                 # the first values of the state: the place in the room, cos and sin of the heading
+
+
+def first_place(rng, shift: float = SHIFT) -> tuple[float, np.ndarray]:
+    """The heading and the place of a start. One generator gives one heading and one direction; `shift` sets how far."""
+    if not 0 <= shift <= 1:
+        raise ValueError(f"a start can be 0 to 1 m from the middle on each axis, not {shift}")
+    return rng.uniform(-np.pi, np.pi), rng.uniform(-shift, shift, 2)
+
+
+def without_pose(state: np.ndarray) -> np.ndarray:
+    """The state with no place and no heading in the room (`WEIGHTS.md` 6.25, check V8). The other values stay."""
+    return np.concatenate([np.zeros(POSE, state.dtype), state[POSE:]])
 
 
 def said(words: list[Word], rng) -> list[Word]:
@@ -73,8 +86,10 @@ class Attempt:
     """One robot, one scene, one person. `look` gives the input of the brain and the label; `move` runs 0.2 s."""
 
     def __init__(self, sonic: Sonic, folder: Path, seed: int, steps: int = 12, whims: float = 0.0, notes: bool | list = False,
-                 start: int | None = None, person: str = "eager", view: str = "around"):
-        """`notes`: True makes a note for each step; a list gives them, and an empty note is a step that the robot does
+                 start: int | None = None, person: str = "eager", view: str = "around", shift: float = SHIFT,
+                 blind: bool = False):
+        """`shift` and `blind` are for tests only: how far a start can be from the middle, and a state with no place and
+        no heading in the room. `notes`: True makes a note for each step; a list gives them, and an empty note is a step that the robot does
         not know. `start`: a number gives the robot a random heading and a place on the mat. `person`: "eager" speaks at
         once, as in the practice; "patient" speaks when the robot needs it; "none" is no person; "shows" says nothing
         and takes the control when the robot needs it, until the next touch; "shows roughly" does this with errors."""
@@ -84,7 +99,8 @@ class Attempt:
             raise ValueError(f"no view of the kind {view!r}")
         self.rng = np.random.default_rng([seed, 1] if start is None else [seed, 1, start])
         self.w = World(folder, seed, steps)
-        yaw, place = (0.0, (0.0, 0.0)) if start is None else (self.rng.uniform(-np.pi, np.pi), self.rng.uniform(-SHIFT, SHIFT, 2))
+        yaw, place = (0.0, (0.0, 0.0)) if start is None else first_place(self.rng, shift)
+        self.blind = blind
         self.robot, self.legs = Robot(copy.copy(sonic), self.w.m, yaw, place), Legs()
         self.person = Person(self.w, self.rng.uniform(0.3, 1.0), self.rng, whims, patient=person == "patient")
         self.alone, self.shows, self.rough = person == "none", person.startswith("shows"), person == "shows roughly"
@@ -120,8 +136,9 @@ class Attempt:
         from brain import turn
         d, here, yaw = self.robot.d, self.robot.d.qpos[:2], heading(self.robot.d)
         palm = self.robot.arms.palm(d, 1)
-        return np.concatenate([here / 2, [np.cos(yaw), np.sin(yaw), 10 * (d.qpos[2] - 0.78)], turn(d.qvel[:2], -yaw), [d.qvel[5]],
-                               turn(palm[:2] - here, -yaw), [palm[2] - 0.9]]).astype(np.float32)
+        state = np.concatenate([here / 2, [np.cos(yaw), np.sin(yaw), 10 * (d.qpos[2] - 0.78)], turn(d.qvel[:2], -yaw), [d.qvel[5]],
+                                turn(palm[:2] - here, -yaw), [palm[2] - 0.9]]).astype(np.float32)
+        return without_pose(state) if self.blind else state
 
     def look(self) -> tuple:
         """Return the picture, the text, the state, and the command of the teacher."""
@@ -184,8 +201,9 @@ class Attempt:
             self.talk = self.heard       # of the way home
 
 
-def worker(pipe, folder: Path, number: int, robots: int, view: str) -> None:
+def worker(pipe, folder: Path, number: int, robots: int, view: str, test: dict) -> None:
     """Run some robots in threads. They share the networks of SONIC. One message in, one message out, for each 0.2 s.
+    `test` has options of `Attempt` that hold for each attempt of this worker.
 
     In: one job for each robot, (output of the brain or None, new attempt or None), or None for a robot that rests.
     Out: (look, reason, touches, words of a step that ended, seconds of the attempt, the person has the control), or None.
@@ -197,7 +215,7 @@ def worker(pipe, folder: Path, number: int, robots: int, view: str) -> None:
                 if job and job[1]:
                     if attempts[i]:
                         attempts[i].eyes.close()
-                    attempts[i] = Attempt(sonic, folder, view=view, **job[1])
+                    attempts[i] = Attempt(sonic, folder, view=view, **test, **job[1])
             list(pool.map(lambda i: attempts[i].move(jobs[i][0]) if jobs[i] and not jobs[i][1] else None, range(robots)))
             pipe.send([(a.look(), a.reason, len(a.touched), a.talk, a.robot.d.time, a.shown) if job else None
                        for a, job in zip(attempts, jobs)])
@@ -206,11 +224,12 @@ def worker(pipe, folder: Path, number: int, robots: int, view: str) -> None:
 class Robots:
     """All robots of all workers, in step."""
 
-    def __init__(self, folder: Path, workers: int, robots: int, view: str = "around"):
+    def __init__(self, folder: Path, workers: int, robots: int, view: str = "around", test: dict | None = None):
+        """`test`: options of `Attempt` for each attempt of these robots, for example `dict(blind=True)`."""
         context, self.robots, self.pipes = mp.get_context("spawn"), robots, []
         for k in range(workers):
             ours, theirs = context.Pipe()
-            context.Process(target=worker, args=(theirs, folder, k, robots, view), daemon=True).start()
+            context.Process(target=worker, args=(theirs, folder, k, robots, view, dict(test or {})), daemon=True).start()
             self.pipes.append(ours)
         self.n = workers * robots
 
