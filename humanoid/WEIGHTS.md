@@ -1438,6 +1438,9 @@ Starts from 2,000,000 are the starts of the tests in the run.
 | in the run, 1,800 steps (6.24) | student, not on disk | 2,000,000 | 34 of 36 (418 touches) | 2 of 36 (196) |
 | V2 | saved student, 3,600 steps | 2,000,000 | **30 of 36** (387) | 1 of 36 (111) |
 | V4 | unchanged brain | 2,000,000 | **0 of 36** (0 touches: 36 times "no touch") | 27 of 36 (375) |
+| V3 | saved student, 3,600 steps | 3,000,000, 108 attempts | **69 of 108** (1,008 touches of 1,296) | 1 of 108 (465) |
+| V5 | saved student, in room 903 | 2,000,000 | **0 of 36** (0 touches) | 0 of 36 (193) |
+| V5 | saved student, in room 900 | 2,000,000 | **0 of 36** (0 touches) | 0 of 36 (107) |
 
 - **V2 holds.** A new process with the saved file gives 30 of 36 alone. The 6 failures are 4 misses of blue and 2 of
   yellow. The weights after 3,600 steps hold the routine as the weights after 1,800 steps do.
@@ -1447,6 +1450,29 @@ Starts from 2,000,000 are the starts of the tests in the run.
   the same starts. So two runs of one test differ by about 3 whole routines of 36.
 - **The note against the weights.** The saved student with the note has 1 of 36, with 111 right touches: it misses
   blue, white, and red. Alone it makes 387 right touches. The student has lost the use of the note.
+- **V3 is under its limit.** The limit of 6.24 is 72 of 108; the result is 69 of 108 (64%). The 9 groups of 12
+  attempts have 7, 5, 10, 8, 6, 9, 11, 5, and 8 whole routines. The failures are misses of a spot: blue 17, yellow 13,
+  purple 4, white 3, red 2. No attempt ends with "no touch". So the first 36 starts are a little easy for this
+  student (30 of 36). Over the 144 attempts of V2 and V3 the saved student has 99 whole routines alone (69%) and 1,395
+  right touches of 1,728 (81%). The unchanged brain with the note has 24 and 27 of 36 (67% and 75%). The honest
+  wording: the student alone is level with the brain that reads the note, not above it.
+- **V5 holds, and it shows what the weights hold.** In rooms 903 and 900 the student with no note has 0 whole
+  routines and 0 right touches. Each of the 72 attempts ends with a touch of yellow at step 1. Yellow is the first
+  board of room 902. The student does the routine of room 902 in each room.
+- With the note of the other room the student has 0 of 36 in both rooms: the use of the note is lost there too.
+
+**Where the validation stands (2026-12-24, 22:00).**
+
+| Check | Result |
+|---|---|
+| V1 leak of the note at the test | none found by two reviews (6.25) |
+| V2 saved file in a new process | holds: 30 of 36 |
+| V3 third set of starts, 108 attempts | under the limit: 69 of 108, the limit is 72 |
+| V4 unchanged brain with no note | holds: 0 of 36 |
+| V5 other rooms | holds: 0 of 36 in each, and the student does the routine of room 902 there |
+| V6 judge | no error found by the review; 6 unit tests pass. The step-by-step record of one attempt is open |
+| V7 count of good runs | runs now: `--repeat 1` to `5` in room 902, each student saved |
+| V8 to V11 | open (6.25) |
 
 ## 7. Work of other people
 
