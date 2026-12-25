@@ -1657,6 +1657,57 @@ test decides it. It joins the queue of 6.28 as run 4: `elsewhere.py --rooms 902 
 file, about 30 minutes for both. **It holds when** a mean has at least 25 of 36 alone, the level of the second
 best single run.
 
+### 6.30 Design: remove the change of the weights block by block (2026-12-25, 11:47)
+
+The user asks on 2026-12-25 to remove layers in a systematic way and to see what happens. This section is the design.
+No run of it has a result yet.
+
+**The question.** A student differs from the unchanged brain in 28 groups of tensors: `embed_tokens`, the 24 layers of the
+text model, `norm`, `state`, and `head`. Section 6.29 shows that each layer holds 1% to 5% of the change, and that the
+size of the change does not separate a good run from a bad run. Which groups does the routine need?
+
+**The method.** `mix.py --only` writes a brain that has the change of one student in the named groups and the weights of
+the unchanged brain in each other group. No weight learns. `elsewhere.py` tests the brain as it tests a student: room 902,
+starts 2,000,000, 36 attempts alone and 36 attempts with the note. The student is `frozen_902_r1`: 28 of 36 alone on two
+sets of starts, and 2 and 3 of 36 with the note (6.27).
+
+**Pass 1: twelve brains.** Each brain lacks the change of one block.
+
+| Brain | The change that is removed |
+|---|---|
+| `drop_embed` | `embed_tokens` |
+| `drop_state` | `state` (the layer that reads the state of the robot) |
+| `drop_head` | `head` and `norm` |
+| `drop_l00_05` | layers 0 to 5 |
+| `drop_l06_11` | layers 6 to 11 |
+| `drop_l12_17` | layers 12 to 17 |
+| `drop_l18_23` | layers 18 to 23 |
+| `drop_l00_11` | layers 0 to 11 |
+| `drop_l00_17` | layers 0 to 17 |
+| `drop_l12_23` | layers 12 to 23 |
+| `drop_l06_23` | layers 6 to 23 |
+| `drop_l00_23` | all 24 layers (the change stays in `embed_tokens`, `state`, `head`, `norm`) |
+
+**The reading, written before the run.**
+
+- A block carries the routine when the brain without it has under 14 of 36 whole routines alone (half of 28).
+- A block does not carry the routine when the brain without it has at least 22 of 36. Two tests of one brain disagree on
+  7 to 9 of 36 attempts (6.15), so a loss of 6 is inside the noise of a test.
+- A count from 14 to 21 is unclear. The right touches of 432 then decide the order of the blocks, not a claim.
+- A block blocks the note when the brain without it has at least 14 of 36 with the note, where the student has 2 and 3.
+  This answers a second question: where does the student lose the use of the note?
+
+**Pass 2, after the numbers of pass 1.** Single layers inside each block that carries the routine. Then the blocks that
+matter in a second student (`frozen_902_r3`, 25 of 36), because one student is one run.
+
+**Limits.** One student and one room. A removed block also changes the input of each later layer, so "the routine needs
+this block" does not say "the routine is stored in this block". The test has 36 attempts.
+
+**The order of the queue from 13:17** (the user: "Wait 1.5 hours then start"): the two means of five runs (6.29), pass 1
+of this section, V8 and V10 (6.28), then the rest of the earlier queue (the saved students on starts 3,000,000 and three
+runs of plain training in room 902). One GPU job at a time. A test starts only with 22 GB of main memory available and
+with under 6 GB of GPU memory in use.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
