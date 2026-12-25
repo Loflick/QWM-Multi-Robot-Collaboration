@@ -1427,7 +1427,7 @@ V8 to V10 need small options in the test code. They come after V2 to V5.
 **The run `longer_902_r0` after 1,800 steps.** A guard of this session stops the run at 19:48, in its last tests,
 because other work on the machine leaves under 9 GB of main memory. The training is whole (3,600 steps), and the file
 with the running mean is saved before the last tests. The record has no row for round 11. The right touches in shared
-control are 33, 83, 93, 90, and 102 of 144 in rounds 7 to 11 (rounds 1 to 5: 39, 66, 98, 83, 111). The speech check
+control are 33, 83, 93, 90, and 102 of 144 in rounds 6 to 10 (rounds 1 to 5: 39, 66, 98, 83, 111). The speech check
 after 3,600 steps is lost with the last tests; `elsewhere.py` has no speech check.
 
 **The tests.** Each line is a new process of `elsewhere.py` that loads the unchanged brain and then the saved file.
