@@ -1708,7 +1708,7 @@ of this section, V8 and V10 (6.28), then the rest of the earlier queue (the save
 runs of plain training in room 902). One GPU job at a time. A test starts only with 22 GB of main memory available and
 with under 6 GB of GPU memory in use.
 
-### 6.31 Result: the mean of five runs does not keep the routine (2026-12-25, 13:45)
+### 6.31 Result: the mean of five runs does not keep the routine (2026-12-25, 13:43)
 
 The two brains of 6.29, room 902, starts 2,000,000, 36 attempts alone and 36 with the note. No log has an error.
 
