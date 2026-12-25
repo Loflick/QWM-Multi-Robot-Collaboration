@@ -1366,7 +1366,7 @@ training: the training may use the program, the test may not.
 **Order.** The reviewers start now; they need no GPU. After the run: V4 and the test of the saved file (V2, V3), then
 V5 and V6, then V7. One GPU job at a time.
 
-### 6.25 V1 and V6, the two reviews of the test path: no leak and no error of the judge; four limits to state (2026-12-24, 19:30)
+### 6.25 V1 and V6, the two reviews of the test path: no leak and no error of the judge; four limits to state (2026-12-24, 19:15)
 
 Two reviewers read the code of the test, each with its own task and with no view of the other report. One maps each
 input of the student at the test. The other has the task to refute the 34 of 36. They read code; they run nothing.
@@ -1421,6 +1421,32 @@ a touch beside the spot, a 13th touch, 11 touches, and an end off the mat. 6 tes
 | V11 | Do the attempts of one test depend on each other through the batch of the control? | The output for one look alone against the same look in a batch with longer texts |
 
 V8 to V10 need small options in the test code. They come after V2 to V5.
+
+### 6.26 V2 to V5: the saved student of room 902 in new processes (2026-12-24, from 20:00)
+
+**The run `longer_902_r0` after 1,800 steps.** A guard of this session stops the run at 19:48, in its last tests,
+because other work on the machine leaves under 9 GB of main memory. The training is whole (3,600 steps), and the file
+with the running mean is saved before the last tests. The record has no row for round 11. The right touches in shared
+control are 33, 83, 93, 90, and 102 of 144 in rounds 7 to 11 (rounds 1 to 5: 39, 66, 98, 83, 111). The speech check
+after 3,600 steps is lost with the last tests; `elsewhere.py` has no speech check.
+
+**The tests.** Each line is a new process of `elsewhere.py` that loads the unchanged brain and then the saved file.
+Starts from 2,000,000 are the starts of the tests in the run.
+
+| Check | Brain | Starts | Alone, no note | With the note |
+|---|---|---|---|---|
+| in the run, 1,800 steps (6.24) | student, not on disk | 2,000,000 | 34 of 36 (418 touches) | 2 of 36 (196) |
+| V2 | saved student, 3,600 steps | 2,000,000 | **30 of 36** (387) | 1 of 36 (111) |
+| V4 | unchanged brain | 2,000,000 | **0 of 36** (0 touches: 36 times "no touch") | 27 of 36 (375) |
+
+- **V2 holds.** A new process with the saved file gives 30 of 36 alone. The 6 failures are 4 misses of blue and 2 of
+  yellow. The weights after 3,600 steps hold the routine as the weights after 1,800 steps do.
+- **V4 holds.** The unchanged brain with no note makes no touch in 36 attempts. The room needs the knowledge of the
+  note or of the weights.
+- **The spread of one test.** The unchanged brain with the note has 24 of 36 in the run of 6.21 and 27 of 36 here, on
+  the same starts. So two runs of one test differ by about 3 whole routines of 36.
+- **The note against the weights.** The saved student with the note has 1 of 36, with 111 right touches: it misses
+  blue, white, and red. Alone it makes 387 right touches. The student has lost the use of the note.
 
 ## 7. Work of other people
 
