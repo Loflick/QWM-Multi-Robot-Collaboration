@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 19:30). The sections below have the numbers.**
+**Where the work stands (2026-12-25, 03:00). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -123,6 +123,8 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Are the earlier numbers an effect of the first test starts? | No. Four saved students change by -8, -4, +4, and -3 whole routines of 36 on unused starts. Room 901 with 3,600 steps: 32 and 23 of 36 alone | 6.22 |
 | Does the recipe give more than plain training on the unused starts? | In two rooms of three. Plain training has 0 of 36 alone in each room; the recipe has 18, 11, and 0 | 6.23 |
 | Is the miss of room 902 a property of the room? | No. A second training with the same options has 34 of 36 alone after 1,800 steps. The spread between two runs of one recipe is the open problem; the validation plan is in 6.24 | 6.24 |
+| Does the good run of room 902 hold under checks? | Mostly. No leak; 30 of 36 in a new process; 0 of 36 for the unchanged brain with no note; 0 of 36 in other rooms. A third set of starts gives 69 of 108, under the limit of 72 | 6.25, 6.26 |
+| How often does the frozen recipe give a good run in room 902? | In 5 runs of 7 the student has at least 12 of 36 alone (0, 34, 28, 15, 25, 3, 13). The mean is 47%; the note-reading brain has 67% to 75% | 6.27 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
@@ -1461,7 +1463,7 @@ Starts from 2,000,000 are the starts of the tests in the run.
   board of room 902. The student does the routine of room 902 in each room.
 - With the note of the other room the student has 0 of 36 in both rooms: the use of the note is lost there too.
 
-**Where the validation stands (2026-12-24, 22:00).**
+**Where the validation stands (2026-12-25, 03:00).**
 
 | Check | Result |
 |---|---|
@@ -1471,8 +1473,88 @@ Starts from 2,000,000 are the starts of the tests in the run.
 | V4 unchanged brain with no note | holds: 0 of 36 |
 | V5 other rooms | holds: 0 of 36 in each, and the student does the routine of room 902 there |
 | V6 judge | no error found by the review; 6 unit tests pass. The step-by-step record of one attempt is open |
-| V7 count of good runs | runs now: `--repeat 1` to `5` in room 902, each student saved |
+| V7 count of good runs | 4 of 5 new runs have at least 12 of 36 alone (28, 15, 25, 3, 13); with the two earlier runs 5 of 7 (6.27) |
 | V8 to V11 | open (6.25) |
+
+### 6.27 V7: five new runs of the frozen recipe in room 902 (2026-12-25, 03:00)
+
+**The question.** The frozen recipe gives 0 of 36 alone in one run (6.21) and 34 of 36 in a second run (6.24).
+How often does it give a good run?
+
+**The runs.** `frozen_902_r1` to `frozen_902_r5`: the frozen recipe of 6.20 in room 902 with `--repeat 1` to
+`5`, `--no-start`, and `--save`. Each run has 1,800 steps. The tests use starts 2,000,000 and scenes 800. Each
+run ends with exit code 0; no log has an error; the memory guard does not fire. The table adds the two
+earlier runs with the same options up to 1,800 steps.
+
+| Run | Alone, whole routines of 36 | Alone, right touches of 432 | Alone, attempts with all 12 right touches | With the note, of 36 | Speech check, of 36 |
+|---|---|---|---|---|---|
+| `frozen_902_r0` (6.21) | 0 | 112 | 0 | 4 | 30 |
+| `longer_902_r0` at 1,800 steps (6.24) | 34 | 418 | 34 | 2 | 28 |
+| `frozen_902_r1` | 28 | 382 | 28 | 2 | 24 |
+| `frozen_902_r2` | 15 | 293 | 15 | 6 | 26 |
+| `frozen_902_r3` | 25 | 363 | 25 | 4 | 29 |
+| `frozen_902_r4` | 3 | 320 | 16 | 0 | 28 |
+| `frozen_902_r5` | 13 | 301 | 18 | 4 | 28 |
+
+The unchanged brain has 0 of 36 alone and 24 and 27 of 36 with the note (6.21, 6.26). Its speech check has
+31 of 36.
+
+**What the runs show.**
+
+- **The count.** 4 of the 5 new runs have at least 12 of 36 alone. With the two earlier runs the count is
+  5 of 7.
+- **The level.** The seven runs have 118 whole routines of 252 alone (47%). The five new runs have 84 of 180
+  (47%). The note-reading brain has 67% to 75%. The mean run is below the note-reading brain. The two best
+  runs (34 and 28) are level with it.
+- **The spread.** The seven results are 0, 3, 13, 15, 25, 28, 34. One recipe with one set of options gives
+  each of them. Only `--repeat` and GPU arithmetic differ.
+- **Each run learns most of the routine.** The run with the fewest right touches after `frozen_902_r0` has
+  293 of 432 (68%). The unchanged brain with no note has 0 touches (6.26). No new run has the stall of
+  `frozen_902_r0`.
+- **The end of the routine is a separate failure.** `frozen_902_r4` does all 12 right touches in 16 attempts
+  and has only 3 whole routines. In 12 of the other 13 attempts it touches a board again after the twelfth
+  touch (white 9, yellow 3; each 3 to 4 cm from the spot). In 1 attempt it does not go to the mat.
+  `frozen_902_r5` touches blue again in 5 attempts with all 12 right touches. The judge counts one more touch
+  as a failure (6.25). The note-reading student of `frozen_902_r0` has the same end in 7 attempts.
+- **The misses in the middle of the routine.** In the new runs most early ends are a touch of blue beside
+  its spot (4, 13, 7, 3, 13 attempts), then yellow (1, 3, 2, 6, 4).
+- **The cost is the same in each run.** With the note the students have 0 to 6 of 36 (the unchanged brain:
+  24 and 27). The speech check loses 2 to 7 of 36.
+
+**Does the shared control tell a good run early?** The table gives the right touches of the 12 shared-control
+attempts of each round, and the result alone.
+
+| Run | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Alone, of 36 |
+|---|---|---|---|---|---|---|
+| `frozen_902_r0` | 46 | 33 | 86 | 64 | 62 | 0 |
+| `frozen_902_r4` | 49 | 36 | 40 | 65 | 53 | 3 |
+| `frozen_902_r5` | 19 | 32 | 58 | 100 | 88 | 13 |
+| `frozen_902_r2` | 47 | 92 | 76 | 55 | 30 | 15 |
+| `frozen_902_r3` | 60 | 77 | 71 | 106 | 124 | 25 |
+| `frozen_902_r1` | 42 | 50 | 87 | 63 | 74 | 28 |
+| `longer_902_r0` | 39 | 66 | 98 | 83 | 111 | 34 |
+
+The three runs with the lowest count in round 5 (30, 53, 62) have 15, 3, and 0 alone. The four runs with the
+highest count (74, 88, 111, 124) have 28, 13, 34, and 25. The rank correlation is 0.54 with 7 runs. This is a
+weak sign. It is not a test that tells a good run from a bad run.
+
+**What this means for the claim.**
+
+- The claim "the recipe moves the routine from the note into the weights" holds for room 902 as a claim on
+  most runs: 5 of 7 runs give a student that does at least 12 of 36 whole routines with no note, where the
+  unchanged brain does none.
+- The claim "the student is as good as the note-reading brain" holds only for the two best runs. It does not
+  hold for the mean run.
+- Plain training in room 902 has one run: 0 of 36 alone with 101 right touches (6.23). One run does not
+  give its rate. A fair comparison needs the same count of plain runs.
+- A selection step is a possible method: train several students and keep the one with the best result on a
+  set of starts that the final test does not use. The seven saved or recorded runs do not test this yet. The
+  five new students are on disk (`frozen_902_r1.pt` to `frozen_902_r5.pt`), so a test of the selection step
+  needs no new training.
+- The rooms 903 and 900 have one run of the recipe each (18 and 11 of 36). Their rate is not known.
+
+**Open after V7.** V8 to V11 of 6.25. The repeats of plain training in room 902. The selection step on new
+starts. The end of the routine (the touch after the twelfth touch). The lost use of the note.
 
 ## 7. Work of other people
 
