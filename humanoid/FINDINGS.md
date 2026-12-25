@@ -1,0 +1,79 @@
+# What the weight work has found
+
+State of 2026-12-25, 03:30. This page is the short form for the authors. The numbers and the methods are in
+`WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
+result of the paper yet.
+
+## 1. The question
+
+A robot that hears a lesson writes a note. With the note in its input it does the 12-step routine. The goal of
+2026-12-22 asks for the link from this memory to training: can the note change the weights, so that the robot
+does the routine with no note?
+
+## 2. What is established
+
+| Finding | Numbers | Section |
+|---|---|---|
+| The note acts in the middle layers of the brain | from layer 14 on | 6.1 |
+| A weight change with no gradient step does not hold the routine | 0 whole routines in the closed loop | 6.2, 6.3 |
+| Plain training on the rehearsal attempts does not hold it | 0 of 36 alone in 3 rooms, one run each | 6.23 |
+| The frozen recipe moves the routine into the weights in most runs | room 902, 7 runs: 0, 3, 13, 15, 25, 28, 34 of 36 alone; 5 of 7 runs have at least 12 | 6.27 |
+| The unchanged brain with no note does nothing | 0 of 36, 0 touches | 6.26 |
+| The best students are level with the note-reading brain | 34 and 28 of 36 against 24 and 27 of 36 | 6.26, 6.27 |
+| The good student holds on other starts | 30 of 36 in a new process; 69 of 108 on a third set of starts | 6.26 |
+| The weights hold the routine of one room | in rooms 903 and 900: 0 of 36, each attempt starts with the first board of room 902 | 6.26 |
+| The test has no leak of the note | two reviews of the code, one told to refute | 6.25 |
+| Other rooms show the same direction | rooms 903 and 900: 18 and 11 of 36, one run each; room 901 with 3,600 steps: 32 and 23 of 36 | 6.21, 6.22 |
+
+The recipe: the student controls the robot with a share of 0.7 beside the note-reading copy, the exact program
+gives the training goals, the test uses a running mean of the weights. One run has 1,800 steps. It needs about
+35 minutes on one GPU and no time of a person.
+
+## 3. What is not established
+
+- **A reliable recipe.** One set of options gives 0 of 36 and 34 of 36. The mean of 7 runs is 47%. The
+  note-reading brain has 67% to 75%.
+- **A student above the note.** No run is above the note-reading brain on a large test.
+- **A gain in speed or cost.** No measure yet compares the weights with something slower. The note alone
+  already works and needs no training.
+- **More than one routine in one set of weights.** Each student holds one room.
+- **A robot that keeps the note.** With the note the students have 0 to 6 of 36. The speech check loses 2 to 7
+  of 36.
+- **The rate in other rooms, and the rate of plain training.** Rooms 903, 900, and 901 have one or two runs.
+  Plain training has one run in each room. Three more plain runs in room 902 run now.
+
+## 4. Limits that a reader must know
+
+- The state input has the true pose of the robot in the room.
+- The words "Step N" and "Touched" in the input come from the judge.
+- The training goals come from a program that reads the true state of the simulator.
+- The notes are exact notes, not notes from a real lesson.
+- A start is a small change: any heading, at most 0.15 m from the middle.
+- A press by any body part counts when the right palm is within 6 cm of the spot.
+- One more touch after the twelfth right touch is a failure. Two students lose most of their routines to this.
+
+The checks V8 to V11 of `WEIGHTS.md` 6.25 test the first, second, and fifth limit. They are open.
+
+## 5. My read
+
+- The effect is real. It is not an error of the test. A routine of 12 steps moves from a note into 753 million
+  weights with no time of a person, where plain training gives nothing.
+- It is not yet a result of a paper. The spread between runs is too large, and the paper has no answer to the
+  question "why weights, when the note already works?".
+- The result of the notes against showing (`LESSONS.md`) stays the strongest part of the work. The weight work
+  fits as its second part: the lesson gives a note in minutes, and the note then teaches the weights with no
+  person.
+- Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
+  a measure where the weights win.
+
+## 6. Questions for the talk, in order
+
+1. Why consolidate at all? Which gain must the weights show: no note in the input, many routines, speed of the
+   control, or a robot that keeps what it learns when the note is lost?
+2. Is "level with the note-reading brain in most runs" enough, or must the student be reliable in each run?
+3. Is a selection step acceptable: train several students and keep the best on starts that the final test
+   does not use?
+4. Are the inputs of section 4 acceptable for the claim, or must V8 to V10 pass first?
+5. Is a program that reads the true state acceptable as the source of the training goals?
+6. Must one set of weights hold more than one routine?
+7. Which rooms are test rooms, how many runs for each room, and when is the recipe frozen?
