@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-25, 16:52. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-25, 18:00. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -46,13 +46,14 @@ gives the training goals, the test uses a running mean of the weights. One run h
 - **The rate in other rooms, and the rate of plain training.** Rooms 903, 900, and 901 have one or two runs.
   Plain training has one run in each room. Three more plain runs in room 902 are in the queue.
 - **A repair of the spread.** The mean of the weights of five runs has 8 of 36 alone, where the five runs have
-  16.8 in the mean (6.31). So the mean is no repair: each run has its own solution. The checks with no pose in
-  the state and with wider starts have their options and no run (6.28). The second pass of the test that
+  16.8 in the mean (6.31). So the mean is no repair: each run has its own solution. The second pass of the test that
   removes the change block by block runs now (6.32).
 
 ## 4. Limits that a reader must know
 
-- The state input has the true pose of the robot in the room.
+- The state input has the true pose of the robot in the room, and each brain needs it. With no pose the
+  student has 3 of 36 alone and the brain with the note has 0 of 36 (6.33). Starts up to 0.5 m from the
+  middle cost little: 26 of 36 alone (6.33).
 - The words "Step N" and "Touched" in the input come from the judge.
 - The training goals come from a program that reads the true state of the simulator.
 - The notes are exact notes, not notes from a real lesson.

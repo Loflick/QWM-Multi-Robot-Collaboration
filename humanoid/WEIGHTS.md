@@ -1465,7 +1465,7 @@ Starts from 2,000,000 are the starts of the tests in the run.
   board of room 902. The student does the routine of room 902 in each room.
 - With the note of the other room the student has 0 of 36 in both rooms: the use of the note is lost there too.
 
-**Where the validation stands (2026-12-25, 02:50).**
+**Where the validation stands (2026-12-25, 18:00).**
 
 | Check | Result |
 |---|---|
@@ -1476,7 +1476,8 @@ Starts from 2,000,000 are the starts of the tests in the run.
 | V5 other rooms | holds: 0 of 36 in each, and the student does the routine of room 902 there |
 | V6 judge | no error found by the review; 6 unit tests pass. The step-by-step record of one attempt is open |
 | V7 count of good runs | 4 of 5 new runs have at least 12 of 36 alone (28, 15, 25, 3, 13); with the two earlier runs 5 of 7 (6.27) |
-| V8 pose set to zero, V10 wider starts | the test options exist and have unit tests; no run yet (6.28) |
+| V8 pose set to zero | holds by its rule, and shows a limit: with no pose the student has 3 of 36 alone and the unchanged brain with the note has 0 (6.33) |
+| V10 wider starts | holds: 26 of 36 alone from starts up to 0.5 m, 28 from the usual starts (6.33) |
 | V9 Step and Touched | by argument: the text has no more than the robot's own presses; the moment of acceptance is a limit (6.28) |
 | V11 batch independence | open (6.25) |
 
@@ -1805,6 +1806,26 @@ the first step of the routine.
   function, or a part of the solution of one run?
 - A single layer carries the routine under 14 alone, and does not at 22 or more. A single layer blocks the note when the
   brain without it has at least 14 with the note.
+
+### 6.33 Result of V8 and V10: each brain needs the true pose, and wider starts cost little (2026-12-25, 18:00)
+
+The tests of 6.28. Room 902, starts 2,000,000, 36 attempts for each input. No log has an error.
+
+| Test | Brain | Alone of 36 | Right touches alone | With the note of 36 | Right touches with the note |
+|---|---|---|---|---|---|
+| usual input (6.27) | `frozen_902_r1` | 28 | 382 | 2 | |
+| usual input (6.27) | unchanged | 0 | 0 | 24 and 27 | |
+| V8: no place and no heading in the state | `frozen_902_r1` | 3 | 166 | 0 | 149 |
+| V8: no place and no heading in the state | unchanged | 0 | 0 | 0 | 82 |
+| V10: starts up to 0.5 m from the middle | `frozen_902_r1` | 26 | 355 | 4 | 202 |
+| V10: starts up to 0.5 m from the middle | unchanged | 0 | 0 | 28 | 397 |
+
+- **V8.** The student alone falls from 28 to 3. The unchanged brain with the note falls from 24 and 27 to 0, and 29 of
+  its 36 attempts have no touch. By the rule of 6.28 the check holds: the student loses no more than the brain with
+  the note. The finding is a limit of the whole work and not of the student: **each brain needs the true place and
+  heading of the robot in the room.** A real robot must get this pose from its own sensors. The paper must say so.
+- **V10.** The student alone has 26 of 36 from starts up to 0.5 m, where it has 28 from starts up to 0.15 m. The
+  unchanged brain with the note has 28. The check holds: the routine does not depend on the small starts.
 
 ## 7. Work of other people
 
