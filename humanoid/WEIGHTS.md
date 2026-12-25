@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-25, 03:00). The sections below have the numbers.**
+**Where the work stands (2026-12-25, 02:50). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -1463,7 +1463,7 @@ Starts from 2,000,000 are the starts of the tests in the run.
   board of room 902. The student does the routine of room 902 in each room.
 - With the note of the other room the student has 0 of 36 in both rooms: the use of the note is lost there too.
 
-**Where the validation stands (2026-12-25, 03:00).**
+**Where the validation stands (2026-12-25, 02:50).**
 
 | Check | Result |
 |---|---|
@@ -1476,7 +1476,7 @@ Starts from 2,000,000 are the starts of the tests in the run.
 | V7 count of good runs | 4 of 5 new runs have at least 12 of 36 alone (28, 15, 25, 3, 13); with the two earlier runs 5 of 7 (6.27) |
 | V8 to V11 | open (6.25) |
 
-### 6.27 V7: five new runs of the frozen recipe in room 902 (2026-12-25, 03:00)
+### 6.27 V7: five new runs of the frozen recipe in room 902 (2026-12-25, 02:50)
 
 **The question.** The frozen recipe gives 0 of 36 alone in one run (6.21) and 34 of 36 in a second run (6.24).
 How often does it give a good run?
