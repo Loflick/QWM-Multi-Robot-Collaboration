@@ -124,8 +124,8 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does the recipe give more than plain training on the unused starts? | In two rooms of three. Plain training has 0 of 36 alone in each room; the recipe has 18, 11, and 0 | 6.23 |
 | Is the miss of room 902 a property of the room? | No. A second training with the same options has 34 of 36 alone after 1,800 steps. The spread between two runs of one recipe is the open problem; the validation plan is in 6.24 | 6.24 |
 | Does the good run of room 902 hold under checks? | Mostly. No leak; 30 of 36 in a new process; 0 of 36 for the unchanged brain with no note; 0 of 36 in other rooms. A third set of starts gives 69 of 108, under the limit of 72 | 6.25, 6.26 |
-| Do the weights show which run is good? | No. Seven students of room 902 change the same parts by the same amount (3.1% to 3.2% of the norm); two students have a cosine of 0.13 to 0.15, good or bad. The mean of five runs is built and not tested | 6.29 |
 | How often does the frozen recipe give a good run in room 902? | In 5 runs of 7 the student has at least 12 of 36 alone (0, 34, 28, 15, 25, 3, 13). The mean is 47%; the note-reading brain has 67% to 75% | 6.27 |
+| Do the weights show which run is good? | No. Seven students of room 902 change the same parts by the same amount (3.1% to 3.2% of the norm); two students have a cosine of 0.13 to 0.15, good or bad. The mean of five runs is built and not tested | 6.29 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 

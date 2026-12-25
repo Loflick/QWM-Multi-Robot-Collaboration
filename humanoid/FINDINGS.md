@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-25, 02:50. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-25, 03:20. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -23,6 +23,7 @@ does the routine with no note?
 | The good student holds on other starts | 30 of 36 in a new process; 69 of 108 on a third set of starts | 6.26 |
 | The weights hold the routine of one room | in rooms 903 and 900: 0 of 36, each attempt starts with the first board of room 902 | 6.26 |
 | The test has no leak of the note | two reviews of the code, one told to refute | 6.25 |
+| The weights do not show which run is good | 7 students change the same parts by the same amount; two students have a cosine of 0.13 to 0.15 | 6.29 |
 | Other rooms show the same direction | rooms 903 and 900: 18 and 11 of 36, one run each; room 901 with 3,600 steps: 32 and 23 of 36 | 6.21, 6.22 |
 
 The recipe: the student controls the robot with a share of 0.7 beside the note-reading copy, the exact program
@@ -40,7 +41,9 @@ gives the training goals, the test uses a running mean of the weights. One run h
 - **A robot that keeps the note.** With the note the students have 0 to 6 of 36. The speech check loses 2 to 7
   of 36.
 - **The rate in other rooms, and the rate of plain training.** Rooms 903, 900, and 901 have one or two runs.
-  Plain training has one run in each room. Three more plain runs in room 902 run now.
+  Plain training has one run in each room. Three more plain runs in room 902 are in the queue.
+- **A repair of the spread.** The mean of the weights of five runs is built and not tested (6.29). The checks
+  with no pose in the state and with wider starts have their options and no run (6.28).
 
 ## 4. Limits that a reader must know
 
@@ -63,6 +66,9 @@ The checks V8 to V11 of `WEIGHTS.md` 6.25 test the first, second, and fifth limi
 - The result of the notes against showing (`LESSONS.md`) stays the strongest part of the work. The weight work
   fits as its second part: the lesson gives a note in minutes, and the note then teaches the weights with no
   person.
+- The closest work of other people has a memory in an adapter with no gain: +1 point, where retrieval gives
+  +34 points (`WEIGHTS.md` 7.1; the numbers need a check against that paper). Here the weights reach 47% of
+  whole routines in the mean run, where the note gives 67% to 75%. This contrast is the possible claim.
 - Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
   a measure where the weights win.
 
