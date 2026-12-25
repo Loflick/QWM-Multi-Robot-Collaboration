@@ -1553,6 +1553,22 @@ weak sign. It is not a test that tells a good run from a bad run.
   needs no new training.
 - The rooms 903 and 900 have one run of the recipe each (18 and 11 of 36). Their rate is not known.
 
+**The rule of 6.5 on these runs.** The rule asks for each repeat. Half of the routines of the note-reading
+brain is 12 to 14 of 36.
+
+- Part 1 (the student alone has at least half): 5 runs of 7 pass. Not each repeat passes, so the part fails.
+- Part 2 (plain training has less than half of that): the one plain run passes with 0 of 36. Its rate is open.
+- Part 3 (the speech check loses 4 of 36 or fewer): the losses are 1, 3, 7, 5, 2, 3, 3. Two runs fail.
+- The reading: not a clear yes. Not a clear no, because the students do not stay under 4 of 36. The record
+  says "no signal yet", nearer to yes than after 6.21. The authors decide if "most repeats" is enough.
+
+**The queue after V7, stopped at 03:05 on the word of the user (the machine is needed for other work).**
+
+- Done: the student `frozen_902_r1` on starts 3,000,000 has 28 of 36 alone (378 right touches) and 3 of 36
+  with the note (`sel_902_frozen_902_r1_starts3m_try1.jsonl`). Its result on starts 2,000,000 is also 28.
+- Not done: the same test for `frozen_902_r2` to `frozen_902_r5`, and three runs of plain training in room 902
+  (`--policy teacher --repeat 1` to `3`). They wait for the word of the user. They need about 4 hours.
+
 **Open after V7.** V8 to V11 of 6.25. The repeats of plain training in room 902. The selection step on new
 starts. The end of the routine (the touch after the twelfth touch). The lost use of the note.
 
