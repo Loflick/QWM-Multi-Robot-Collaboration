@@ -125,7 +125,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Is the miss of room 902 a property of the room? | No. A second training with the same options has 34 of 36 alone after 1,800 steps. The spread between two runs of one recipe is the open problem; the validation plan is in 6.24 | 6.24 |
 | Does the good run of room 902 hold under checks? | Mostly. No leak; 30 of 36 in a new process; 0 of 36 for the unchanged brain with no note; 0 of 36 in other rooms. A third set of starts gives 69 of 108, under the limit of 72 | 6.25, 6.26 |
 | How often does the frozen recipe give a good run in room 902? | In 5 runs of 7 the student has at least 12 of 36 alone (0, 34, 28, 15, 25, 3, 13). The mean is 47%; the note-reading brain has 67% to 75% | 6.27 |
-| Do the weights show which run is good? | No. Seven students of room 902 change the same parts by the same amount (3.1% to 3.2% of the norm); two students have a cosine of 0.13 to 0.15, good or bad. The mean of five runs is built and not tested | 6.29 |
+| Do the weights show which run is good? | No. Seven students of room 902 change the same parts by the same amount (3.1% to 3.2% of the norm); two students have a cosine of 0.13 to 0.15, good or bad. The mean of five runs has 8 of 36 alone: it is no repair of the spread | 6.29, 6.31 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
@@ -1707,6 +1707,26 @@ this block" does not say "the routine is stored in this block". The test has 36 
 of this section, V8 and V10 (6.28), then the rest of the earlier queue (the saved students on starts 3,000,000 and three
 runs of plain training in room 902). One GPU job at a time. A test starts only with 22 GB of main memory available and
 with under 6 GB of GPU memory in use.
+
+### 6.31 Result: the mean of five runs does not keep the routine (2026-12-25, 13:45)
+
+The two brains of 6.29, room 902, starts 2,000,000, 36 attempts alone and 36 with the note. No log has an error.
+
+| Brain | Alone of 36 | Right touches of 432 | Attempts with all 12 right touches | With the note of 36 |
+|---|---|---|---|---|
+| The five students, one by one (6.27) | 28, 15, 25, 3, 13 (mean 16.8) | 382, 293, 363, 320, 301 (mean 332) | 28, 15, 25, 16, 18 | 2, 6, 4, 0, 4 |
+| `mix_902_mean5` (the mean of the five, scale 1.0) | 8 | 277 | 10 | 1 |
+| `mix_902_mean5_scale18` (the same mean, scale 1.8) | 5 | 218 | 5 | 1 |
+
+- The rule of 6.29 asks for at least 25 of 36 alone. The mean has 8. **The mean of runs is no repair of the spread.**
+- The mean is worse than the mean result of the five students (8 against 16.8), and worse than four of the five.
+- The mean still has 277 of 432 right touches. So the part of the change that the five runs share carries a part of the
+  routine: the unchanged brain with no note touches nothing (6.25, V4).
+- 24 of the 28 early ends of the mean are a touch of yellow. Room 902 starts with yellow. With scale 1.8 the early ends
+  spread over all colors and 6 attempts have no touch: a larger step along the shared direction does not help.
+- Reading: the five runs do not reach one solution with noise around it. Each run has its own solution, and the part that
+  the runs share is not enough for whole routines. This agrees with the pair cosines of 0.13 to 0.15 (6.29).
+- The mean does not bring back the use of the note (1 of 36).
 
 ## 7. Work of other people
 
