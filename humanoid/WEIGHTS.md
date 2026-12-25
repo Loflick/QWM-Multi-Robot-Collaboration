@@ -1673,10 +1673,28 @@ read of their full text.
   is as good as the better instruction in the prompt (50 against 57 of 64). The better instruction is written by hand. The paper
   has no comparison with training.
 - **A memory distilled into an adapter, with no gain** ("Externalise the Memory", arXiv
-  [2610.30478](https://arxiv.org/abs/2610.30478), 21 Oct 2026). A large model retrieves its own text recaps of 547 past episodes of
-  a reach task. Retrieval gives +34 points. A rank-16 adapter that is trained on the same memory gives +1 point. The authors say
-  that training moves the part of the memory that is the same for each case and not the part that depends on the case. The test
-  is one task and one recipe.
+  [2610.30478](https://arxiv.org/abs/2610.30478), 21 Oct 2026, version 1, one author, pre-registered). The numbers below are
+  checked against the full text on 2026-12-25. The task is a reach task of one arm in Isaac Lab. A large model (Gemma-4-31B-it)
+  gives a target, and an open-loop servo moves the arm. The teacher retrieves lessons and pictures from its own past attempts.
+  Each arm has 100 episodes. The numbers are success rates.
+  - The teacher with the memory has 49.3%. The teacher with no memory has 22%.
+  - A rank-16 adapter distilled from the teacher with the memory has 26%. An adapter with action goals only has 25%. This
+    difference is the "+1 point" (z = 0.16). It compares two adapters. It is not a gain over the base model.
+  - One adapter with retrieval added goes from 15% to 49%. This is the "+34 points" (z = 5.15). The authors mark it as
+    exploratory. The pre-registered contrast is retrieval against the distilled adapter: 49% against 26%, +23 points.
+  - With the memory attached, each set of weights has 48% to 55%. With no memory, each has 15% to 26%.
+  - On a second, harder task the retrieval gain is +6 points and is not significant.
+  - The authors withdraw the claim about memory in weights as underpowered, not as refuted. They say that distillation moves
+    the part of the memory that is the same for each case and not the part that depends on the case.
+  - The paper has no closed-loop control and no real robot. It names closed-loop control as later work.
+  - The memory reaches the student through the training goals (the text of the lesson), not through a teacher that reads the
+    memory on the states of the student. The paper does not use the term "context distillation".
+
+  What this means for the comparison with this work: their distilled student has 26% where their teacher has 49% (about half),
+  and it gains 4 points on the teacher with no memory. Here the student alone has 47% in the mean run where the note gives 67%
+  to 75%, and the unchanged brain with no note has 0%. The contrast holds, but it is smaller than "+1 against +34" says. The
+  tasks, the size of the change (rank 16 against all weights), and the training goals differ, so the two are not one experiment.
+  An earlier version of this paragraph named 547 past episodes; the check did not cover that number, so it is removed.
 - **Spoken corrections that become weights** ("Yell At Your Robot", arXiv [2403.12910](https://arxiv.org/abs/2403.12910); OLAF, arXiv
   [2310.17555](https://arxiv.org/abs/2310.17555)). The corrections become training data for the high part of the policy, in rounds
   after the task. DROC (arXiv [2311.10678](https://arxiv.org/abs/2311.10678)) keeps corrections as a text memory and changes no weight.

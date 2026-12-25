@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-25, 03:15. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-25, 11:45. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -66,9 +66,11 @@ The checks V8 to V11 of `WEIGHTS.md` 6.25 test the first, second, and fifth limi
 - The result of the notes against showing (`LESSONS.md`) stays the strongest part of the work. The weight work
   fits as its second part: the lesson gives a note in minutes, and the note then teaches the weights with no
   person.
-- The closest work of other people has a memory in an adapter with no gain: +1 point, where retrieval gives
-  +34 points (`WEIGHTS.md` 7.1; the numbers need a check against that paper). Here the weights reach 47% of
-  whole routines in the mean run, where the note gives 67% to 75%. This contrast is the possible claim.
+- The closest work of other people (arXiv 2610.30478, numbers checked against its text on 2026-12-25,
+  `WEIGHTS.md` 7.1) distils a memory into an adapter: the adapter has 26% where retrieval has 49%, and it is
+  1 point above an adapter with no memory content. Here the weights reach 47% of whole routines in the mean
+  run, where the note gives 67% to 75% and no note gives 0%. This contrast is the possible claim. It is
+  smaller than "+1 against +34" says, and that paper has no closed-loop control.
 - Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
   a measure where the weights win.
 
