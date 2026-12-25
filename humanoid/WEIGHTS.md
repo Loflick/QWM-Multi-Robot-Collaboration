@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-24, 17:45). The sections below have the numbers.**
+**Where the work stands (2026-12-24, 19:30). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -122,11 +122,12 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does the frozen recipe hold on unused starts? | Not as written. First run of each room, alone: 0, 18, and 11 of 36, where the unchanged brain with the note has 24, 31, and 34. No run passes each part of the rule, so a clear yes is out for this recipe. It is not a clear no | 6.21 |
 | Are the earlier numbers an effect of the first test starts? | No. Four saved students change by -8, -4, +4, and -3 whole routines of 36 on unused starts. Room 901 with 3,600 steps: 32 and 23 of 36 alone | 6.22 |
 | Does the recipe give more than plain training on the unused starts? | In two rooms of three. Plain training has 0 of 36 alone in each room; the recipe has 18, 11, and 0 | 6.23 |
+| Is the miss of room 902 a property of the room? | No. A second training with the same options has 34 of 36 alone after 1,800 steps. The spread between two runs of one recipe is the open problem; the validation plan is in 6.24 | 6.24 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
 Not shown yet: a recipe that is stable over the steps, a third room, notes of a real lesson in place of the exact notes, and
-a teacher that does not read the true state of the simulator. The next runs are in 6.22 and 6.23.
+a teacher that does not read the true state of the simulator. The next runs are in 6.24.
 
 ### 6.1 Rung A in room 900: the note acts in the middle layers, and a linear map holds most of it (2026-12-22)
 
@@ -1327,6 +1328,43 @@ runs; they wait for the word of the authors.
 tests after 1,800 and 3,600 steps, same starts and scenes). It tests "room 902 is slower" (6.22). Its test after
 1,800 steps is also a second sample of the frozen recipe in room 902, because two trainings with one `--repeat` are
 not the same run (6.21).
+
+### 6.24 A second sample in room 902 has 34 of 36 alone; the plan that validates it (2026-12-24, 19:30)
+
+This section is written while the run `longer_902_r0` still trains (6.23). Its test after 1,800 steps is in the
+record: the student alone has **34 of 36** whole routines (418 right touches of 432) on the unused starts. The student
+with the note has 2 of 36 (30 attempts miss the spot of blue at step 6), and the speech check has 28 of 36 (31 at the
+start of the room). Up to 1,800 steps the run has the options of the frozen recipe: the rate does not depend on the
+count of rounds. So one recipe in one room gives 0 of 36 (6.21) and 34 of 36. The unchanged brain with the note has
+24 of 36 on these starts.
+
+One of the authors gives the direction on 2026-12-24: validate this result until it is airtight. If it does not hold,
+the work goes on along the path of 6.21 to 6.23.
+
+**The claim under test.** The recipe can put the 12-step routine of one room into the weights: a student with no note
+does the routine on starts that no run has used. The claim is "can", not "does each time".
+
+**What can make the number false.** Each line has its check.
+
+| # | Threat | Check | Holds when |
+|---|---|---|---|
+| V1 | The note, the program, or the true state reaches the student at the test (a leak in the input, or a state that stays in a worker process from a test with notes) | Two reviewers read the test path with different tasks: one maps each input of the student at the test, one tries to refute the result. Each finding gets a test | No path is found, or each path is closed and the test is repeated |
+| V2 | The test does not drive with the weights that the record names | The saved file is tested in a new process by `elsewhere.py` | The new process gives the same result on the same starts, within the spread of a repeat |
+| V3 | The 36 starts are easy by chance | The saved file on a third set of starts, 108 attempts alone (`--starts 3000000 --tests 9`) | At least 72 of 108 whole routines |
+| V4 | The room needs no note: a brain with no note also does it | The unchanged brain with the quiet input in room 902, same starts | Under 4 of 36 |
+| V5 | The student has a general skill, not the routine of room 902 | The saved file with the quiet input in rooms 903 and 900 | Under 4 of 36 in each room |
+| V6 | The judge counts a wrong attempt as whole | The reviewers read the judge. One attempt of the saved student is written out step by step: board, distance to the spot, time | The 12 touches have the order of room 902, each within 6 cm |
+| V7 | One good run of many | Five new runs of the frozen recipe in room 902 (1,800 steps, each student saved, same starts and scenes) | Reported as a count of runs with at least 12 of 36; it sets the wording, it is not a gate |
+
+**The student to validate.** `--save` keeps the weights of the last round. If the test after 3,600 steps is also good,
+V2 to V6 use that file. If it is not, the first good run of V7 gives the file.
+
+**What the plan does not change.** The limits of 6.20 stay: exact notes, a program that reads the true state for the
+goals of the training, one routine in one set of weights, rooms of the design. V1 is about the test, not about the
+training: the training may use the program, the test may not.
+
+**Order.** The reviewers start now; they need no GPU. After the run: V4 and the test of the saved file (V2, V3), then
+V5 and V6, then V7. One GPU job at a time.
 
 ## 7. Work of other people
 
