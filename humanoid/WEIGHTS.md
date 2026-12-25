@@ -124,6 +124,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does the recipe give more than plain training on the unused starts? | In two rooms of three. Plain training has 0 of 36 alone in each room; the recipe has 18, 11, and 0 | 6.23 |
 | Is the miss of room 902 a property of the room? | No. A second training with the same options has 34 of 36 alone after 1,800 steps. The spread between two runs of one recipe is the open problem; the validation plan is in 6.24 | 6.24 |
 | Does the good run of room 902 hold under checks? | Mostly. No leak; 30 of 36 in a new process; 0 of 36 for the unchanged brain with no note; 0 of 36 in other rooms. A third set of starts gives 69 of 108, under the limit of 72 | 6.25, 6.26 |
+| Do the weights show which run is good? | No. Seven students of room 902 change the same parts by the same amount (3.1% to 3.2% of the norm); two students have a cosine of 0.13 to 0.15, good or bad. The mean of five runs is built and not tested | 6.29 |
 | How often does the frozen recipe give a good run in room 902? | In 5 runs of 7 the student has at least 12 of 36 alone (0, 34, 28, 15, 25, 3, 13). The mean is 47%; the note-reading brain has 67% to 75% | 6.27 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
@@ -1614,6 +1615,47 @@ state. It is not a leak of the routine. No run is planned for V9.
 
 **V8 and V10 hold when** the student alone keeps at least half of its routines (14 of 36 for `frozen_902_r1`),
 or loses no more than the unchanged brain with the note loses in the same test.
+
+### 6.29 The weights of the seven students of room 902: a good run and a bad run look the same (2026-12-25, 03:15; CPU only)
+
+**The question.** One recipe gives 0 of 36 and 34 of 36 (6.27). Do the weights show which run is good?
+
+**The method.** `moved.py` on the CPU compares 7 saved students of room 902 with the unchanged brain, one
+tensor at a time (file `moved_902_seven.json`). Six students have 1,800 steps (`frozen_902_r0` to `r5`; alone
+0, 28, 15, 25, 3, 13 of 36). The seventh is `longer_902_r0` after 3,600 steps (30 of 36).
+
+| Measure | Result |
+|---|---|
+| Size of the change | 3.1% to 3.2% of the norm of the weights for each student with 1,800 steps; 4.4% after 3,600 steps |
+| Where | Each of the 24 layers has 1% to 5% of the change. No layer and no kind of matrix differs between the students |
+| How many directions | The change of one large matrix has a stable rank near 19 (median); 228 to 254 singular values hold 90% of it |
+| Two students, all weights | cosine 0.13 to 0.15 for each of the 21 pairs |
+| Two students, by part | head 0.88 to 0.91; state layer 0.43 to 0.61; layer 23: 0.48 to 0.55; layer 22: 0.28 to 0.34; layers 1 to 19: 0.08 to 0.18 |
+| Good pair against bad pair | the two best students: 0.134; the two worst: 0.141; the worst with the best: 0.153 |
+
+**What it shows.**
+
+- The size, the place, and the shape of the change do not tell a good run from a bad run. The run with 0 of 36
+  and the run with 28 of 36 change the same parts by the same amount.
+- The students agree at the output end of the brain (head, state layer, last two layers). In the text layers
+  most of the change belongs to the run: the draws of the batches decide it. Room 900 shows the same (6.14).
+- So the routine is not in one fixed set of weights that each run finds. Each run puts it in another place of
+  the text layers. This fits the large spread between runs.
+- A weight measure that needs no robot does not select the good run. A selection step needs attempts.
+
+**A repair that follows: the mean of the runs.** The part that the runs share stays in a mean; the part of one
+run shrinks. Two files exist (`mix.py` on the CPU). They use each of the five new students, so no result
+selects them.
+
+| File | What it is |
+|---|---|
+| `mix_902_mean5.pt` | the mean of `frozen_902_r1` to `r5`. With a cosine of 0.14 between the runs its change has about 0.56 of the size of one run |
+| `mix_902_mean5_scale18.pt` | the same mean with its change times 1.8, which gives the size of one run |
+
+No robot has run with them. Students that sit far apart in the weights can have a mean that does nothing. The
+test decides it. It joins the queue of 6.28 as run 4: `elsewhere.py --rooms 902 --starts 2000000` for each
+file, about 30 minutes for both. **It holds when** a mean has at least 25 of 36 alone, the level of the second
+best single run.
 
 ## 7. Work of other people
 
