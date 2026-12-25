@@ -1329,7 +1329,7 @@ tests after 1,800 and 3,600 steps, same starts and scenes). It tests "room 902 i
 1,800 steps is also a second sample of the frozen recipe in room 902, because two trainings with one `--repeat` are
 not the same run (6.21).
 
-### 6.24 A second sample in room 902 has 34 of 36 alone; the plan that validates it (2026-12-24, 19:30)
+### 6.24 A second sample in room 902 has 34 of 36 alone; the plan that validates it (2026-12-24, 19:10)
 
 This section is written while the run `longer_902_r0` still trains (6.23). Its test after 1,800 steps is in the
 record: the student alone has **34 of 36** whole routines (418 right touches of 432) on the unused starts. The student
@@ -1365,6 +1365,62 @@ training: the training may use the program, the test may not.
 
 **Order.** The reviewers start now; they need no GPU. After the run: V4 and the test of the saved file (V2, V3), then
 V5 and V6, then V7. One GPU job at a time.
+
+### 6.25 V1 and V6, the two reviews of the test path: no leak and no error of the judge; four limits to state (2026-12-24, 19:30)
+
+Two reviewers read the code of the test, each with its own task and with no view of the other report. One maps each
+input of the student at the test. The other has the task to refute the 34 of 36. They read code; they run nothing.
+
+**What holds.**
+
+- No word of a note reaches the text of the quiet test: the attempt gets empty notes, and the text has "Note:" only
+  for a note that is not empty (`practice.py`, `Attempt.text`).
+- The command of the exact program and the output of the teacher do not reach the student: the test drops the program
+  part of each look (`lessons.py`, `alone`), and the teacher drives only in `rehearse`.
+- No state stays in a worker between attempts: each attempt builds a new world, robot, and notes.
+- The picture has the robot, the mat, the posts, and the plain boards. No marker shows a spot.
+- The quiet test and the test with notes of a round run on one module with the running mean in place. The teacher is
+  a copy from before the training.
+- The judge: a whole routine needs 12 touches in the order of this room, each under 6 cm from the spot, no failure, and
+  the base on the mat. A wrong board, a miss, a 13th touch, or 120 s with no touch end the attempt as a failure.
+  `touches` counts right touches only. 418 = 34 x 12 + 4 + 6.
+- The starts of the tests (2,000,000 on) differ from each start of the training (0 to 23, and 1,000 x round + 0 to 11).
+
+**Four limits that the reviewers name.** They do not make the number false. Each one narrows what it shows.
+
+1. **The state has the true pose.** Four of the 11 state values are the place (x, y) and the heading of the base in
+   the frame of the room, from the simulator. The spots and the posts are fixed in that frame. So the student can hold
+   a spot as a place in the room. The note-reading brain has the same values.
+2. **"Step N" and "Touched" come from the judge.** They change only when the judge counts a touch as right. A real
+   robot knows its press, not the credit. The text does not name the next board.
+3. **A start is a small change.** A start sets the heading (any direction) and the place within 15 cm on each axis. The
+   room, the order, and the spots come from the seed of the room. After the first touch a test attempt is near to an
+   attempt of the training. So "unused starts" tests the first approach, not a new situation.
+4. **The judge takes a press by any part of the body** when the right palm is under 6 cm from the spot in the plane
+   of the board. This is the same for each brain of this record.
+
+**Two more findings.**
+
+- The weights that give 34 of 36 after 1,800 steps are not on disk: `--save` keeps the last round (6.24 says this).
+- The two runs of room 902 have the same seeds and options up to 1,800 steps. Only the arithmetic of the GPU and the
+  batches of the control differ. So 0 and 34 of 36 are two draws of one recipe.
+
+A note on the task: the spot of a board is 8 to 11 cm from the middle on its larger axis, so up to 15.6 cm in a
+straight line (`routine.py`, `SPOT`, `CENTRE`).
+
+**Done at once.** `tests/test_routine.py` tests the judge with no simulator: a whole routine, a board that is not due,
+a touch beside the spot, a 13th touch, 11 touches, and an end off the mat. 6 tests pass.
+
+**Added to the plan of 6.24.**
+
+| # | Question | Check |
+|---|---|---|
+| V8 | How much does the student use the true pose? | The quiet test of the saved student with the 4 pose values set to zero. The brain with the note gets the same test |
+| V9 | Does the student need the credit of the judge? | The quiet test with "Step" and "Touched" built from the presses of the robot itself |
+| V10 | Does the routine hold from a start that is farther off? | The quiet test with starts up to 0.5 m from the middle of the mat |
+| V11 | Do the attempts of one test depend on each other through the batch of the control? | The output for one look alone against the same look in a batch with longer texts |
+
+V8 to V10 need small options in the test code. They come after V2 to V5.
 
 ## 7. Work of other people
 
