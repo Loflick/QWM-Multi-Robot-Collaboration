@@ -1574,7 +1574,7 @@ brain is 12 to 14 of 36.
 **Open after V7.** V8 to V11 of 6.25. The repeats of plain training in room 902. The selection step on new
 starts. The end of the routine (the touch after the twelfth touch). The lost use of the note.
 
-### 6.28 The test options for V8 and V10, and V9 by argument (2026-12-25, 03:40; no run yet)
+### 6.28 The test options for V8 and V10, and V9 by argument (2026-12-25, 03:10; no run yet)
 
 The user stopped all runs at 03:05. This section has only work that needs no GPU.
 
