@@ -2312,6 +2312,32 @@ receiver, and the receiver knows it only for a board of its own routine.
 3. The test of a part is the first step of the routine. No test yet asks which layers carry steps 2 to 12.
 4. The parts are blocks of six layers of 753 million numbers. A smaller part is not known.
 
+### 6.47 Design: the middle layers of each pair of the four good runs (2026-12-26, 18:14; no result yet)
+
+**The question.** 6.43 leaves one point open for candidate C: do two good runs of one room share their parts? `r1`
+gives its middle layers to `r3` (19 of 36) and to the bad run `r4` (14, 16, 13). `r3` gives 0 to `r4`. One giver of
+each kind is no answer. The user has not ordered this test. The goal allows it, it needs no training, and it deletes
+nothing.
+
+**The test.** The four runs of room 902 with 12 or more of 36 alone on starts 2,000,000: `r1` (28), `r2` (15), `r3`
+(25), `r5` (13). Each receiver gets layers 6-17 of each other run: 12 ordered pairs. The pair `r1` to `r3` has a
+result. So 11 new brains, `elsewhere.py`, room 902, starts 2,000,000, 36 attempts alone and 36 with the note. Then
+three brains with the last block: `r1` with layers 18-23 of `r3`, of `r2`, and of `r5`. The disk has room for 14
+brains with a floor of 40 GB; the script stops a build under this floor.
+
+**The rule, before the run.** The number is whole routines alone.
+
+- A trade works if the brain has 8 or more, and at least half of the rate of the weaker of its two parents (13 for
+  the pair `r1` and `r3`; 8 for each other pair).
+- A trade fails at 3 or fewer. A wrong giver has 0 (6.41), so 3 is the level of "no routine".
+- "Good runs share their middle layers" holds if 9 or more of the 12 ordered pairs work. It does not hold if 6 or
+  fewer work. Between the two the record states which giver and which receiver work.
+- A second reading with no rule: is the outcome a property of the giver, of the receiver, or of the pair? The table
+  of 4 by 4 shows it.
+
+**Limits.** One room. One test for each brain, with a noise of about 5 of 36. `r2` and `r5` are weak runs, so their
+limit of 8 is near the noise; a clear answer needs most cells far from the limit.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
