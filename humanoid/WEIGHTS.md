@@ -2087,6 +2087,57 @@ scale of a block by 5/6 and 1/2, and the trades with more pairs. Each needs new 
 **The limits stay.** The rooms 900 to 908 are rooms of the design. One pair of good runs and one bad run are the
 material. A result here is a result of the design, not a number of the paper.
 
+### 6.41 Result of control 1: a block of a student of another room gives 0 of 36, and the first layers carry the first board of their own routine (2026-12-26, 13:02)
+
+**The test.** `r3` (a good student of room 902: 25 and 22 of 36 alone) gets one block of the student of room 903 or of
+room 900. Room 902, starts 2,000,000, 36 attempts alone and 36 with the note. No error in a log.
+
+| Block that `r3` gets | From `r1`, room 902 (6.34, 6.38) | From the student of room 903 | From the student of room 900 |
+|---|---|---|---|
+| Layers 0-5 | 25 alone; 18 with the note | **0** alone (0 right touches); 8 with the note | **0** alone (0); 6 with the note |
+| Layers 6-17 | 19; 14 | **0** alone (63 right touches); 15 | **0** alone (66); 31 |
+| Layers 18-23 | 23; 7 | **0** alone (0); 25 | **0** alone (0); 18 |
+
+**The rule of 6.40.** Each wrong giver has 12 or fewer in each block: 0 in six of six tests. The three blocks are
+specific to the routine. **Candidate C stands.** The trade of 6.38 is not an effect of the size of the change or of
+"a trained block of any kind". The difference is 19 to 25 against 0, and the noise of one test is about 5.
+
+**How each brain fails (not in the rule; I read this after the result).**
+
+The routines start: room 902 yellow, red, white; room 903 green, blue, purple; room 900 red, yellow, green.
+
+| Block from the wrong giver | The failure in room 902, alone | Reading |
+|---|---|---|
+| Layers 0-5 of room 903 | 36 of 36 touch **green** first, 18 to 22 cm beside the spot of green in room 902 | Green is the first board of room 903. The routine of room 902 has no green |
+| Layers 0-5 of room 900 | 36 of 36 touch **red** first, 1 to 5 cm beside the spot of red in room 902 | Red is the first board of room 900. Red is step 2 of room 902, and `r3` knows its spot |
+| Layers 6-17 of each room | Yellow and red are right. Then most attempts touch purple, 0 to 5 cm beside its spot; white is due | The first two steps hold. The order breaks at step 3 |
+| Layers 18-23 of each room | 71 of 72 touch yellow, the right board, 12 to 17 cm beside its spot | The board is right and the spot is lost, as with these layers removed (6.32) |
+
+- **The first layers carry "which board is first" of the routine of their own room.** Two givers, two rooms, 72 of 72
+  attempts. By chance one color of six fits in 1 of 6. The board has another place in room 902 (green: 20 degrees in
+  room 902, 166 degrees in room 903), so the part that moves is the color, not a direction.
+- **The receiver gives the spot when it knows the board.** With the first layers of room 900 the robot touches red
+  within 5 cm of the spot of room 902. The spot of red in room 900 is 22 cm away from it. So the board comes from the
+  giver and the place on the board comes from the receiver.
+- **Limit.** These two readings come after the result, from two tests. The four predictions below test them.
+- **The note (no rule, no reading for candidate A).** `r3` has 4 of 36 with the note. With a block of a wrong giver
+  the brain with the note has 6 to 31. The routine alone is gone in each of these brains. The objection of the
+  review holds here too: the note names the routine that most of the weights still hold.
+
+**Four predictions, written before their tests.** The trade in the other direction, in the room of the receiver.
+`elsewhere.py`, 36 attempts alone, starts 2,000,000.
+
+| Brain | Room of the test | Prediction: the first touch alone | The other outcomes |
+|---|---|---|---|
+| Student of room 903 with layers 0-5 of `r3` | 903 | yellow (first board of room 902) in 30 or more of 36 | green: the receiver decides. Another color or no touch: no reading |
+| Student of room 900 with layers 0-5 of `r3` | 900 | yellow in 30 or more of 36 | red: the receiver decides |
+| Student of room 903 with layers 0-5 of the student of room 900 | 903 | red in 30 or more of 36 | green: the receiver decides |
+| Student of room 900 with layers 0-5 of the student of room 903 | 900 | green in 30 or more of 36 | red: the receiver decides |
+
+The reading "the first layers carry the first board" holds if at least three of the four predictions are right. Second
+reading, no rule: the touch is within 6 cm of the spot of the room of the test, because each of these boards is in the
+routine of the receiver. The four tests run after the controls of 6.40.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
