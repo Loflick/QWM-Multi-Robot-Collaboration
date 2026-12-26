@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-26, 05:16). The sections below have the numbers.**
+**Where the work stands (2026-12-26, 07:10). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -129,6 +129,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Which parts of the change does the routine need? | One student, block by block: without the change of layers 0 to 5 the robot touches nothing; without layers 18 to 23 it goes to the right first board and misses the hidden spot; layers 12 to 17, the embedding, and the state layer are not needed. The change of layers 18 to 23 is what breaks the use of the note (31 of 36 with the note without it). The pattern holds in a second student; two runs can trade their first six layers (25 and 15 of 36); no single layer is needed | 6.30, 6.32, 6.34 |
 | Does a run keep its rate on starts that it did not see? Does plain training hold the routine in room 902? | Five students keep their order on new starts (28, 16, 22, 4, 13 of 36); one test run has a spread of about 4 of 36. Plain training has 0 of 36 alone in two repeats and also loses the note | 6.36 |
 | Can a block of a good run go into another run? | Two good runs trade each of the three blocks (25, 19, 23 of 36 alone). One bad run has its fault in layers 6 to 17 (3 to 14 of 36); the other is not repaired by one block. A traded brain has 25 alone and 18 with the note | 6.38 |
+| Does the note stay when the last six layers do not learn? | Not by the rule. Two runs have 19 of 36 alone; with the note they have 12 and 0 (rule: at least 14). The spot goes into the layers below | 6.39 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
@@ -1962,7 +1963,7 @@ to 3, the same starts as the students. Repeat 3 ends at 01:53.
 | `plain_902_r1` | 0 of 36 | 84 | 2 of 36 | 28 of 36 |
 | `plain_902_r2` | 0 of 36 | 57 | 2 of 36 | 30 of 36 |
 | `plain_902_r3` | 1 of 36 | 157 | 7 of 36 | 25 of 36 |
-| the recipe, same repeats (6.27) | 28, 15, and 25 | | 2, 0, and 4 | |
+| the recipe, same repeats (6.27) | 28, 15, and 25 | | 2, 6, and 4 | |
 
 - Plain training gives 0, 0, and 1 whole routines alone in room 902, as in each other room (6.23). Part 2 of the rule
   of 6.5 (plain training under half of the recipe) holds in each of the three repeats.
@@ -2030,6 +2031,36 @@ By the reading of 6.35:
 
 **What is open.** One pair of good runs and one giver of the blocks. The trade in the other direction exists only for
 the first layers (6.34: 15 alone, 0 with the note), so the gain with the note is in one direction only so far.
+
+### 6.39 Result: a training that leaves the last layers alone holds the routine, and it does not keep the note (2026-12-26, 07:10)
+
+Question B of 6.35. The frozen recipe with `--still 18 23`, room 902, repeats 1 and 2, 04:24 to 07:10. Each log names
+630,540,490 learned numbers, which is the count of the design. No log has an error.
+
+| Run | Alone | With the note | Speech check |
+|---|---|---|---|
+| `still1823_902_r1` | 19 of 36 (320 right touches) | 12 of 36 | 29 of 36 |
+| `still1823_902_r2` | 19 of 36 (330 right touches) | 0 of 36 | 30 of 36 |
+| the frozen recipe, repeat 1 (`frozen_902_r1`) | 28 of 36 | 2 of 36 | 24 of 36 |
+| the frozen recipe, repeat 2 (`frozen_902_r2`) | 15 of 36 | 6 of 36 | 26 of 36 |
+
+By the reading of 6.35, written before the run:
+
+- **The method does not work by its rule.** No run has at least 14 of 36 with the note. One run has 12, which is
+  under the rule and above each student of the frozen recipe (0 to 6). The other run has 0.
+- **The third reading holds: the loss of the note moves down with the routine.** Each run has at least 12 alone and
+  under 14 with the note. The loss of the note is thus no property of the last six layers. It comes with the routine,
+  into the layers that hold it.
+- **The hidden spot does not need the last layers.** Each run has 19 of 36 alone with layers 18 to 23 unchanged. In
+  the students of the frozen recipe the spot is in the last layers (6.32). The training puts it where it is allowed to.
+
+**Against 6.38.** A traded brain of two good runs has 25 alone and 18 with the note with no training step, and a
+training with the last layers held still has 19 and 12, and 19 and 0. Two results now say that the routine and the
+loss of the note can come apart in part (the traded brain, the first run here), and one says that they do not (the
+second run here). Two repeats and one trade do not decide this.
+
+**The queue is empty.** The user ordered a pause at this point for a talk about the results (2026-12-26). No GPU job
+runs.
 
 ## 7. Work of other people
 
