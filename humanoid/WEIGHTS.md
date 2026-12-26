@@ -2233,6 +2233,38 @@ layers of six do no harm (26 is above 20).
   not tell these two apart.
 - **Limit.** One student, one room, one test for each row.
 
+### 6.45 Result of control 5: with the last layers held still, layers 12 to 17 hold the spot (2026-12-26, 17:23)
+
+**The test.** The two students of 6.39 learned with layers 18 to 23 held still (19 of 36 alone each; 12 and 0 with
+the note). Each loses the change of one lower block. Room 902, starts 2,000,000, 36 attempts. No error in a log.
+
+| Layers with the change removed | Run 1: alone | Run 1: how it ends | Run 1: with the note | Run 2: alone | Run 2: how it ends | Run 2: with the note |
+|---|---|---|---|---|---|---|
+| None (6.39) | 19 | | 12 | 19 | | 0 |
+| 0-5 | **0** | no touch 36 | 22 | **0** | no touch 36 | 3 |
+| 6-11 | **0** | 156 right touches; 22 stop at step 7 | 16 | **0** | 40 right touches; 25 stop at step 2 | 6 |
+| 12-17 | **0** | 35 touch yellow, the right first board, 7 to 11 cm beside its spot | 12 | **0** | 35 touch yellow, 7 to 13 cm beside its spot | 20 |
+
+For comparison, a student of the frozen recipe (`r1`, 6.32): without layers 6-11 it has 11 alone, without layers 12-17
+it has 24, and without layers 18-23 it has 0 with 36 touches of yellow beside the spot.
+
+**The rule of 6.40.** The removal of layers 12-17 gives 0 in both runs, and the limit is 9. **"The spot moves down"
+has support.** The failure is the same failure by kind: the right first board, and a miss of the spot at step 1.
+
+**Reading.**
+
+- **The place of a part is not fixed. Its order is.** In each student the first block decides if the robot goes at
+  all, and the last block that learned holds the spot of the board. When layers 18 to 23 learn, they hold the spot.
+  When they do not learn, layers 12 to 17 hold it. So "layers 18 to 23 hold the spot" is a fact of the frozen recipe,
+  not of the brain.
+- **With fewer layers each block is needed.** `r1` keeps 24 without layers 12-17 and 11 without layers 6-11. These two
+  students keep 0 in each case. 18 layers do the work of 24, and no block is spare.
+- **The note gives no clear picture.** With the note the six brains have 3 to 22, and the two runs do not agree on
+  any block. No reading.
+- **Limit.** Two students, one room, one test for each cell.
+
+**The five controls are complete.** 25 tests, no failed job. The four predictions of 6.41 run now.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
