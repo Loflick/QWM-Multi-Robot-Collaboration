@@ -2170,6 +2170,36 @@ passes, and no brain is at 5 or fewer in each room. **No reading. Candidate A st
 **Open, no test planned yet.** Why does `r3` read the note in room 903 and not in room 902? A test with no training:
 `r3` in room 902 with the note of another routine. I do not start it without a rule.
 
+### 6.43 Result of control 3: the repair of the bad run holds for the giver `r1`, and a second good giver does not repair (2026-12-26, 15:24)
+
+**The test.** `r4` is the bad run of room 902 (3 and 4 of 36 alone). It gets layers 6-17 of a giver. Room 902, starts
+2,000,000, 36 attempts. No error in a log.
+
+| Giver of layers 6-17 | Alone | Right touches | With the note |
+|---|---|---|---|
+| None: `r4` (6.36, 6.38) | 3 and 4 | | 0 and 1 |
+| `r1`, three tests of one brain | **14, 16, 13** | 320, 331, 300 | 8, 5, 11 |
+| `r3`, the second good run | **0** | 189 | 11 |
+| The student of room 903 | **0** | 29 | 6 |
+
+**The rule of 6.40.**
+
+- The repair holds: the mean of the three tests is 14.3 and no test is under 9. The step from 3 to 14 is no chance of
+  one test.
+- A second good giver does not repair: `r3` gives 0, and the limit is 12. With the layers of `r3` the robot does 5
+  right touches on the mean, and 33 of 36 attempts end with a touch of yellow.
+- The repair is specific: the wrong giver has 0, and the limit is 8.
+
+**Reading.** The sentence "the bad run has its fault in the middle layers" is too strong. The middle layers of `r1`
+repair `r4`, and the middle layers of `r3` do not, though `r3` alone is a good run and takes each block of `r1`
+(6.38). So the middle layers of two good runs are not the same part. A block moves between some pairs of runs, not
+between each pair. `r1` gives well to `r3` and to `r4`. The record has one test of `r3` as a giver, and it fails.
+
+**What this means for candidate C.** C has two parts. Part 1, "a block is specific to its routine", stands with a
+wide margin (6.41). Part 2, "a block moves between robots", holds for one giver and fails for a second giver in one
+test. The paper cannot say "the runs share their parts" before the trades of more pairs have a result: each of the
+good runs `r1`, `r2`, `r3`, `r5` as a giver to each other, three blocks.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
