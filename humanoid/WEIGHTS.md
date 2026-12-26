@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-25, 22:35). The sections below have the numbers.**
+**Where the work stands (2026-12-26, 01:15). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -127,6 +127,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | How often does the frozen recipe give a good run in room 902? | In 5 runs of 7 the student has at least 12 of 36 alone (0, 34, 28, 15, 25, 3, 13). The mean is 47%; the note-reading brain has 67% to 75% | 6.27 |
 | Do the weights show which run is good? | No. Seven students of room 902 change the same parts by the same amount (3.1% to 3.2% of the norm); two students have a cosine of 0.13 to 0.15, good or bad. The mean of five runs has 8 of 36 alone: it is no repair of the spread | 6.29, 6.31 |
 | Which parts of the change does the routine need? | One student, block by block: without the change of layers 0 to 5 the robot touches nothing; without layers 18 to 23 it goes to the right first board and misses the hidden spot; layers 12 to 17, the embedding, and the state layer are not needed. The change of layers 18 to 23 is what breaks the use of the note (31 of 36 with the note without it). The pattern holds in a second student; two runs can trade their first six layers (25 and 15 of 36); no single layer is needed | 6.30, 6.32, 6.34 |
+| Does a run keep its rate on starts that it did not see? Does plain training hold the routine in room 902? | Five students keep their order on new starts (28, 16, 22, 4, 13 of 36); one test run has a spread of about 4 of 36. Plain training has 0 of 36 alone in two repeats and also loses the note | 6.36 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
@@ -1930,6 +1931,42 @@ The reading, written before the run:
 
 **The order.** The earlier queue runs until about 02:30 (the saved students on starts 3,000,000, three runs of plain
 training). Then pass 3, then the two runs of question B. One GPU job at a time, with the same guards.
+
+### 6.36 The saved students on new starts, and plain training in room 902 (2026-12-26, 01:15)
+
+**The saved students on new starts.** Each saved student of V7 runs alone on the starts from 3,000,000 on, room 902,
+36 attempts. The student saw neither set of starts in its training. No log has an error.
+
+| Student | Alone, starts 2,000,000 | Alone, starts 3,000,000 | With the note, starts 3,000,000 |
+|---|---|---|---|
+| `frozen_902_r1` | 28 | 28 and 32 (the same test, run two times) | 3 and 3 |
+| `frozen_902_r2` | 15 | 16 | 2 |
+| `frozen_902_r3` | 25 | 22 | 4 |
+| `frozen_902_r4` | 3 | 4 | 1 |
+| `frozen_902_r5` | 13 | 13 | 5 |
+
+- The order of the five students is the same on the two sets of starts: `r1`, `r3`, `r2`, `r5`, `r4`. The largest
+  difference between the two sets is 4 of 36.
+- The same student on the same starts gives 28 and 32 in two runs of the test. The test itself has a spread of about
+  4 of 36. A difference of this size between two brains is no finding.
+- A good run stays good and a bad run stays bad on starts that it did not see. A selection step is thus honest: test
+  each run on one set of starts, keep the best, and report it on another set. Whether the paper can use a selection
+  step is a question for the authors (`FINDINGS.md` section 6).
+
+**Plain training in room 902.** The comparison of 6.20 (`--policy teacher --no-start`, the same 1,800 steps), repeats 1
+and 2, the same starts as the students. Repeat 3 runs now.
+
+| Run | Alone | Right touches alone, of 432 | With the note | Speech check |
+|---|---|---|---|---|
+| `plain_902_r1` | 0 of 36 | 84 | 2 of 36 | 28 of 36 |
+| `plain_902_r2` | 0 of 36 | 57 | 2 of 36 | 30 of 36 |
+| the recipe, same repeats (6.27) | 28 and 15 | | 2 and 0 | |
+
+- Plain training gives no whole routine alone in room 902, as in each other room (6.23). It ends with no touch in 13
+  and 26 of 36 attempts. Part 2 of the rule of 6.5 (plain training under half of the recipe) holds in these two repeats.
+- Plain training also loses the note (2 of 36 with the note). The loss of the note is thus no property of the recipe.
+  Each training of all layers on this routine breaks the use of the note, with or without the routine in the weights.
+  This fits 6.32: the change of the last six layers is what breaks the note.
 
 ## 7. Work of other people
 
