@@ -30,10 +30,10 @@ does the routine with no note?
 | A block of six layers is needed, and no single layer is | one layer removed: 21 to 32 of 36 alone | 6.34 |
 | Two good runs can trade each block of layers | 25, 19, and 23 of 36 alone after a trade of layers 0 to 5, 6 to 17, and 18 to 23 | 6.34, 6.38 |
 | One good run repairs one bad run with its middle layers, and a second good run does not | With layers 6 to 17 of `r1` the bad run has 14, 16, and 13 of 36 alone, where it has 3. With layers 6 to 17 of `r3` it has 0. A second bad run is not repaired by one block | 6.38, 6.43 |
-| A block is specific to its routine | A block of a student of another room gives 0 of 36 alone in 6 of 6 tests, where the block of a student of the same room gives 19 to 25 | 6.41 |
-| The first layers carry which board is first | Six trades over three rooms: 216 of 216 attempts start with the first board of the giver. Four of the six were predicted before the test | 6.41, 6.46 |
-| The receiver gives the place on the board | 129 of 144 touches within 6 cm of the spot of the room of the test | 6.46 |
-| The last layers hold the routine and block the note, layer by layer | With 0, 1, 2, 3, 6 layers removed: 28, 21, 11, 2, 0 of 36 alone and 2, 12, 23, 25, 31 with the note (one student) | 6.44 |
+| A block of another room breaks the routine | A block of a student of another room gives 0 of 36 alone in 6 of 6 tests, where the block of a student of the same room gives 19 to 25. Content of the giver is shown for the first block only | 6.41, 6.48 |
+| The first six layers decide which board is first, and a trained receiver does not override them | Six brains over three rooms (3 first blocks, 2 receivers each): each starts with the first board of the giver in 36 of 36 attempts. Four of the six were written before the test, as a replication in the other direction | 6.41, 6.46, 6.48 |
+| The receiver gives the place on the board, in two clear cases | Red in rooms 902 and 903: 35 and 36 of 36 touches near the spot of the receiver, 22 and 26 cm from the spot of the giver. One case is mixed and three cannot test it | 6.46, 6.48 |
+| In one student the routine falls and the note comes back as last layers are removed | With 0, 1, 2, 3, 6 layers removed: 28, 21, 11, 2, 0 of 36 alone and 2, 12, 23, 25, 31 with the note (one student) | 6.44 |
 | The place of a part moves with the training; in the students seen the order of the parts stays | With layers 18 to 23 held still, the removal of layers 12 to 17 gives 0 of 36 with a miss of the spot (two students) | 6.45 |
 | A student of 1,800 steps reads a note in one new room | 28 of 36 in room 903 and 10 in room 900 with the notes of those rooms; 4 in its own room. A trade of a block does not help it, and the trade of the middle layers makes it worse | 6.42 |
 | A training with the last six layers held still holds the routine and does not keep the note | Two runs: 19 and 19 of 36 alone; 12 and 0 of 36 with the note | 6.39 |
@@ -94,8 +94,9 @@ closed by argument (6.28), and V11 is open.
   run, where the note gives 67% to 81% and no note gives 0%. This contrast is the possible claim. It is
   smaller than "+1 against +34" says, and that paper has no closed-loop control.
 - The user decided on 2026-12-26: the paper leads with the surgery in the weight space (a routine in the weights
-  has parts; a part is specific to its routine and moves to another robot). The five controls of that day support
-  the first half with a wide margin. The second half holds for some pairs of runs, not for each (6.46).
+  has parts; a part is specific to its routine and moves to another robot). After the five controls of that day and
+  their review (6.48), one fact with content stands: the first six layers decide the first board and take this to
+  another robot. The claim needs a second fact of this kind, and a search of the work of other people.
 - Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
   a measure where the weights win.
 

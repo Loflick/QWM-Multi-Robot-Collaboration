@@ -1,6 +1,6 @@
 # The narrative of the weight work, link by link
 
-State of 2026-12-26, 18:13. Section 8 has the state after the five controls of the same day; read it first. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
+State of 2026-12-26, 18:13. Sections 8 and 9 have the state after the five controls of the same day and after their review; read them first. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
 `WEIGHTS.md` has the numbers and the methods. Each proposal here is mine; the authors decide.
 
 ## 1. The narrative in five sentences
@@ -127,3 +127,28 @@ on how a part moves. It is not yet a result on a gain for a person.
 | This machine | A trade that predicts a later step: a rule that names the board of step 2 or 3 before the test | a design first, then about 2 hours |
 | This machine | Candidate B as support: plain training with 3 and 10 times the steps, and the goals of the program at equal attempts | about 9 to 15 GPU hours |
 | The machine of Logan | The held-out rooms: the frozen recipe and plain training in five rooms, three runs each. Each saved student is then a new giver and a new receiver for the trades | about 25 GPU hours, after the setup of section 5 |
+
+## 9. Review of section 8 by two agents (2026-12-26, 18:24)
+
+`WEIGHTS.md` 6.48 has each point. The review makes section 8 smaller in four places.
+
+| Sentence of section 8 | After the review |
+|---|---|
+| "A block is specific to its routine" | A foreign block breaks the routine (0 of 36, six of six). Content of the giver is shown for the first block only |
+| "144 of 144 first touches on the predicted board" | Six brains, each with one decision. The predictions were a replication in the other direction with two plausible outcomes. An older test had the core of it: the first block alone already picks the board (6.32) |
+| "The receiver gives the place on the board" | Two clear cases. Two of the predicted trades cannot test it, because the spots of the two rooms are at one place |
+| "The same layers hold the routine and block the note, layer by layer" | A trend in one student, with layers picked after a result |
+
+**The narrative that the evidence carries after the review.** A foreign block breaks a trained routine. The first six
+layers decide which board the robot goes to first, and they take this decision to another robot. This is one fact
+with content. A paper on surgery in the weight space needs a second one: a later step or the spot, moved with a block
+and predicted before the test. It also needs a search of the work of other people on the trade of layers between
+trained copies of one model, which is a known method.
+
+**The next tests, no training, in this order (proposal; none runs before the user says so).**
+
+1. The place of the palm on the board in the record (a change of the record, no change of the test), then the five
+   brains of the first board again. About 1 hour.
+2. The unchanged brain with only the first block of the students of rooms 903 and 900. 2 tests.
+3. `r3` without layers 6-17, and four tests on the last layers of `r1`. 5 tests.
+4. The pair trades of `WEIGHTS.md` 6.47. 14 tests.

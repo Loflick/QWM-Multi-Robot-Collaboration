@@ -130,8 +130,8 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does a run keep its rate on starts that it did not see? Does plain training hold the routine in room 902? | Five students keep their order on new starts (28, 16, 22, 4, 13 of 36); one test run has a spread of about 4 of 36. Plain training has 0 of 36 alone in two repeats and also loses the note | 6.36 |
 | Can a block of a good run go into another run? | Two good runs trade each of the three blocks (25, 19, 23 of 36 alone). One bad run has its fault in layers 6 to 17 (3 to 14 of 36); the other is not repaired by one block. A traded brain has 25 alone and 18 with the note | 6.38 |
 | Does the note stay when the last six layers do not learn? | Not by the rule. Two runs have 19 of 36 alone; with the note they have 12 and 0 (rule: at least 14). The spot goes into the layers below | 6.39 |
-| Is a block specific to its routine? (reason C of the paper, the decision of the user) | Yes. A block of a student of another room gives 0 of 36 in 6 of 6 tests, where the block of a student of the same room gives 19 to 25 | 6.40, 6.41 |
-| What does a block carry? | Layers 0 to 5 carry which board is first, as a color: four predictions before the test, 144 of 144 attempts. The later layers of the receiver give the place on the board | 6.41, 6.46 |
+| Is a block specific to its routine? (reason C of the paper, the decision of the user) | A block of a student of another room gives 0 of 36 in 6 of 6 tests, where the block of a student of the same room gives 19 to 25. For the middle and the last block this 0 does not tell "wrong content" from "does not fit" | 6.40, 6.41, 6.48 |
+| What does a block carry? | Layers 0 to 5 decide which board is first, in 6 brains (3 first blocks, 2 receivers each); a trained receiver does not override them. For the other blocks no content is shown. The place on the board comes from the receiver in two clear cases | 6.41, 6.46, 6.48 |
 | Do two good runs share their parts? | Not shown. One giver works in two receivers; the middle layers of a second good run give 0 in the bad run | 6.43 |
 | Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
 | How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 2, 12, 23, 25, 31 | 6.44 |
@@ -2296,17 +2296,17 @@ within 6 cm. In each case the board is in the routine of the receiver. The one c
 the routine of the receiver (green in room 902) has a miss of 18 to 23 cm. So the place on the board comes from the
 receiver, and the receiver knows it only for a board of its own routine.
 
-**What the five controls and the predictions say together.**
+**What the five controls and the predictions say together.** This table has the state after the review of 6.48.
 
 | Statement | State | Evidence |
 |---|---|---|
-| A block is specific to its routine | Holds, wide margin | A block of a student of another room: 0 of 36 in 6 of 6 tests, against 19 to 25 (6.41) |
-| The first layers carry which board is first, as a color | Holds, predicted in advance | 216 of 216 attempts in six trades over three rooms (6.41, here) |
-| The later layers of the receiver give the place on the board | Mostly. No rule. Three of the four predicted trades are clean, and one has 23 of 36 within 6 cm | 129 of 144 within 6 cm; 18 to 23 cm for a board that the receiver does not know |
-| The last layers that learned hold the spot, and the same layers block the note | Holds in one student, layer by layer | Routine 28, 21, 11, 2, 0 and note 2, 12, 23, 25, 31 with 0, 1, 2, 3, 6 layers removed (6.44) |
-| The place of a part is a choice of the training. The order of the parts is the same in the students seen | Two students; the order has no rule | With layers 18-23 held still, layers 12-17 hold the spot (6.45) |
+| The first six layers decide the first board, and the later layers of a trained receiver do not override them | Holds in 6 brains: 3 first blocks, 2 receivers each | 36 of 36 attempts in each brain (6.41, here). The 36 attempts are one decision seen from 36 starts |
+| A block of another room carries the content of its routine | Shown for the first block only | The middle and the last block of a wrong giver give 0 of 36 (6.41). The removal of the block gives the same failure, so this 0 does not tell "wrong content" from "does not fit" |
+| The later layers of the receiver give the place on the board | Two clear cases, one mixed, three with no power | Red in rooms 902 and 903: 35 and 36 of 36 near the spot of the receiver, 22 and 26 cm from the spot of the giver. Yellow in room 900: 23 of 36. See 6.48 |
+| The last layers hold the routine and block the note | A trend in one student | Routine 28, 21, 11, 2, 0 and note 2, 12, 23, 25, 31 with 0, 1, 2, 3, 6 layers removed (6.44). The layers were picked after 6.34 |
+| The place of the spot is a choice of the training | Support from the kind of the failure, two students | With layers 18-23 held still, the removal of layers 12-17 gives a miss of the spot (6.45). The order of the parts has no test |
 | Two good runs share their parts | Not shown | `r1` gives each block to `r3` and repairs `r4` (14, 16, 13). The middle layers of `r3` give 0 in `r4` (6.43) |
-| A traded brain reads a note (the rule of control 2) | No reading | `r3` reads the note of room 903 (28 of 36) and not of room 902 (4) or room 900 (10). A trade does not change it (6.42) |
+| A traded brain reads a note (the rule of control 2) | No reading | `r3` reads the note of room 903 (28 of 36) and not of room 902 (4) or room 900 (10). A trade does not help (6.42) |
 
 **The open points for candidate C, in the order of their weight.**
 
@@ -2341,6 +2341,39 @@ brains with a floor of 40 GB; the script stops a build under this floor.
 
 **Limits.** One room. One test for each brain, with a noise of about 5 of 36. `r2` and `r5` are weak runs, so their
 limit of 8 is near the noise; a clear answer needs most cells far from the limit.
+
+### 6.48 Review of 6.40 to 6.46 by two agents, and what stands after it (2026-12-26, 18:24)
+
+One agent checked about 205 numbers against the records: the results are right, and 13 lines were wrong or loose. Each
+is corrected. One agent had the order to refute. I checked each of its points against the records and the code. I
+accept the points below, in the order of their weight.
+
+| # | Statement under attack | Objection | State after my check | The test that answers it, with no training |
+|---|---|---|---|---|
+| 1 | The receiver gives the place on the board | Two of the four predicted trades cannot test it: the spot of yellow is 5 cm apart in rooms 902 and 903, and the spot of green is the same in rooms 903 and 900. The case of room 900 is mixed: 23 of 36 within 6 cm, 13 at 7 to 17 cm. Green in room 902 has a miss of 18 to 23 cm, and the spot of green of the giver is 18.7 cm away, so the touch can be at the spot of the giver | True. Two clear cases stay: red in room 902 (35 of 36) and red in room 903 (36 of 36), with spots 22 and 26 cm apart | Write the place of the palm on the board into the record. Then the five brains again, and new trades only for boards with spots more than 15 cm apart |
+| 2 | The first layers carry the first board: "216 of 216, predicted" | 6.32 has it already: `r1` with only layers 0-5 changed touches yellow in 29 of 36 attempts, near the middle of the board. So the unchanged later layers turn the signal of the first block into a board. The trades add one fact: the later layers of a trained receiver do not override it. The text of step 1 is the same in each attempt, so 36 of 36 is one decision over 36 starts. The count is 6 brains | True. I checked the record of `r1_drop_l06_23`: yellow 29, no touch 7 | The unchanged brain with only layers 0-5 of the students of rooms 903 and 900, in room 902: 2 tests. Prediction: green and red, near the middle of the board |
+| 3 | The four predictions | They are the other direction of two trades that had given the board of the giver 72 of 72 times. Two outcomes were plausible, so the chance of 1 in 6 is not the right comparison | True. The order of the writing is clean (rule, then test), and the risk was low. The right name is "a replication in the other direction" | A prediction with more risk: a later step, or a board that neither routine starts with |
+| 4 | A block is specific to its routine | 0 of 36 from a wrong giver is a low bar for the middle and the last block. The last block of a wrong giver fails as the removal does (yellow, the spot lost). The middle block of both wrong givers fails in one way (purple at step 3) that is not the routine of the giver. Trades in one room fail too: `r3` to `r4`, and `r3` to `r1` costs 13 | True. Only the first block shows content of the giver | `r3` without layers 6-17 (1 test), and the pair trades of 6.47 for the rate of failure in one room |
+| 5 | The last layers hold the routine and block the note, layer by layer | Layers 20 and 21 were the two worst single layers of 6.34, and then became the rows of 2 and 3 layers. The count of layers is mixed with which layers. Layers 22 and 23 alone do nothing. The second run of 6.39 has 0 with the note with layers 18-23 held still, so there layers 0-17 block the note | True. The trend down is real (two steps of about two widths of the noise). "Layer by layer" and "the same layers" are too strong | `r1` without layers 22-23 and without 18-19, and 20-21 and 19-21 a second time: 4 tests |
+| 6 | The place of a part is a choice; the order is not | Each removal gives 0 in the runs of 6.39, so the rule of control 5 does not single out layers 12-17. "The last block that learned holds the precision of the press" fits as well as "holds the spot". The order has no test | True. Already made softer after the audit | The place of the palm (point 1). The order needs a training with layers 0-5 held still |
+| 7 | The table of 6.46 | It marked three readings with no rule as "Holds" | True. The table is rewritten above | done |
+| 8 | The record of the builds | The brains of the controls have no build command in git | True | Add each recipe and each checksum to the build script. No GPU |
+| 9 | Novelty (from the memory of the agent, no search) | The method is close to "layer swapping" and "model stitching" between fine-tuned copies of one model, and to "task vectors". A reviewer will ask what is new | Not checked. A search of the work of other people comes first | A search by one agent; the result goes into section 7 |
+
+**What stands after the review.**
+
+- A wrong block gives 0 of 36 (six of six). This says that a trained routine does not survive a foreign block. It does
+  not say what the block holds, except for the first block.
+- The first six layers decide the first board, across receivers and rooms (6 brains).
+- In two clear cases the receiver gives the place on the board.
+- In one student the routine falls and the note comes back as last layers are removed.
+
+**What the paper cannot say yet.** "A part moves between robots" beyond the first board. "The parts have a fixed
+order." "The same layers hold the routine and block the note" as a general rule. And that the method is new.
+
+**My read.** Candidate C stays the best candidate, and it is thinner than my messages of today said. The one fact with
+content is the first board. A paper on surgery needs a second fact of the same kind: a later step, or the spot, moved
+with a block and predicted before the test. The record of the place of the palm is the cheapest step to it.
 
 ## 7. Work of other people
 
