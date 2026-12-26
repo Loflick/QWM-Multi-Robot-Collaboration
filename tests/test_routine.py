@@ -1,6 +1,7 @@
 """The judge of the routine: which presses count, what ends an attempt, and when an attempt is whole.
 
 The world here has no MuJoCo model. The judge reads only the travel of the boards, the place of the base, and the palm."""
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -61,7 +62,9 @@ def test_a_board_that_is_not_due_ends_the_attempt():
 def test_a_touch_beside_the_spot_ends_the_attempt():
     w, d = world()
     press(w, d, ORDER[0], beside=TOUCH + 0.01)
-    assert w.at == 0 and w.failed == f"touched {ORDER[0]} 7 cm beside its spot at step 1"
+    assert w.at == 0 and re.fullmatch(rf"touched {ORDER[0]} at [+-]\d+ [+-]\d+, 7 cm beside its spot at step 1", w.failed)
+    left, up = (int(x) for x in re.findall(r"[+-]\d+", w.failed)[:2])   # the place of the palm, cm from the middle
+    assert abs(np.hypot(left - 100 * w.spot[ORDER[0]][0], up - 100 * w.spot[ORDER[0]][1]) - 7) < 1.5
 
 
 def test_a_thirteenth_touch_ends_the_attempt():

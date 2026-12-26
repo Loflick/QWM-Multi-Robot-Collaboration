@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the test brains `mix_902_<tag>.pt` of `WEIGHTS.md` 6.29 to 6.34 again. The files are not kept: each is 3 GB and
-# `mix.py` writes one in about a minute on the CPU from the unchanged brain and the saved students `frozen_902_r1` to `r5`.
+# Build the test brains `mix_902_<tag>.pt` of `WEIGHTS.md` 6.29 to 6.46 again. Each file is 3 GB, and `mix.py` writes one
+# in about a minute on the CPU from the unchanged brain and the saved students. The folder of the students has
+# `frozen_902_r0` to `r5`, `frozen_903_r0`, `frozen_900_r0`, and `still1823_902_r1` and `r2`.
 #
 #   bash mixes_902.sh <unchanged brain> <folder of the students> <out folder> <tag> [<tag> ...]
 #   bash mixes_902.sh                  (lists the tags)
@@ -14,8 +15,16 @@ layers() { local i; for i in $(seq "$1" "$2"); do printf 'layer%02d ' "$i"; done
 except() { local i; for i in $(seq 0 23); do { [ "$i" -lt "$1" ] || [ "$i" -gt "$2" ]; } && printf 'layer%02d ' "$i"; done; }
 REST="embed_tokens state head norm"
 
-# recipe <tag>: print "<base> | <students> | <options of mix.py>". B is the unchanged brain, R<N> is frozen_902_r<N>.
+# block <low|mid|top>: the layer groups of a block.
+block() { case $1 in low) layers 0 5 ;; mid) layers 6 17 ;; top) layers 18 23 ;; esac; }
+
+# recipe <tag>: print "<base> | <students> | <options of mix.py>". B is the unchanged brain, R<N> is frozen_902_r<N>,
+# O903 and O900 are the students of rooms 903 and 900, S<N> is still1823_902_r<N>.
 recipe() {
+  if [[ $1 =~ ^(r[0-5]|o90[03])(low|mid|top)_in_(r[0-5]|o90[03])$ ]]; then   # a trade: the receiver with one block of the giver
+    local giver=${BASH_REMATCH[1]} part=${BASH_REMATCH[2]} receiver=${BASH_REMATCH[3]}
+    echo "${receiver^^} | ${giver^^} | --only $(block "$part")"; return 0
+  fi
   case $1 in
     mean5)          echo "B | R1 R2 R3 R4 R5 |" ;;
     mean5_scale18)  echo "B | R1 R2 R3 R4 R5 | --scale 1.8" ;;
@@ -24,11 +33,12 @@ recipe() {
     r1_drop_head)   echo "B | R1 | --only embed_tokens state $(layers 0 23)" ;;
     r1_drop_l00_23) echo "B | R1 | --only $REST" ;;
     r3_drop_l00_23) echo "B | R3 | --only $REST" ;;
-    r1low_in_r3)    echo "R3 | R1 | --only $(layers 0 5)" ;;
-    r3low_in_r1)    echo "R1 | R3 | --only $(layers 0 5)" ;;
     r[13]_drop_l[0-9][0-9]_[0-9][0-9])   # a block: the student without the change of the layers FIRST to LAST
       local run=${1:1:1} first=$((10#${1:9:2})) last=$((10#${1:12:2}))
       echo "B | R$run | --only $REST $(except $first $last)" ;;
+    still[12]_drop_l[0-9][0-9]_[0-9][0-9])   # a run of 6.39 without the change of the layers FIRST to LAST
+      local run=${1:5:1} first=$((10#${1:13:2})) last=$((10#${1:16:2}))
+      echo "B | S$run | --only $REST $(except $first $last)" ;;
     r1_drop_l[0-9][0-9])                  # one layer
       local one=$((10#${1:9:2}))
       echo "B | R1 | --only $REST $(except $one $one)" ;;
@@ -39,7 +49,12 @@ recipe() {
 TAGS="mean5 mean5_scale18 r1_drop_embed r1_drop_state r1_drop_head r1_drop_l00_23 r1_drop_l00_11 r1_drop_l12_23
 r1_drop_l00_05 r1_drop_l06_11 r1_drop_l12_17 r1_drop_l18_23 r1_drop_l00_17 r1_drop_l06_23 r1_drop_l06_17
 r3_drop_l00_05 r3_drop_l18_23 r3_drop_l00_23 r1low_in_r3 r3low_in_r1
-$(for i in 0 1 2 3 4 5 18 19 20 21 22 23; do printf 'r1_drop_l%02d ' $i; done)"
+$(for i in 0 1 2 3 4 5 18 19 20 21 22 23; do printf 'r1_drop_l%02d ' $i; done)
+r1mid_in_r3 r1top_in_r3 r1low_in_r4 r1mid_in_r4 r1top_in_r4 r1low_in_r0 r1mid_in_r0 r1top_in_r0 r3mid_in_r4
+o903low_in_r3 o903mid_in_r3 o903top_in_r3 o900low_in_r3 o900mid_in_r3 o900top_in_r3 o903mid_in_r4
+r3low_in_o903 r3low_in_o900 o900low_in_o903 o903low_in_o900
+r1_drop_l20_21 r1_drop_l19_21 r1_drop_l02_03 r1_drop_l01_03
+still1_drop_l00_05 still1_drop_l06_11 still1_drop_l12_17 still2_drop_l00_05 still2_drop_l06_11 still2_drop_l12_17"
 
 if [ $# -lt 4 ]; then
   echo "Use: bash mixes_902.sh <unchanged brain> <folder of the students> <out folder> <tag> [<tag> ...]"
@@ -50,7 +65,14 @@ base=$1 students=$2 out=$3; shift 3
 [ -f "$base" ] || { echo "The unchanged brain $base does not exist. Nothing ran."; exit 1; }
 [ -d "$out" ] || { echo "The out folder $out does not exist. Nothing ran. Make the folder and start again."; exit 1; }
 
-path() { [ "$1" = B ] && echo "$base" || echo "$students/frozen_902_r${1#R}.pt"; }
+path() {
+  case $1 in
+    B) echo "$base" ;;
+    R[0-5]) echo "$students/frozen_902_r${1#R}.pt" ;;
+    O90[03]) echo "$students/frozen_${1#O}_r0.pt" ;;
+    S[12]) echo "$students/still1823_902_r${1#S}.pt" ;;
+  esac
+}
 
 for tag in "$@"; do
   line=$(recipe "$tag") || { echo "The tag $tag is not known. The script stops. Start it with no option for the list."; exit 1; }

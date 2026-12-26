@@ -92,11 +92,15 @@ class World:
             color = self.names[i]
             if color == self.last or self.failed:
                 continue
-            miss = np.linalg.norm(self.on_board(color, palm)[:2] - self.spot[color])
+            place = self.on_board(color, palm)[:2]
+            miss = np.linalg.norm(place - self.spot[color])
             if self.at < len(self.order) and color == self.order[self.at] and miss < TOUCH:
                 self.at, self.last = self.at + 1, color
             else:
-                self.failed = f"touched {color} {100 * miss:.0f} cm beside its spot at step {self.at + 1}"
+                # The place comes first: a record keeps 40 characters of this text. With the place (cm to the left and
+                # up of the middle of the board) a reader can tell the spot of this room from the spot of another room.
+                left, up = 100 * place
+                self.failed = f"touched {color} at {left:+.0f} {up:+.0f}, {100 * miss:.0f} cm beside its spot at step {self.at + 1}"
 
     def done(self, d: mujoco.MjData) -> bool:
         return not self.failed and self.at == len(self.order) and np.linalg.norm(d.qpos[:2]) < MAT

@@ -2375,6 +2375,21 @@ order." "The same layers hold the routine and block the note" as a general rule.
 content is the first board. A paper on surgery needs a second fact of the same kind: a later step, or the spot, moved
 with a block and predicted before the test. The record of the place of the palm is the cheapest step to it.
 
+### 6.49 Two steps from the review, with no GPU: the build record of the control brains, and the place of the palm (2026-12-26, 18:27)
+
+**Point 8 of 6.48: the build record.** `mixes_902.sh` now has the recipe of each brain of 6.38 to 6.46: 62 tags.
+`mixes_902.sha256` has 62 checksums. Three of the new brains, built again with the script, have the same bytes as
+the files of the tests (`o900low_in_o903`, `r3mid_in_r4`, `still2_drop_l06_11`). `r1low_in_r3`, built today by the
+script of the controls, has the checksum that the record had from 2026-12-25. The 31 test brains of today stay on the
+disk (93 GB); a deletion waits for the user.
+
+**Point 1 of 6.48: the place of the palm.** The text of a failed touch now has the place of the palm on the board,
+in cm to the left and up of the middle: `touched green at -8 +11, 20 cm beside its spot at step 1`. The place comes
+first, because a record keeps 40 characters. The judge does not change: the same touch counts and the same touch
+fails. `tests/test_routine.py` checks that the place agrees with the miss. With the place a reader can tell the spot
+of the room of the test from the spot of the room of the giver, and from the middle of the board. No test has run
+with it yet.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
