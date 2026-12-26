@@ -2316,8 +2316,8 @@ receiver, and the receiver knows it only for a board of its own routine.
 
 **The question.** 6.43 leaves one point open for candidate C: do two good runs of one room share their parts? `r1`
 gives its middle layers to `r3` (19 of 36) and to the bad run `r4` (14, 16, 13). `r3` gives 0 to `r4`. One giver of
-each kind is no answer. The user has not ordered this test. The goal allows it, it needs no training, and it deletes
-nothing.
+each kind is no answer. The user has not ordered this test. It needs no training and it deletes
+nothing. **It does not run before the user says so**; the script is ready.
 
 **The test.** The four runs of room 902 with 12 or more of 36 alone on starts 2,000,000: `r1` (28), `r2` (15), `r3`
 (25), `r5` (13). Each receiver gets layers 6-17 of each other run: 12 ordered pairs. The pair `r1` to `r3` has a
