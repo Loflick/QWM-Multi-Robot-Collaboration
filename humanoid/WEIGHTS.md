@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-26, 07:10). The sections below have the numbers.**
+**Where the work stands (2026-12-26, 18:12). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -130,6 +130,12 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does a run keep its rate on starts that it did not see? Does plain training hold the routine in room 902? | Five students keep their order on new starts (28, 16, 22, 4, 13 of 36); one test run has a spread of about 4 of 36. Plain training has 0 of 36 alone in two repeats and also loses the note | 6.36 |
 | Can a block of a good run go into another run? | Two good runs trade each of the three blocks (25, 19, 23 of 36 alone). One bad run has its fault in layers 6 to 17 (3 to 14 of 36); the other is not repaired by one block. A traded brain has 25 alone and 18 with the note | 6.38 |
 | Does the note stay when the last six layers do not learn? | Not by the rule. Two runs have 19 of 36 alone; with the note they have 12 and 0 (rule: at least 14). The spot goes into the layers below | 6.39 |
+| Is a block specific to its routine? (reason C of the paper, the decision of the user) | Yes. A block of a student of another room gives 0 of 36 in 6 of 6 tests, where the block of a student of the same room gives 19 to 25 | 6.40, 6.41 |
+| What does a block carry? | Layers 0 to 5 carry which board is first, as a color: four predictions before the test, 144 of 144 attempts. The later layers of the receiver give the place on the board | 6.41, 6.46 |
+| Do two good runs share their parts? | Not shown. One giver works in two receivers; the middle layers of a second good run give 0 in the bad run | 6.43 |
+| Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
+| How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 3, 12, 23, 25, 31 | 6.44 |
+| Where is the spot when the last layers do not learn? | In layers 12 to 17. The place of a part moves; the order of the parts stays | 6.45 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
@@ -2264,6 +2270,47 @@ has support.** The failure is the same failure by kind: the right first board, a
 - **Limit.** Two students, one room, one test for each cell.
 
 **The five controls are complete.** 25 tests, no failed job. The four predictions of 6.41 run now.
+
+### 6.46 Result of the four predictions: the first layers carry the first board, 144 of 144 (2026-12-26, 18:12)
+
+**The test.** The predictions of 6.41, written and pushed before the tests. A student gets layers 0-5 of a student of
+another room and runs alone in its own room. Starts 2,000,000, 36 attempts. No error in a log.
+
+| Receiver, and the room of the test | Giver of layers 0-5 | Predicted first touch | First touch | Distance to the spot of the room of the test |
+|---|---|---|---|---|
+| Student of room 903 (its own first board: green) | `r3`, room 902 | yellow | **yellow, 36 of 36** | median 3 cm; 34 of 36 within 6 cm |
+| Student of room 900 (red) | `r3`, room 902 | yellow | **yellow, 36 of 36** | median 4 cm; 23 of 36 within 6 cm |
+| Student of room 903 (green) | student of room 900 | red | **red, 36 of 36** | median 4 cm; 36 of 36 within 6 cm |
+| Student of room 900 (red) | student of room 903 | green | **green, 36 of 36** | median 1.5 cm; 36 of 36 within 6 cm |
+
+**The rule of 6.41.** Each prediction needs 30 of 36, and the reading needs three of four. Four of four are right, with
+36 of 36 each. No attempt takes the first board of the receiver. With the two tests of 6.41 the count is six trades,
+216 of 216 attempts. **The reading holds: layers 0 to 5 carry which board is first.**
+
+**The second reading (no rule).** The touch is near the spot that the board has in the room of the test: 129 of 144
+within 6 cm. In each case the board is in the routine of the receiver. The one case of 6.41 where the board is not in
+the routine of the receiver (green in room 902) has a miss of 18 to 22 cm. So the place on the board comes from the
+receiver, and the receiver knows it only for a board of its own routine.
+
+**What the five controls and the predictions say together.**
+
+| Statement | State | Evidence |
+|---|---|---|
+| A block is specific to its routine | Holds, wide margin | A block of a student of another room: 0 of 36 in 6 of 6 tests, against 19 to 25 (6.41) |
+| The first layers carry which board is first, as a color | Holds, predicted in advance | 216 of 216 attempts in six trades over three rooms (6.41, here) |
+| The later layers of the receiver give the place on the board | Holds where the receiver knows the board | 129 of 144 within 6 cm; 18 to 22 cm for a board that the receiver does not know |
+| The last layers that learned hold the spot, and the same layers block the note | Holds in one student, layer by layer | Routine 28, 21, 11, 2, 0 and note 3, 12, 23, 25, 31 with 0, 1, 2, 3, 6 layers removed (6.44) |
+| The place of a part is a choice of the training, and the order of the parts is not | Holds in two students | With layers 18-23 held still, layers 12-17 hold the spot (6.45) |
+| Two good runs share their parts | Not shown | `r1` gives each block to `r3` and repairs `r4` (14, 16, 13). The middle layers of `r3` give 0 in `r4` (6.43) |
+| A student keeps the reading of a note | No reading | `r3` reads the note of room 903 (28 of 36) and not of room 902 (4) or room 900 (10). A trade does not change it (6.42) |
+
+**The open points for candidate C, in the order of their weight.**
+
+1. The trades between good runs of one room have one giver that works and one that fails. The trades of each pair
+   of `r1`, `r2`, `r3`, `r5` decide what the paper can say.
+2. Each result is of rooms of the design, with one student for each of rooms 903 and 900.
+3. The test of a part is the first step of the routine. No test yet asks which layers carry steps 2 to 12.
+4. The parts are blocks of six layers of 753 million numbers. A smaller part is not known.
 
 ## 7. Work of other people
 
