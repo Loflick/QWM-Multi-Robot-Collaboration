@@ -2200,6 +2200,39 @@ wide margin (6.41). Part 2, "a block moves between robots", holds for one giver 
 test. The paper cannot say "the runs share their parts" before the trades of more pairs have a result: each of the
 good runs `r1`, `r2`, `r3`, `r5` as a giver to each other, three blocks.
 
+### 6.44 Result of control 4: in the last layers the routine goes and the note comes back, layer by layer (2026-12-26, 16:10)
+
+**The test.** `r1` (28 and 32 of 36 alone; 2 and 3 with the note) with the change of some layers removed. Room 902,
+starts 2,000,000, 36 attempts. No error in a log. The rows with 1 and 6 layers are from 6.32 and 6.34.
+
+| Layers with the change removed | Alone | Right touches alone | With the note |
+|---|---|---|---|
+| None | 28 and 32 | | 2 and 3 |
+| 20 (one layer) | 21 | 332 | 12 |
+| 21 (one layer) | 21 | 289 | 11 |
+| 20-21 | **11** | 185 | **23** |
+| 19-21 | **2** | 68 | **25** |
+| 18-23 (the block) | 0 | 0 | 31 |
+| 2 or 3 (one layer) | 24 and 32 | 342 and 394 | 2 and 7 |
+| 2-3 | **28** | 361 | **3** |
+| 1-3 | **26** | 359 | **6** |
+| 0-5 (the block) | 0, no touch | 0 | 10 |
+
+**By the terms of 6.40.** In the last block two layers break the block (11 is under 12). In the first block three
+layers of six do no harm (26 is above 20).
+
+**Reading.**
+
+- **The last layers: a dose and its effect.** With 0, 1, 2, 3, and 6 layers removed the routine alone goes 28, 21, 11,
+  2, 0, and the brain with the note goes 3, 12, 23, 25, 31. The two numbers move against each other at each step. So
+  the change of layers 19 to 21 does two things at one time: it holds the routine with no note, and it blocks the
+  note. The objection "a small change does no harm" does not fit: the harm grows with each layer. 21 against 28 for
+  one layer was inside the noise; the row of 2 and 3 layers shows that the step is real.
+- **The first layers: half of the block can go.** Without layers 1 to 3 the robot has 26, and without the six layers
+  it touches nothing. So the first board needs some of layers 0, 4, and 5, or any three of the six. This test does
+  not tell these two apart.
+- **Limit.** One student, one room, one test for each row.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
