@@ -2515,3 +2515,49 @@ swing over the rounds for a student of a privileged teacher.
 **Meaning for the plan of 6.15.** The swing of 6.14 is the known problem, not a fault of this recipe alone. The running mean
 has the best evidence, so `--mean` runs before `--fall`. The choice of a round is what the first algorithm of this kind
 asks for, and the signal that `--choose` uses seems to be new.
+
+### 7.6 The trade of layer blocks between trained copies: what other work has (survey of 2026-12-26, 18:31)
+
+One agent searched the work of other people for the method of 6.30 to 6.46. It read abstracts only, on the record of
+arXiv for each paper. I did not check an entry myself. The queries had only general terms. Each line needs a check
+against the full text before it goes into a paper.
+
+**The closest work, by area.**
+
+| Area | Closest papers | What they have | Distance |
+|---|---|---|---|
+| The trade of layers between trained copies of one model | arXiv 2410.01335 (ICLR 2025), 2505.18356, 2605.26735, 2601.22620 | In language models: the layers of an expert for a language replace the first and last layers of an expert for mathematics, with no training, and the result does mathematics in that language. A later paper puts reasoning in the middle layers by the same trade | Close. The same operation. Their two experts hold different skills; our copies hold one kind of skill |
+| Model stitching | arXiv 2106.07682, 2110.14633 | Two networks joined through a trained layer | Related. Our join has no training |
+| The mean of trained copies | arXiv 2203.05482 (model soups), 2205.12411, 2008.11687, 2307.06966 | The mean of copies from one start often works; one paper shows copies of one start with a barrier between them; one paper reports no barrier layer by layer | Close to 6.31 and 6.43. Our mean fails, which goes against the usual result and agrees with the paper on barriers |
+| Task vectors and merges | arXiv 2212.04089, 2306.01708, 2311.03099, 2109.01903 | Add, cut, and mix the change of the weights | Related. A reviewer expects them as comparisons |
+| Which layers a skill needs | arXiv 1902.01996 (reset one layer to its start: some layers are critical), 2302.06600, 2210.11466, 2410.17146 | The reset of a layer as a test; a skill in a small part of the change; the deep layers as the task-specific ones | Close to 6.32 as a method |
+| Robot policies | arXiv 2511.18810 (a direct merge of robot experts has a success near zero), 2512.08333, 2609.33125, 2611.18891 (a merge with the base model brings back language), 2310.01362, 2309.13753, 1609.07088 | Merges of robot policies, and modules that are built to be joined | Close as a field. The agent found no paper that trades blocks of layers between trained robot policies |
+| A note or a prompt moved into the weights | arXiv 2209.15189, 2409.13697 (the model keeps its use of a prompt after the move), 2211.00635 (plain training destroys learning from the context), 2611.11894 (an instruction moved into the weights of a robot policy), 2610.30478 (7.1) | The method of our training as a known method; the loss of the use of the context as a known cost | Close to the recipe and to the first half of 6.32 |
+| A robot policy that stops to follow language | arXiv 2606.23641, 2509.22195, 2505.23705, 2610.06235 | The loss of the instruction after training of the actions | Close to "the training breaks the note" |
+| Where a plan or a first step sits | arXiv 2609.36063, 2610.10178 (the effect of language sits in the early layers of two robot policies), 2406.00877, 2407.15421 | Probes and patches of activations, not trades of weights | Related |
+
+**The judgement of the agent on each of our findings.**
+
+| Our finding | Judgement | Reason |
+|---|---|---|
+| The removal of a block breaks the routine, each block in its way | Partly known | The reset of layers is a method of 2019. New: a routine of many steps, and a failure that differs by block |
+| A block of a copy with another routine gives 0 | Partly known | Direct merges of robot experts fail (2511.18810). The trade of layers works when the two experts hold different skills; here both hold the same kind |
+| The first layers decide the first board, and they take it to another copy | Appears new | No paper found that moves one named decision of a robot policy with a block of layers |
+| Blocks of two runs of one routine trade in some pairs | Partly known | Copies of one start in different basins (2205.12411). New for robots |
+| The mean of five runs loses the routine | Partly known | Against model soups, with the paper on barriers |
+| The training that stores the routine breaks the note, and the removal of the last layers brings the note back | First half known; second half appears new | The agent found no paper that resets the last layers to bring back the use of the context. This rests on about three searches |
+
+**What a reviewer will ask for, from this survey.**
+
+- "How is this different from layer swapping?" The answer must be a result, not a sentence.
+- Comparisons: task vectors, TIES, DARE, and a mix with the base weights in place of a hard reset.
+- The success along the straight line between two runs, and block by block.
+- A reset to random weights beside the reset to the base, and other cuts than 0-5, 6-17, 18-23.
+- More than one run for each routine. One paper (2611.11894) reports that a second run with the same weights changes about a third of paired outcomes.
+
+**Meaning for candidate C.** The operation is known in language models, and the failure of a merge is known for robot
+policies. What no paper has, as far as this survey saw: a part of a trained routine of a robot that goes to another
+robot with a block of layers and changes one decision that a person can name. This is the one fact of 6.48 that has
+content. So the survey and the review point at the same next step: a second decision of this kind (a later step, or
+the spot), predicted before the test.
+
