@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-25, 18:00. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-25, 22:36. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -25,8 +25,10 @@ does the routine with no note?
 | The test has no leak of the note | two reviews of the code, one told to refute | 6.25 |
 | The weights do not show which run is good | 7 students change the same parts by the same amount; two students have a cosine of 0.13 to 0.15 | 6.29 |
 | The mean of the weights of five runs does not keep the routine | 8 of 36 alone, where the five runs have 16.8 in the mean | 6.31 |
-| The routine needs the change of the first and of the last layers (one student) | without layers 0 to 5: 0 of 36, no touch; without layers 18 to 23: 0 of 36, the right first board and a miss of the spot; without layers 12 to 17: 24 of 36 | 6.32 |
-| The change of the last layers breaks the use of the note (one student) | with the note: 2 of 36 for the student, 31 of 36 without the change of layers 18 to 23 | 6.32 |
+| The routine needs the change of the first and of the last layers (two students) | without layers 0 to 5: 0 of 36, no touch; without layers 18 to 23: 0 of 36, the right first board and a miss of the spot; without layers 12 to 17: 24 of 36 | 6.32 |
+| The change of the last layers breaks the use of the note (two students) | with the note: 2 and 4 of 36 for the students, 31 and 30 of 36 without the change of layers 18 to 23 | 6.32, 6.34 |
+| A block of six layers is needed, and no single layer is | one layer removed: 21 to 32 of 36 alone | 6.34 |
+| Two runs can trade their first six layers | 25 and 15 of 36 alone after the trade | 6.34 |
 | Other rooms show the same direction | rooms 903 and 900: 18 and 11 of 36, one run each; room 901 with 3,600 steps: 32 and 23 of 36 | 6.21, 6.22 |
 
 The recipe: the student controls the robot with a share of 0.7 beside the note-reading copy, the exact program
@@ -46,8 +48,8 @@ gives the training goals, the test uses a running mean of the weights. One run h
 - **The rate in other rooms, and the rate of plain training.** Rooms 903, 900, and 901 have one or two runs.
   Plain training has one run in each room. Three more plain runs in room 902 are in the queue.
 - **A repair of the spread.** The mean of the weights of five runs has 8 of 36 alone, where the five runs have
-  16.8 in the mean (6.31). So the mean is no repair: each run has its own solution. The second pass of the test that
-  removes the change block by block runs now (6.32).
+  16.8 in the mean (6.31). So the mean is no repair: each run has its own solution. The test that removes the change
+  block by block shows where the routine is (6.32, 6.34); it does not yet repair the spread.
 
 ## 4. Limits that a reader must know
 

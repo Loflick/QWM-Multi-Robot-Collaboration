@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-25, 16:52). The sections below have the numbers.**
+**Where the work stands (2026-12-25, 22:36). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -126,7 +126,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does the good run of room 902 hold under checks? | Mostly. No leak; 30 of 36 in a new process; 0 of 36 for the unchanged brain with no note; 0 of 36 in other rooms. A third set of starts gives 69 of 108, under the limit of 72 | 6.25, 6.26 |
 | How often does the frozen recipe give a good run in room 902? | In 5 runs of 7 the student has at least 12 of 36 alone (0, 34, 28, 15, 25, 3, 13). The mean is 47%; the note-reading brain has 67% to 75% | 6.27 |
 | Do the weights show which run is good? | No. Seven students of room 902 change the same parts by the same amount (3.1% to 3.2% of the norm); two students have a cosine of 0.13 to 0.15, good or bad. The mean of five runs has 8 of 36 alone: it is no repair of the spread | 6.29, 6.31 |
-| Which parts of the change does the routine need? | One student, block by block: without the change of layers 0 to 5 the robot touches nothing; without layers 18 to 23 it goes to the right first board and misses the hidden spot; layers 12 to 17, the embedding, and the state layer are not needed. The change of layers 18 to 23 is what breaks the use of the note (31 of 36 with the note without it). Pass 2 runs | 6.30, 6.32 |
+| Which parts of the change does the routine need? | One student, block by block: without the change of layers 0 to 5 the robot touches nothing; without layers 18 to 23 it goes to the right first board and misses the hidden spot; layers 12 to 17, the embedding, and the state layer are not needed. The change of layers 18 to 23 is what breaks the use of the note (31 of 36 with the note without it). The pattern holds in a second student; two runs can trade their first six layers (25 and 15 of 36); no single layer is needed | 6.30, 6.32, 6.34 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
@@ -1826,6 +1826,66 @@ The tests of 6.28. Room 902, starts 2,000,000, 36 attempts for each input. No lo
   heading of the robot in the room.** A real robot must get this pose from its own sensors. The paper must say so.
 - **V10.** The student alone has 26 of 36 from starts up to 0.5 m, where it has 28 from starts up to 0.15 m. The
   unchanged brain with the note has 28. The check holds: the routine does not depend on the small starts.
+
+### 6.34 Result of pass 2: the pattern holds in a second run, two runs can trade their first layers, and no single layer is needed (2026-12-25, 22:36)
+
+The 18 brains of 6.32. Room 902, starts 2,000,000, 36 attempts alone and 36 with the note. No log has an error.
+
+**The second student (`frozen_902_r3`: 25 of 36 alone, 4 of 36 with the note).**
+
+| The change that is removed | Alone of 36 | How the attempts alone end | With the note of 36 |
+|---|---|---|---|
+| layers 0 to 5 | 0 | no touch 36 | 11 |
+| layers 18 to 23 | 0 | yellow 31, no touch 4, red 1 | 30 |
+| all 24 layers | 0 | no touch 36 | 25 |
+
+By the rule of 6.32 the pattern holds in the second run: the first layers start the robot, the last layers hold the
+spot, and the change of the last layers breaks the note.
+
+**The trade of the first six layers between two runs.**
+
+| Brain | Alone of 36 | Right touches alone | With the note of 36 |
+|---|---|---|---|
+| `frozen_902_r3` (6.27) | 25 | 363 | 4 |
+| `frozen_902_r3` with layers 0 to 5 of `frozen_902_r1` | 25 | 361 | 18 |
+| `frozen_902_r1` (6.27) | 28 | 382 | 2 |
+| `frozen_902_r1` with layers 0 to 5 of `frozen_902_r3` | 15 | 276 | 0 |
+
+By the rule of 6.32 two runs can trade their first layers: each traded brain has at least 13 alone. One direction has
+no cost (25) and one has a cost (28 to 15). So the start of the robot is, to a large part, one function that two runs
+learn, although the two changes of these layers have a cosine of only 0.08 to 0.18 (6.29). This differs from the mean of
+whole runs, which fails (6.31). One traded brain is also the nearest to a brain that does both: 25 alone and 18 with
+the note. This is one test.
+
+**The first and the last six layers are not enough.** `frozen_902_r1` without the change of layers 6 to 17 has 0 of 36
+alone (white 24, no touch 7, green 3, yellow 2) and 19 of 36 with the note. Layers 6 to 11 alone cost 17 routines and
+layers 12 to 17 alone cost 4 (6.32); both together cost all. Without the middle layers the robot goes to a wrong board.
+
+**One layer removed from `frozen_902_r1` (28 alone, 2 with the note).**
+
+| Layer | 0 | 1 | 2 | 3 | 4 | 5 | 18 | 19 | 20 | 21 | 22 | 23 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Alone of 36 | 27 | 30 | 24 | 32 | 30 | 30 | 28 | 28 | 21 | 21 | 29 | 29 |
+| Right touches alone of 432 | 367 | 387 | 342 | 394 | 387 | 396 | 368 | 372 | 332 | 289 | 372 | 366 |
+| With the note of 36 | 2 | 5 | 2 | 7 | 6 | 3 | 5 | 7 | 12 | 11 | 2 | 0 |
+
+- No single layer carries the routine: each brain has at least 21 of 36. Ten of the twelve are inside the noise of a test
+  (22 or more). Layers 20 and 21 are unclear (21 each).
+- No single layer blocks the note: no brain reaches 14 with the note. Layers 20 and 21 come nearest (12 and 11).
+- So a block of six layers is needed, and no layer of the block is. The function is spread over the layers of a block.
+
+**What passes 1 and 2 say together (two students, one room).**
+
+| Part of the change | What the robot does without it | What it does to the note |
+|---|---|---|
+| layers 0 to 5 | touches nothing | no harm: with this change only, 33 of 36 with the note |
+| layers 6 to 17 | goes to a wrong board | unclear |
+| layers 18 to 23 | goes to the right first board and misses the hidden spot | this change breaks the note |
+| `embed_tokens`, `state` | no clear loss | none |
+| `head` and `norm` | loses 10 routines (one test) | none seen |
+
+**Limits.** Two students of one recipe in one room. Each brain has one test of 36 attempts. The readings "first board"
+and "spot" rest on step 1. A removed block changes the input of each later layer.
 
 ## 7. Work of other people
 
