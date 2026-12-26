@@ -147,8 +147,9 @@ trained copies of one model, which is a known method.
 
 **The next tests, no training, in this order (proposal; none runs before the user says so).**
 
-1. The place of the palm on the board in the record (a change of the record, no change of the test), then the five
-   brains of the first board again. About 1 hour.
+1. Which block holds the place on the board: each of the three blocks from one of two students, with the place of
+   the palm in the record and a rule for three readings (`WEIGHTS.md` 6.50). 4 builds, 10 tests, about 2 hours. This
+   is the test for a second fact with content.
 2. The unchanged brain with only the first block of the students of rooms 903 and 900. 2 tests.
 3. `r3` without layers 6-17, and four tests on the last layers of `r1`. 5 tests.
 4. The pair trades of `WEIGHTS.md` 6.47. 14 tests.

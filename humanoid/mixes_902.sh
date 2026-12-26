@@ -16,12 +16,13 @@ except() { local i; for i in $(seq 0 23); do { [ "$i" -lt "$1" ] || [ "$i" -gt "
 REST="embed_tokens state head norm"
 
 # block <low|mid|top>: the layer groups of a block.
-block() { case $1 in low) layers 0 5 ;; mid) layers 6 17 ;; top) layers 18 23 ;; esac; }
+# `toprest` is the last block with the four small groups, for the design of `WEIGHTS.md` 6.50.
+block() { case $1 in low) layers 0 5 ;; mid) layers 6 17 ;; top) layers 18 23 ;; toprest) layers 18 23; echo "$REST" ;; esac; }
 
 # recipe <tag>: print "<base> | <students> | <options of mix.py>". B is the unchanged brain, R<N> is frozen_902_r<N>,
 # O903 and O900 are the students of rooms 903 and 900, S<N> is still1823_902_r<N>.
 recipe() {
-  if [[ $1 =~ ^(r[0-5]|o90[03])(low|mid|top)_in_(r[0-5]|o90[03])$ ]]; then   # a trade: the receiver with one block of the giver
+  if [[ $1 =~ ^(r[0-5]|o90[03])(low|mid|top|toprest)_in_(r[0-5]|o90[03])$ ]]; then   # a trade: the receiver with one block of the giver
     local giver=${BASH_REMATCH[1]} part=${BASH_REMATCH[2]} receiver=${BASH_REMATCH[3]}
     echo "${receiver^^} | ${giver^^} | --only $(block "$part")"; return 0
   fi
@@ -53,6 +54,7 @@ $(for i in 0 1 2 3 4 5 18 19 20 21 22 23; do printf 'r1_drop_l%02d ' $i; done)
 r1mid_in_r3 r1top_in_r3 r1low_in_r4 r1mid_in_r4 r1top_in_r4 r1low_in_r0 r1mid_in_r0 r1top_in_r0 r3mid_in_r4
 o903low_in_r3 o903mid_in_r3 o903top_in_r3 o900low_in_r3 o900mid_in_r3 o900top_in_r3 o903mid_in_r4
 r3low_in_o903 r3low_in_o900 o900low_in_o903 o903low_in_o900
+r3mid_in_o900 r3top_in_o900 r3toprest_in_o900 o900toprest_in_r3
 r1_drop_l20_21 r1_drop_l19_21 r1_drop_l02_03 r1_drop_l01_03
 still1_drop_l00_05 still1_drop_l06_11 still1_drop_l12_17 still2_drop_l00_05 still2_drop_l06_11 still2_drop_l12_17"
 

@@ -2390,6 +2390,59 @@ fails. `tests/test_routine.py` checks that the place agrees with the miss. With 
 of the room of the test from the spot of the room of the giver, and from the middle of the board. No test has run
 with it yet.
 
+### 6.50 Design: which block holds the place on the board (2026-12-26, 18:33; no result yet, and no run before the user says so)
+
+**Why.** After the review (6.48) one fact has content: the first six layers decide the first board. The claim of
+surgery needs a second fact of this kind. The cheapest one is the place of the touch on the board. The records of today
+give a first idea, read after the result: the touch goes to the spot that the owner of the last block learned. This
+design tests it with rules written first, and with the place of the palm in the record (6.49).
+
+**The material.** Two students: `r3` (room 902, first board yellow) and the student of room 900 (first board red).
+Each routine has yellow and red. The spots of the two rooms are far apart: yellow (+7, -10) cm in room 902 and
+(-9, +4) in room 900, 21.7 cm; red (-10, +1) and (+10, +10), 22.2 cm. A touch counts within 6 cm, so the two spots
+do not mix.
+
+**The brains.** Each block (layers 0-5, 6-17, 18-23) comes from one of the two students: 8 brains. Six exist or are a
+student (the trade of one block in one direction is the trade of two blocks in the other direction). Two are new:
+the student of room 900 with layers 6-17 of `r3`, and with layers 18-23 of `r3`. The groups `embed_tokens`, `state`,
+`head`, and `norm` come from the receiver of the build. In two brains they are not from the owner of the last block.
+Two more brains repair this: the last block and these four groups from one owner. So 4 new builds and 10 tests.
+
+**The test.** A brain with the first block of `r3` runs alone in room 900, where red is due: its touch of yellow is
+a failure, and the record has the place. A brain with the first block of room 900 runs in room 902, where yellow is
+due: its touch of red is a failure with a place. 36 attempts, starts 2,000,000. About 10 minutes for each test.
+
+**Three readings, and what each predicts.** "Top": the place is the spot of the owner of layers 18-23. "Middle": of
+the owner of layers 6-17. "First": of the owner of layers 0-5.
+
+| First, middle, last block from | Board | Top predicts | Middle predicts | First predicts | Known today |
+|---|---|---|---|---|---|
+| 902, 902, 902 (`r3`) | yellow | spot of 902 | spot of 902 | spot of 902 | 16 to 20 cm from the spot of 900 (6.42) |
+| 902, 900, 902 | yellow | spot of 902 | spot of 900 | spot of 902 | in room 902: right touch of yellow (6.41) |
+| 902, 902, 900 | yellow | spot of 900 | spot of 902 | spot of 902 | in room 902: 6 to 17 cm from the spot of 902 |
+| 902, 900, 900 | yellow | spot of 900 | spot of 900 | spot of 902 | 23 of 36 within 6 cm of the spot of 900 (6.46) |
+| 900, 900, 900 (student of 900) | red | spot of 900 | spot of 900 | spot of 900 | no test in room 902 |
+| 900, 902, 900 | red | spot of 900 | spot of 902 | spot of 900 | new brain |
+| 900, 900, 902 | red | spot of 902 | spot of 900 | spot of 900 | new brain |
+| 900, 902, 902 | red | spot of 902 | spot of 902 | spot of 900 | 35 of 36 within 5 cm of the spot of 902 (6.41) |
+
+**The rule, before the run.**
+
+- A brain "follows" an owner if 24 or more of its 36 attempts have the palm within 6 cm of the spot of that owner
+  for the board that it touches.
+- A reading holds if at least 3 of the 4 brains that tell it from each other reading follow its owner. For "top"
+  against "middle" these are the 4 brains where the two blocks have different owners; for "top" against "first" also.
+- If no reading holds, the record says "the place is not held by one block", and it gives the place of each brain:
+  the spot of 902, the spot of 900, the middle of the board, or between.
+- The two brains with the four small groups from the owner of the last block answer one more question: does the
+  place move when these groups change? No rule; the record gives both numbers.
+- The first board itself is a check, not a result: each brain must touch the board of its first block in 30 or more
+  of 36 attempts, or the brain is out of the count.
+
+**What a result gives.** If "top" holds, the paper has a second named part: the first block says which board, and the
+last block says where on it. If no reading holds, candidate C stays with one fact, and the next step is a later step
+of the routine. **Limits.** One pair of students, two boards, the first step only.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
