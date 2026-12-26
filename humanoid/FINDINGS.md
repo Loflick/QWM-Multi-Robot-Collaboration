@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-26, 07:12. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-26, 07:16. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -20,10 +20,10 @@ does the routine with no note?
 | The frozen recipe moves the routine into the weights in most runs | room 902, 7 runs: 0, 3, 13, 15, 25, 28, 34 of 36 alone; 5 of 7 runs have at least 12 | 6.27 |
 | The unchanged brain with no note does nothing | 0 of 36, 0 touches | 6.26 |
 | The best students are level with the note-reading brain | 34 and 28 of 36 against 24 and 27 of 36 | 6.26, 6.27 |
-| The good student holds on other starts | 30 of 36 in a new process; 69 of 108 on a third set of starts | 6.26 |
+| The good student does most routines on other starts, under the written limit | 30 of 36 in a new process; 69 of 108 on a third set of starts, where the limit of the check is 72 | 6.26 |
 | The weights hold the routine of one room | in rooms 903 and 900: 0 of 36, each attempt starts with the first board of room 902 | 6.26 |
 | The test has no leak of the note | two reviews of the code, one told to refute | 6.25 |
-| The weights do not show which run is good | 7 students change the same parts by the same amount; two students have a cosine of 0.13 to 0.15 | 6.29 |
+| The weights do not show which run is good | the six students of 1,800 steps change the same parts by 3.1% to 3.2% (the student of 3,600 steps by 4.4%); two students have a cosine of 0.13 to 0.15 | 6.29 |
 | The mean of the weights of five runs does not keep the routine | 8 of 36 alone, where the five runs have 16.8 in the mean | 6.31 |
 | The routine needs the change of the first and of the last layers (two students) | without layers 0 to 5: 0 of 36, no touch; without layers 18 to 23: 0 of 36, the right first board and a miss of the spot; without layers 12 to 17: 24 of 36 | 6.32 |
 | The change of the last layers breaks the use of the note (two students) | with the note: 2 and 4 of 36 for the students, 31 and 30 of 36 without the change of layers 18 to 23 | 6.32, 6.34 |
@@ -38,22 +38,23 @@ does the routine with no note?
 
 The recipe: the student controls the robot with a share of 0.7 beside the note-reading copy, the exact program
 gives the training goals, the test uses a running mean of the weights. One run has 1,800 steps. It needs about
-35 minutes on one GPU and no time of a person.
+1 hour on one GPU with its tests (12 minutes of training steps and the attempts of the student) and no time of a
+person.
 
 ## 3. What is not established
 
 - **A reliable recipe.** One set of options gives 0 of 36 and 34 of 36. The mean of 7 runs is 47%. The
-  note-reading brain has 67% to 75%.
+  note-reading brain has 67% to 81% (24, 27, 27, and 29 of 36 on the same starts).
 - **A student above the note.** No run is above the note-reading brain on a large test.
 - **A gain in speed or cost.** No measure yet compares the weights with something slower. The note alone
   already works and needs no training.
 - **More than one routine in one set of weights.** Each student holds one room.
 - **A robot that keeps the note.** With the note the students have 0 to 6 of 36. A traded brain has 25 alone
   and 18 with the note (6.38); a training with the last layers held still has 19 alone and 12 or 0 with the note
-  (6.39). No training run passes the rule. The speech check loses 2 to 7
+  (6.39). No training run passes the rule. The speech check loses 1 to 7
   of 36.
 - **The rate in other rooms, and the rate of plain training.** Rooms 903, 900, and 901 have one or two runs.
-  Plain training has one run in rooms 903 and 900 (0 of 36 alone each) and three in room 902 (0, 0, and 1 of 36).
+  Plain training has one run in rooms 903 and 900 (0 of 36 alone each) and four in room 902 (0, 0, 0, and 1 of 36).
 - **A repair of the spread.** The mean of the weights of five runs has 8 of 36 alone, where the five runs have
   16.8 in the mean (6.31). So the mean is no repair: each run has its own solution. The test that removes the change
   block by block shows where the routine is (6.32, 6.34); it does not yet repair the spread.
@@ -61,16 +62,17 @@ gives the training goals, the test uses a running mean of the weights. One run h
 ## 4. Limits that a reader must know
 
 - The state input has the true pose of the robot in the room, and each brain needs it. With no pose the
-  student has 3 of 36 alone and the brain with the note has 0 of 36 (6.33). Starts up to 0.5 m from the
+  student has 3 of 36 alone and the brain with the note has 0 of 36 (6.33). Starts up to 0.5 m on each axis from the
   middle cost little: 26 of 36 alone (6.33).
 - The words "Step N" and "Touched" in the input come from the judge.
 - The training goals come from a program that reads the true state of the simulator.
 - The notes are exact notes, not notes from a real lesson.
-- A start is a small change: any heading, at most 0.15 m from the middle.
+- A start is a small change: any heading, at most 0.15 m on each axis from the middle.
 - A press by any body part counts when the right palm is within 6 cm of the spot.
-- One more touch after the twelfth right touch is a failure. Two students lose most of their routines to this.
+- One more touch after the twelfth right touch is a failure. One student loses 12 of its 16 attempts with all 12 right touches to this, and a second student loses some.
 
-The checks V8 to V11 of `WEIGHTS.md` 6.25 test the first, second, and fifth limit. They are open.
+The checks V8 to V11 of `WEIGHTS.md` 6.25 test the first, second, and fifth limit. V8 and V10 have results (6.33), V9 is
+closed by argument (6.28), and V11 is open.
 
 ## 5. My read
 
@@ -84,7 +86,7 @@ The checks V8 to V11 of `WEIGHTS.md` 6.25 test the first, second, and fifth limi
 - The closest work of other people (arXiv 2610.30478, numbers checked against its text on 2026-12-25,
   `WEIGHTS.md` 7.1) distils a memory into an adapter: the adapter has 26% where retrieval has 49%, and it is
   1 point above an adapter with no memory content. Here the weights reach 47% of whole routines in the mean
-  run, where the note gives 67% to 75% and no note gives 0%. This contrast is the possible claim. It is
+  run, where the note gives 67% to 81% and no note gives 0%. This contrast is the possible claim. It is
   smaller than "+1 against +34" says, and that paper has no closed-loop control.
 - Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
   a measure where the weights win.

@@ -1,6 +1,6 @@
 # The narrative of the weight work, link by link
 
-State of 2026-12-26, 07:12. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
+State of 2026-12-26, 07:16. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
 `WEIGHTS.md` has the numbers and the methods. Each proposal here is mine; the authors decide.
 
 ## 1. The narrative in five sentences
@@ -8,7 +8,7 @@ State of 2026-12-26, 07:12. This page is a draft for the talk of the authors. `F
 1. A person teaches a humanoid a 12-step routine by speech, and the robot writes a note (`LESSONS.md`).
 2. With the note in its input the robot does the routine. With no note it does nothing.
 3. A recipe moves the note into the weights with no time of a person: the robot then does the routine with no note.
-   Plain training on the same data does not do this.
+   Plain training on the rehearsal attempts does not do this. The two are not at equal data (section 7, point 1).
 4. The routine sits in blocks of layers with different work, and two trained robots can trade these blocks.
 5. Open: what the weights give that the note does not. This is the reason of the paper, and it has no result yet.
 
@@ -20,8 +20,8 @@ State of 2026-12-26, 07:12. This page is a draft for the talk of the authors. `F
 | The recipe is usable | 5 of 7 runs have at least 12 of 36 (6.27). Five runs keep their order on new starts (6.36) | One set of options gives 0 and 34 of 36 | A selection step as a fixed part of the recipe: train three, test on one set of starts, keep the best, report on another set. The held-out rooms above measure it | in the 25 hours |
 | The memory is the source of the goals | The goal of each moment is the command of a program that reads the note (6.9) | The program also reads the true state of the simulator. A reader can ask why the program does not control the robot | A statement of the limit in the paper, or goals from the note-reading brain with a way out of a stop (6.7 shows why this failed) | a decision; a new method costs days |
 | The routine sits in blocks with different work | Two students: layers 0 to 5 start the robot, layers 18 to 23 hold the spot, no single layer is needed (6.32, 6.34) | One room. And the place is a choice of the training: with layers 18 to 23 held still the spot goes into the layers below (6.39) | The removal of blocks in a second room, and in one run of 6.39 | about 4 hours, no training |
-| Good runs trade blocks, and a block shows the fault of a bad run | Trades with 25, 19, 23 of 36 alone. One bad run goes from 3 to 14 with the middle layers of a good run (6.38) | One pair of good runs, one giver, one test for each brain. The second bad run has no repair | The trades with three other pairs of good runs, in both directions, each test two times | about 6 hours, no training |
-| The weights keep the routine and the note together | A traded brain has 25 alone and 18 with the note (6.38). One run of 6.39 has 19 and 12 | The other run of 6.39 has 19 and 0. No rule passes in a training run | The trades above measure it with no training. If it holds: one brain that holds routine A in the weights and does routine B from a note | 6 hours, then about 1 day |
+| Good runs trade blocks, and a block shows the fault of a bad run | Trades with 25, 19, 23 of 36 alone. One bad run goes from 3 to 14 with the middle layers of a good run (6.38) | One pair of good runs, one giver, one test for each brain. The second bad run has no repair | The trades with three other pairs of good runs, in both directions, each test two times | 36 tests, about 11 hours, no training |
+| The weights keep the routine and the note together | A traded brain has 25 alone and 18 with the note (6.38). One run of 6.39 has 19 and 12 | The note of the test is the note of the routine that the weights hold, so the test shows only that the note does not break the brain. The other run of 6.39 has 19 and 0. No rule passes in a training run | The trades above measure it with no training. If it holds: one brain that holds routine A in the weights and does routine B from a note | 6 hours, then about 1 day |
 | The weights give a gain | none | The note alone works and needs no training | See section 3 | |
 
 ## 3. The reason of the paper: three candidates
@@ -29,7 +29,7 @@ State of 2026-12-26, 07:12. This page is a draft for the talk of the authors. `F
 | Candidate | What the paper says | What is needed | State |
 |---|---|---|---|
 | A. Keep and learn | The robot moves old lessons into its weights and still learns a new lesson by speech | One brain: routine A alone, routine B with a note; then B into the weights too | Mixed evidence (6.38 for, 6.39 against). The next test has no training |
-| B. Faster than plain training | The memory as teacher needs N times fewer steps than plain training, or plain training never arrives | Plain training with 3 and 10 times the steps in one room | Not run. About 4 GPU hours |
+| B. Faster than plain training | The memory as teacher needs N times fewer steps than plain training, or plain training never arrives | Plain training with 3 and 10 times the steps in one room | Not run. About 9 GPU hours for 3 and 10 times the steps |
 | C. Surgery in the weight space | A trained routine has parts. A part moves between robots, and a part shows where a bad run fails | The trades of section 2 with more pairs | One pair so far |
 
 My lean: C is the result that this week found, and it is the closest to the idea of the goal ("change specific
@@ -51,12 +51,12 @@ test of C first, because the same test also measures A.
 
 | Machine | Work | Why there |
 |---|---|---|
-| This machine | The trades with more pairs (6 hours). Then candidate B (4 hours). Then the first test of candidate A | Each needs the saved students, which are on this disk |
+| This machine | The donor controls of section 7 (about 2 hours). The trades with more pairs (36 tests, about 11 hours). Then candidate B (about 9 hours). Then the first test of candidate A | Each needs the saved students, which are on this disk |
 | The machine of Logan | The held-out rooms: the frozen recipe and plain training, five rooms, three runs each (about 25 hours) | The batch needs no file of this week. It is long and it has one fixed command |
 
 Before the batch, the second machine needs the setup of `STACK.md` section 6 and three folders that are not in git:
 the controller (1.9 GB), the base model (1.7 GB), and the brain of practice 9 (3.4 GB). The first job there is a
-check of equal numbers: the brain of practice 9 with the note in room 902 must give 24 to 28 of 36.
+check of equal numbers: the brain of practice 9 with the note in room 902 must give 24 to 29 of 36 (the four runs on these starts give 24, 27, 27, and 29).
 
 ## 6. What the authors decide
 
@@ -64,3 +64,27 @@ check of equal numbers: the brain of practice 9 with the note in room 902 must g
 2. The five test rooms, and the moment from which the recipe does not change.
 3. Is the selection step a part of the recipe?
 4. Does the paper state the true state of the simulator as a limit, or must a method without it come first?
+
+## 7. Review of this page by two agents (2026-12-26)
+
+One agent checked each number of this page and of `FINDINGS.md` against the test records: about 130 numbers agree, and
+10 lines were wrong or loose. Each is corrected. One agent had the order to refute this page. I checked its points
+against the record and I accept those below. They are in the order of their weight.
+
+| # | Claim under attack | Objection | Control that answers it | Cost |
+|---|---|---|---|---|
+| 1 | The recipe against plain training | The two are not at equal data. The recipe has 60 more attempts with shared control, and its goals come from the program, where plain training has the outputs of the note-reading brain. One run with the goals of the program on the states of the teacher has 6, then 10 of 36 (6.10) | The goals of the program on the states of the teacher at equal attempts, three repeats. And the recipe with a share of 1.0, where the note-reading brain never drives | about 6 training runs of 1 hour |
+| 2 | A traded brain keeps a part of the note | The note of the test names the routine that the weights hold. A brain with layers 12 to 17 removed has the same picture (24 alone, 13 with the note), and so have two brains with one layer removed. A student with the note of another room has 0 of 36 (6.26) | The traded brains in rooms 903 and 900 with the notes of those rooms | no training, about 1 hour |
+| 3 | Two good runs trade each block | One pair, one giver. No giver of equal size and wrong content has a test. The trade in the other direction costs 13 of 36 | The same blocks in `r3` from a student of another room (`frozen_903_r0`, `frozen_900_r0`) and from a random change with the norm of each tensor | no training, about 2 hours |
+| 4 | One bad run has its fault in the middle layers | 14 of 36 is the limit of the rule, from one test. Layers 6 to 17 are half of the text layers | The test two more times, and `r4` with the middle layers of `r3` and of a student of another room | no training, about 1 hour |
+| 5 | Layers 18 to 23 hold the spot | The reading uses the first step, in one room. The place moves when these layers do not learn (6.39) | The removal of blocks on the two runs of 6.39 | no training, about 2 hours |
+| 6 | No single layer is needed | With 36 attempts, 21 and 28 of 36 are not apart. The test does not tell "the work is spread" from "a small change does no harm" | Remove 1, 2, 3, and 6 layers of one block, and scale the change of the block by 5/6 and 1/2 | no training, about 2 hours |
+| 7 | The words of the summary pages | Some lines read a result more kindly than its rule: 69 of 108 is under its limit of 72; the rule of 6.5 says "no signal yet"; "28, 15, 25" are three of seven runs | Corrected in `FINDINGS.md`. Each rule result is given as the rule states it | done |
+| 8 | "A person teaches by speech" | The weight work uses exact notes, not notes of a real lesson | The recipe with the notes of real lessons, three runs | about 3 hours |
+
+The verdict of the refuting agent: candidate C stands best, because a removed block gives 0 and a traded block gives 25,
+far outside the spread of the test, and each block fails in its own way. Candidate A is the weakest. Control 3 decides
+C: if the blocks of a student of another room also give 13 or more of 36, C falls. Control 2 decides A.
+
+The controls 2 to 6 need no training and about 8 hours together. They are the first work after the pause, if the
+authors agree.
