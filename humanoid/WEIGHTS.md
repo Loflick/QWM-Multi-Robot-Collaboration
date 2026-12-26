@@ -2062,6 +2062,31 @@ second run here). Two repeats and one trade do not decide this.
 **The queue is empty.** The user ordered a pause at this point for a talk about the results (2026-12-26). No GPU job
 runs.
 
+### 6.40 Decision of the user on the reason of the paper, and the rules of five controls (2026-12-26, 11:53; no result yet)
+
+**The decision (the user, 2026-12-26).** The paper leads with candidate C of `NARRATIVE.md` section 3: surgery in the
+weight space. Candidate B (faster than plain training) is support. Candidate A (keep and learn) enters only if its
+result is clear. The user ordered the five controls below before a message goes to Logan. This lifts the pause of 6.39
+for these controls only.
+
+**The run.** One GPU job at a time. No control trains. Each test is `elsewhere.py` with 36 attempts alone and 36 with
+the note, on starts 2,000,000. Room 902, where the text names no other room. The noise of one test is about 5 of 36
+(6.36). I write each rule here before the first result.
+
+| Control | Brains | The number that counts | Rule |
+|---|---|---|---|
+| 1. A giver with the wrong content (decides C) | `r3` with layers 0-5, 6-17, or 18-23 of the student of room 903 (`frozen_903_r0`), and the same with the student of room 900: six brains | Whole routines alone. The right giver `r1` has 25, 19, and 23 (6.34, 6.38) | A block is specific to the routine if each wrong giver has 12 or fewer. A block is not specific if a wrong giver has 13 or more. C stands if at least two of the three blocks are specific. C falls if two or more blocks are not specific |
+| 2. Does a traded brain read a note (decides A) | `r3` with layers 0-5 of `r1`, and `r3` with layers 6-17 of `r1`, in rooms 903 and 900 with the notes of those rooms. `r3` with no trade is the comparison | Whole routines with the note. The unchanged brain has 31 and 34 of 36 (6.21). A student of room 902 has 0 and 0 (6.26) | A traded brain reads a note if it has 16 or more in room 903 and 17 or more in room 900, and `r3` alone does not. It does not read a note if it has 5 or fewer in each room. All other results give no reading, and A stays out of the paper |
+| 3. The repair of the bad run | `r4` with layers 6-17 of `r1`, two more tests (the first has 14). `r4` with layers 6-17 of `r3`. `r4` with layers 6-17 of the student of room 903 | Whole routines alone. `r4` has 3 and 4 | The repair holds if the mean of the three tests is 12 or more and no test is under 9. A second good giver repairs if it has 12 or more. The repair is specific to the routine if the wrong giver has 8 or fewer. If the wrong giver has 12 or more, a trained middle of any content repairs the run |
+| 4. How many layers a block can lose | `r1` with the change removed in layers 20-21, 19-21, 2-3, and 1-3 | Whole routines alone. `r1` has 28 and 32. One layer removed: 21 to 28. The block removed: 0 | No rule of pass or fail. A size "does no harm" at 20 or more, and "breaks the block" at 12 or fewer. The record gives the curve from 1 to 6 layers |
+| 5. Where the routine sits when the last layers did not learn | The two runs of 6.39 with the change removed in layers 0-5, 6-11, or 12-17: six brains | Whole routines alone. Each run has 19. `r1` keeps 24 with layers 12-17 removed (6.34) | "The spot moves down" has support if the removal of layers 12-17 gives 9 or fewer in both runs. It has no support if either run keeps 14 or more. The record gives each block |
+
+**Not in this run.** The random change with the norm of each tensor (the second half of control 3 of the review), the
+scale of a block by 5/6 and 1/2, and the trades with more pairs. Each needs new code or a longer run.
+
+**The limits stay.** The rooms 900 to 908 are rooms of the design. One pair of good runs and one bad run are the
+material. A result here is a result of the design, not a number of the paper.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
