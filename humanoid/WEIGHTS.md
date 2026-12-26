@@ -1968,6 +1968,28 @@ and 2, the same starts as the students. Repeat 3 runs now.
   Each training of all layers on this routine breaks the use of the note, with or without the routine in the weights.
   This fits 6.32: the change of the last six layers is what breaks the note.
 
+### 6.37 The test brains of room 902 are deleted and can be built again (2026-12-26, 01:27)
+
+The 32 files `mix_902_<tag>.pt` of 6.29 to 6.34 took 90 GB on a disk that was 94% full. The user ordered the deletion
+on 2026-12-26, with the condition that each file is documented and can be built again.
+
+- `humanoid/mixes_902.sh` holds the recipe of each of the 32 files: the base brain, the students, and the options of
+  `mix.py`. With no option it lists the tags. A build takes about 16 seconds on the CPU.
+- `humanoid/mixes_902.sha256` holds the SHA-256 of each file before the deletion. `mix.py` is deterministic: a new
+  build has the same bytes.
+- The check before the deletion was complete for 31 of 32 files: a new build of each has the SHA-256 of the record.
+  `mix_902_mean5.pt` has no new build, because the mean of five students needs 21 GB of main memory and a training
+  ran. It differs from `mix_902_mean5_scale18.pt`, which has a new build, only in `--scale`.
+- The sources stay: the unchanged brain of practice 9 and the saved students `frozen_902_r1` to `r5`. The records of
+  each test (`*.jsonl`) stay. The four files `mix_900_*.pt` of 6.14 stay; the queue of room 900 still needs them.
+
+To build one file again and check it:
+
+```
+PYTHON=<python with torch> bash humanoid/mixes_902.sh <unchanged brain> <folder of the students> <out folder> r1_drop_l18_23
+(cd <out folder> && sha256sum -c --ignore-missing <repository>/humanoid/mixes_902.sha256)
+```
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

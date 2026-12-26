@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Build the test brains `mix_902_<tag>.pt` of `WEIGHTS.md` 6.29 to 6.34 again. The files are not kept: each is 3 GB and
+# `mix.py` writes one in about a minute on the CPU from the unchanged brain and the saved students `frozen_902_r1` to `r5`.
+#
+#   bash mixes_902.sh <unchanged brain> <folder of the students> <out folder> <tag> [<tag> ...]
+#   bash mixes_902.sh                  (lists the tags)
+#
+# The script skips a file that exists. It stops at the first build that fails.
+set -u
+PY=${PYTHON:-python}
+HERE=$(cd "$(dirname "$0")" && pwd)
+
+layers() { local i; for i in $(seq "$1" "$2"); do printf 'layer%02d ' "$i"; done; }
+except() { local i; for i in $(seq 0 23); do { [ "$i" -lt "$1" ] || [ "$i" -gt "$2" ]; } && printf 'layer%02d ' "$i"; done; }
+REST="embed_tokens state head norm"
+
+# recipe <tag>: print "<base> | <students> | <options of mix.py>". B is the unchanged brain, R<N> is frozen_902_r<N>.
+recipe() {
+  case $1 in
+    mean5)          echo "B | R1 R2 R3 R4 R5 |" ;;
+    mean5_scale18)  echo "B | R1 R2 R3 R4 R5 | --scale 1.8" ;;
+    r1_drop_embed)  echo "B | R1 | --only state head norm $(layers 0 23)" ;;
+    r1_drop_state)  echo "B | R1 | --only embed_tokens head norm $(layers 0 23)" ;;
+    r1_drop_head)   echo "B | R1 | --only embed_tokens state $(layers 0 23)" ;;
+    r1_drop_l00_23) echo "B | R1 | --only $REST" ;;
+    r3_drop_l00_23) echo "B | R3 | --only $REST" ;;
+    r1low_in_r3)    echo "R3 | R1 | --only $(layers 0 5)" ;;
+    r3low_in_r1)    echo "R1 | R3 | --only $(layers 0 5)" ;;
+    r[13]_drop_l[0-9][0-9]_[0-9][0-9])   # a block: the student without the change of the layers FIRST to LAST
+      local run=${1:1:1} first=$((10#${1:9:2})) last=$((10#${1:12:2}))
+      echo "B | R$run | --only $REST $(except $first $last)" ;;
+    r1_drop_l[0-9][0-9])                  # one layer
+      local one=$((10#${1:9:2}))
+      echo "B | R1 | --only $REST $(except $one $one)" ;;
+    *) return 1 ;;
+  esac
+}
+
+TAGS="mean5 mean5_scale18 r1_drop_embed r1_drop_state r1_drop_head r1_drop_l00_23 r1_drop_l00_11 r1_drop_l12_23
+r1_drop_l00_05 r1_drop_l06_11 r1_drop_l12_17 r1_drop_l18_23 r1_drop_l00_17 r1_drop_l06_23 r1_drop_l06_17
+r3_drop_l00_05 r3_drop_l18_23 r3_drop_l00_23 r1low_in_r3 r3low_in_r1
+$(for i in 0 1 2 3 4 5 18 19 20 21 22 23; do printf 'r1_drop_l%02d ' $i; done)"
+
+if [ $# -lt 4 ]; then
+  echo "Use: bash mixes_902.sh <unchanged brain> <folder of the students> <out folder> <tag> [<tag> ...]"
+  echo "Tags:"; echo "$TAGS" | tr ' ' '\n' | sed '/^$/d; s/^/  /'
+  exit 2
+fi
+base=$1 students=$2 out=$3; shift 3
+[ -f "$base" ] || { echo "The unchanged brain $base does not exist. Nothing ran."; exit 1; }
+[ -d "$out" ] || { echo "The out folder $out does not exist. Nothing ran. Make the folder and start again."; exit 1; }
+
+path() { [ "$1" = B ] && echo "$base" || echo "$students/frozen_902_r${1#R}.pt"; }
+
+for tag in "$@"; do
+  line=$(recipe "$tag") || { echo "The tag $tag is not known. The script stops. Start it with no option for the list."; exit 1; }
+  IFS='|' read -r from runs options <<< "$line"
+  file=$out/mix_902_$tag.pt
+  [ -e "$file" ] && { echo "skip $tag: $file exists"; continue; }
+  sources=""
+  for name in $from $runs; do
+    [ -f "$(path "$name")" ] || { echo "The source $(path "$name") of $tag does not exist. The script stops."; exit 1; }
+  done
+  for name in $runs; do sources="$sources $(path "$name")"; done
+  # shellcheck disable=SC2086  # the options and the sources are lists of words
+  (cd "$HERE" && CUDA_VISIBLE_DEVICES= "$PY" mix.py --load "$(path $from)" --weights $sources $options --out "$file") \
+    || { echo "The build of $tag failed. The script stops. Read the message of mix.py above."; exit 1; }
+  echo "built $file"
+done
