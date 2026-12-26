@@ -2110,7 +2110,7 @@ The routines start: room 902 yellow, red, white; room 903 green, blue, purple; r
 |---|---|---|
 | Layers 0-5 of room 903 | 36 of 36 touch **green** first, 18 to 22 cm beside the spot of green in room 902 | Green is the first board of room 903. The routine of room 902 has no green |
 | Layers 0-5 of room 900 | 36 of 36 touch **red** first, 1 to 5 cm beside the spot of red in room 902 | Red is the first board of room 900. Red is step 2 of room 902, and `r3` knows its spot |
-| Layers 6-17 of each room | Yellow and red are right. Then most attempts touch purple, 0 to 5 cm beside its spot; white is due | The first two steps hold. The order breaks at step 3 |
+| Layers 6-17 of each room | Yellow and red are right. Then 25 and 17 of 36 attempts touch purple, 0 to 5 cm beside its spot; white is due | The first two steps hold. The order breaks at step 3 |
 | Layers 18-23 of each room | 71 of 72 touch yellow, the right board, 12 to 17 cm beside its spot | The board is right and the spot is lost, as with these layers removed (6.32) |
 
 - **The first layers carry "which board is first" of the routine of their own room.** Two givers, two rooms, 72 of 72
