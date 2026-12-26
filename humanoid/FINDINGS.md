@@ -30,7 +30,7 @@ does the routine with no note?
 | A block of six layers is needed, and no single layer is | one layer removed: 21 to 32 of 36 alone | 6.34 |
 | Two runs can trade their first six layers | 25 and 15 of 36 alone after the trade | 6.34 |
 | A run keeps its rate on starts that it did not see | Five students: 28, 15, 25, 3, 13 of 36 on one set of starts and 28, 16, 22, 4, 13 on another; the same order | 6.36 |
-| Plain training loses the note too | Two plain runs in room 902: 0 of 36 alone and 2 of 36 with the note | 6.36 |
+| Plain training loses the note too | Three plain runs in room 902: 0, 0, and 1 of 36 alone; 2, 2, and 7 of 36 with the note | 6.36 |
 | Other rooms show the same direction | rooms 903 and 900: 18 and 11 of 36, one run each; room 901 with 3,600 steps: 32 and 23 of 36 | 6.21, 6.22 |
 
 The recipe: the student controls the robot with a share of 0.7 beside the note-reading copy, the exact program
@@ -48,7 +48,7 @@ gives the training goals, the test uses a running mean of the weights. One run h
 - **A robot that keeps the note.** With the note the students have 0 to 6 of 36. The speech check loses 2 to 7
   of 36.
 - **The rate in other rooms, and the rate of plain training.** Rooms 903, 900, and 901 have one or two runs.
-  Plain training has one run in rooms 903 and 900 and two in room 902 (0 of 36 alone each); a third run in room 902 runs now.
+  Plain training has one run in rooms 903 and 900 (0 of 36 alone each) and three in room 902 (0, 0, and 1 of 36).
 - **A repair of the spread.** The mean of the weights of five runs has 8 of 36 alone, where the five runs have
   16.8 in the mean (6.31). So the mean is no repair: each run has its own solution. The test that removes the change
   block by block shows where the routine is (6.32, 6.34); it does not yet repair the spread.

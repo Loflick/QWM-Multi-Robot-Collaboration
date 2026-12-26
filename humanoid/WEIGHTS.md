@@ -1954,17 +1954,18 @@ training). Then pass 3, then the two runs of question B. One GPU job at a time, 
   step is a question for the authors (`FINDINGS.md` section 6).
 
 **Plain training in room 902.** The comparison of 6.20 (`--policy teacher --no-start`, the same 1,800 steps), repeats 1
-and 2, the same starts as the students. Repeat 3 runs now.
+to 3, the same starts as the students. Repeat 3 ends at 01:53.
 
 | Run | Alone | Right touches alone, of 432 | With the note | Speech check |
 |---|---|---|---|---|
 | `plain_902_r1` | 0 of 36 | 84 | 2 of 36 | 28 of 36 |
 | `plain_902_r2` | 0 of 36 | 57 | 2 of 36 | 30 of 36 |
-| the recipe, same repeats (6.27) | 28 and 15 | | 2 and 0 | |
+| `plain_902_r3` | 1 of 36 | 157 | 7 of 36 | 25 of 36 |
+| the recipe, same repeats (6.27) | 28, 15, and 25 | | 2, 0, and 4 | |
 
-- Plain training gives no whole routine alone in room 902, as in each other room (6.23). It ends with no touch in 13
-  and 26 of 36 attempts. Part 2 of the rule of 6.5 (plain training under half of the recipe) holds in these two repeats.
-- Plain training also loses the note (2 of 36 with the note). The loss of the note is thus no property of the recipe.
+- Plain training gives 0, 0, and 1 whole routines alone in room 902, as in each other room (6.23). Part 2 of the rule
+  of 6.5 (plain training under half of the recipe) holds in each of the three repeats.
+- Plain training also loses the note (2, 2, and 7 of 36 with the note). The loss of the note is thus no property of the recipe.
   Each training of all layers on this routine breaks the use of the note, with or without the routine in the weights.
   This fits 6.32: the change of the last six layers is what breaks the note.
 
