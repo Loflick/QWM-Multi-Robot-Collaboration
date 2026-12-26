@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-26, 07:16. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-26, 18:13. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -29,8 +29,13 @@ does the routine with no note?
 | The change of the last layers breaks the use of the note (two students) | with the note: 2 and 4 of 36 for the students, 31 and 30 of 36 without the change of layers 18 to 23 | 6.32, 6.34 |
 | A block of six layers is needed, and no single layer is | one layer removed: 21 to 32 of 36 alone | 6.34 |
 | Two good runs can trade each block of layers | 25, 19, and 23 of 36 alone after a trade of layers 0 to 5, 6 to 17, and 18 to 23 | 6.34, 6.38 |
-| One bad run has its fault in the middle layers | With layers 6 to 17 of a good run it has 14 of 36 alone, where it has 3. A second bad run is not repaired by one block | 6.38 |
-| A traded brain does the routine alone and keeps a part of the note | 25 alone and 18 with the note, with no training step; one pair of runs, one test | 6.38 |
+| One good run repairs one bad run with its middle layers, and a second good run does not | With layers 6 to 17 of `r1` the bad run has 14, 16, and 13 of 36 alone, where it has 3. With layers 6 to 17 of `r3` it has 0. A second bad run is not repaired by one block | 6.38, 6.43 |
+| A block is specific to its routine | A block of a student of another room gives 0 of 36 alone in 6 of 6 tests, where the block of a student of the same room gives 19 to 25 | 6.41 |
+| The first layers carry which board is first | Six trades over three rooms: 216 of 216 attempts start with the first board of the giver. Four of the six were predicted before the test | 6.41, 6.46 |
+| The receiver gives the place on the board | 129 of 144 touches within 6 cm of the spot of the room of the test | 6.46 |
+| The last layers hold the routine and block the note, layer by layer | With 0, 1, 2, 3, 6 layers removed: 28, 21, 11, 2, 0 of 36 alone and 3, 12, 23, 25, 31 with the note (one student) | 6.44 |
+| The place of a part moves with the training, and the order of the parts stays | With layers 18 to 23 held still, the removal of layers 12 to 17 gives 0 of 36 with a miss of the spot (two students) | 6.45 |
+| A student of 1,800 steps reads a note in one new room | 28 of 36 in room 903 and 10 in room 900 with the notes of those rooms; 4 in its own room. A trade of a block does not change it | 6.42 |
 | A training with the last six layers held still holds the routine and does not keep the note | Two runs: 19 and 19 of 36 alone; 12 and 0 of 36 with the note | 6.39 |
 | A run keeps its rate on starts that it did not see | Five students: 28, 15, 25, 3, 13 of 36 on one set of starts and 28, 16, 22, 4, 13 on another; the same order | 6.36 |
 | Plain training loses the note too | Three plain runs in room 902: 0, 0, and 1 of 36 alone; 2, 2, and 7 of 36 with the note | 6.36 |
@@ -49,8 +54,8 @@ person.
 - **A gain in speed or cost.** No measure yet compares the weights with something slower. The note alone
   already works and needs no training.
 - **More than one routine in one set of weights.** Each student holds one room.
-- **A robot that keeps the note.** With the note the students have 0 to 6 of 36. A traded brain has 25 alone
-  and 18 with the note (6.38); a training with the last layers held still has 19 alone and 12 or 0 with the note
+- **A robot that keeps the note.** With the note the students have 0 to 6 of 36 in their own room. The 18 of 36 of a traded brain
+  (6.38) is no evidence: the control gives no reading (6.42). A training with the last layers held still has 19 alone and 12 or 0 with the note
   (6.39). No training run passes the rule. The speech check loses 1 to 7
   of 36.
 - **The rate in other rooms, and the rate of plain training.** Rooms 903, 900, and 901 have one or two runs.
@@ -88,6 +93,9 @@ closed by argument (6.28), and V11 is open.
   1 point above an adapter with no memory content. Here the weights reach 47% of whole routines in the mean
   run, where the note gives 67% to 81% and no note gives 0%. This contrast is the possible claim. It is
   smaller than "+1 against +34" says, and that paper has no closed-loop control.
+- The user decided on 2026-12-26: the paper leads with the surgery in the weight space (a routine in the weights
+  has parts; a part is specific to its routine and moves to another robot). The five controls of that day support
+  the first half with a wide margin. The second half holds for some pairs of runs, not for each (6.46).
 - Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
   a measure where the weights win.
 

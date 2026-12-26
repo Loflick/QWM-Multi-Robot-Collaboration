@@ -1,6 +1,6 @@
 # The narrative of the weight work, link by link
 
-State of 2026-12-26, 07:16. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
+State of 2026-12-26, 18:13. Section 8 has the state after the five controls of the same day; read it first. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
 `WEIGHTS.md` has the numbers and the methods. Each proposal here is mine; the authors decide.
 
 ## 1. The narrative in five sentences
@@ -9,8 +9,10 @@ State of 2026-12-26, 07:16. This page is a draft for the talk of the authors. `F
 2. With the note in its input the robot does the routine. With no note it does nothing.
 3. A recipe moves the note into the weights with no time of a person: the robot then does the routine with no note.
    Plain training on the rehearsal attempts does not do this. The two are not at equal data (section 7, point 1).
-4. The routine sits in blocks of layers with different work, and two trained robots can trade these blocks.
-5. Open: what the weights give that the note does not. This is the reason of the paper, and it has no result yet.
+4. The routine sits in blocks of layers with different work. A block is specific to its routine, and the first
+   block carries which board is first: it takes this to another robot (section 8).
+5. The reason of the paper is this surgery in the weight space (the decision of the user, 2026-12-26). Open: do two
+   good runs of one room share their parts, and what does a person gain from the surgery.
 
 ## 2. Each link, its weakest point, and the test that closes it
 
@@ -28,9 +30,9 @@ State of 2026-12-26, 07:16. This page is a draft for the talk of the authors. `F
 
 | Candidate | What the paper says | What is needed | State |
 |---|---|---|---|
-| A. Keep and learn | The robot moves old lessons into its weights and still learns a new lesson by speech | One brain: routine A alone, routine B with a note; then B into the weights too | Mixed evidence (6.38 for, 6.39 against). The next test has no training |
-| B. Faster than plain training | The memory as teacher needs N times fewer steps than plain training, or plain training never arrives | Plain training with 3 and 10 times the steps in one room | Not run. About 9 GPU hours for 3 and 10 times the steps |
-| C. Surgery in the weight space | A trained routine has parts. A part moves between robots, and a part shows where a bad run fails | The trades of section 2 with more pairs | One pair so far |
+| A. Keep and learn | The robot moves old lessons into its weights and still learns a new lesson by speech | One brain: routine A alone, routine B with a note; then B into the weights too | Out for now. The control gives no reading (6.42) |
+| B. Faster than plain training | The memory as teacher needs N times fewer steps than plain training, or plain training never arrives | Plain training with 3 and 10 times the steps in one room | Support of C by the decision of the user. Not run. About 9 GPU hours for 3 and 10 times the steps |
+| C. Surgery in the weight space | A trained routine has parts. A part moves between robots, and a part shows where a bad run fails | The trades of section 2 with more pairs | **The lead, by the decision of the user.** A block is specific to its routine (6.41, 6.46). The trades between good runs have one giver that works and one that fails (6.43) |
 
 My lean: C is the result that this week found, and it is the closest to the idea of the goal ("change specific
 weights"). A makes the strongest paper if it holds. B is cheap and gives a number in each case. I propose to run the
@@ -60,7 +62,7 @@ check of equal numbers: the brain of practice 9 with the note in room 902 must g
 
 ## 6. What the authors decide
 
-1. The reason of the paper: A, B, or C of section 3.
+1. The reason of the paper: decided on 2026-12-26. C leads, B is support, A enters only with a clear result.
 2. The five test rooms, and the moment from which the recipe does not change.
 3. Is the selection step a part of the recipe?
 4. Does the paper state the true state of the simulator as a limit, or must a method without it come first?
@@ -88,3 +90,39 @@ C: if the blocks of a student of another room also give 13 or more of 36, C fall
 
 The controls 2 to 6 need no training and about 8 hours together. They are the first work after the pause, if the
 authors agree.
+
+## 8. After the five controls (2026-12-26, 18:13)
+
+The user ordered five controls with no training. Each rule is in `WEIGHTS.md` 6.40, written before the first result.
+The results are in 6.41 to 6.46.
+
+| Control | Result | What it does to the narrative |
+|---|---|---|
+| 1. A giver with the wrong content | 0 of 36 in 6 of 6 tests, against 19 to 25 for a giver of the same room | C stands. A block is specific to its routine |
+| 2. Does a traded brain read a note | No brain passes the rule | A stays out. "A traded brain keeps a part of the note" is withdrawn |
+| 3. The repair of the bad run | The giver `r1` repairs in three tests (14, 16, 13). A second good giver gives 0 | "The fault is in the middle layers" is too strong. Two good runs do not share each part |
+| 4. How many layers a block can lose | Last layers: the routine goes 28, 21, 11, 2, 0 and the note goes 3, 12, 23, 25, 31 | The same layers hold the routine and block the note, layer by layer |
+| 5. Where the routine sits when the last layers did not learn | Without layers 12 to 17: 0 and 0, with a miss of the spot | The place of a part moves. The order of the parts stays |
+| Four predictions, written before the test | 144 of 144 first touches on the predicted board | The first layers carry which board is first, as a color. The receiver gives the place on the board |
+
+**The narrative that the evidence carries now.** A routine that training moves from a note into the weights has
+parts in a fixed order. The first layers hold which board comes first. The last layers that learned hold the place on
+the board. A part taken from another robot brings its own content: the robot then starts the routine of the giver, in
+a room that it did not train in, at the spot that the receiver knows. This is a result on what the weights hold and
+on how a part moves. It is not yet a result on a gain for a person.
+
+**The three weakest points.**
+
+1. Two good runs of one room: one giver works, one fails. The trades of each pair of the four good runs decide if the
+   paper says "runs share parts" or "a part moves only between some runs".
+2. The test of a part is the first step. No test asks which layers carry steps 2 to 12.
+3. Each number is of rooms of the design, with one student in each of rooms 903 and 900.
+
+**The next work (proposal).**
+
+| Machine | Work | Cost |
+|---|---|---|
+| This machine | The trades of each pair of the good runs `r1`, `r2`, `r3`, `r5`, three blocks, with a rule before the run | 36 tests, about 6 hours, no training |
+| This machine | A trade that predicts a later step: a rule that names the board of step 2 or 3 before the test | a design first, then about 2 hours |
+| This machine | Candidate B as support: plain training with 3 and 10 times the steps, and the goals of the program at equal attempts | about 9 to 15 GPU hours |
+| The machine of Logan | The held-out rooms: the frozen recipe and plain training in five rooms, three runs each. Each saved student is then a new giver and a new receiver for the trades | about 25 GPU hours, after the setup of section 5 |
