@@ -2138,6 +2138,38 @@ The reading "the first layers carry the first board" holds if at least three of 
 reading, no rule: the touch is within 6 cm of the spot of the room of the test, because each of these boards is in the
 routine of the receiver. The four tests run after the controls of 6.40.
 
+### 6.42 Result of control 2: a trade does not change how a student reads a note; candidate A stays out (2026-12-26, 14:09)
+
+**The test.** Three brains in rooms 903 and 900 with the notes of those rooms: `r3` with no trade, `r3` with layers 0-5
+of `r1`, and `r3` with layers 6-17 of `r1`. Starts 2,000,000, 36 attempts. No error in a log.
+
+| Brain | Room 903, with the note | Room 900, with the note | Alone, each room |
+|---|---|---|---|
+| Unchanged brain (6.21) | 31 | 34 | 0 |
+| `r3`, no trade | **28** | **10** | 0; 36 of 36 touch yellow first |
+| `r3` with layers 0-5 of `r1` | **31** | **14** | 0; 36 of 36 touch yellow first |
+| `r3` with layers 6-17 of `r1` | **11** | **1** | 0; 36 of 36 touch yellow first |
+| A student with 3,600 steps (6.26) | 0 | 0 | 0 |
+
+**The rule of 6.40.** The traded brain must have 16 or more in room 903 and 17 or more in room 900, and `r3` must not.
+The first trade has 31 and 14, and `r3` has 28 in room 903 with no trade. The second trade has 11 and 1. No brain
+passes, and no brain is at 5 or fewer in each room. **No reading. Candidate A stays out of the paper.**
+
+**What the test shows beside the rule.**
+
+- **A trade does not help the note.** 31 against 28, and 14 against 10, are inside the noise of one test. The trade of
+  the middle layers is worse than no trade. So "a traded brain keeps a part of the note" (6.38) has no support: the 18
+  of 36 in room 902 came from the note that names the routine in the weights, as the review said.
+- **A student of 1,800 steps still reads a note in a new room.** `r3` has 28 of 36 in room 903, where the unchanged
+  brain has 31. In its own room 902 it has 4 of 36 with the note (6.36). So this student does not lose the reading of
+  a note in general. It fails with the note in the room of its routine. This is one student, and room 900 has 10.
+- **The loss can grow with the steps.** The student with 3,600 steps has 0 and 0. One student of each length.
+- **Alone, each brain starts its own routine in a new room.** 216 of 216 attempts touch yellow first, the first board
+  of room 902. Yellow stands at another angle in each room. This agrees with 6.41: the weights hold the color.
+
+**Open, no test planned yet.** Why does `r3` read the note in room 903 and not in room 902? A test with no training:
+`r3` in room 902 with the note of another routine. I do not start it without a rule.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
