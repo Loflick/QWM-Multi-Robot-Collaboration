@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-26, 07:10. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-26, 07:12. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -48,7 +48,9 @@ gives the training goals, the test uses a running mean of the weights. One run h
 - **A gain in speed or cost.** No measure yet compares the weights with something slower. The note alone
   already works and needs no training.
 - **More than one routine in one set of weights.** Each student holds one room.
-- **A robot that keeps the note.** With the note the students have 0 to 6 of 36. The speech check loses 2 to 7
+- **A robot that keeps the note.** With the note the students have 0 to 6 of 36. A traded brain has 25 alone
+  and 18 with the note (6.38); a training with the last layers held still has 19 alone and 12 or 0 with the note
+  (6.39). No training run passes the rule. The speech check loses 2 to 7
   of 36.
 - **The rate in other rooms, and the rate of plain training.** Rooms 903, 900, and 901 have one or two runs.
   Plain training has one run in rooms 903 and 900 (0 of 36 alone each) and three in room 902 (0, 0, and 1 of 36).
@@ -86,6 +88,8 @@ The checks V8 to V11 of `WEIGHTS.md` 6.25 test the first, second, and fifth limi
   smaller than "+1 against +34" says, and that paper has no closed-loop control.
 - Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
   a measure where the weights win.
+
+`NARRATIVE.md` has the narrative link by link, the weakest point of each link, and a split of the next work.
 
 ## 6. Questions for the talk, in order
 

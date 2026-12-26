@@ -1,0 +1,66 @@
+# The narrative of the weight work, link by link
+
+State of 2026-12-26, 07:12. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
+`WEIGHTS.md` has the numbers and the methods. Each proposal here is mine; the authors decide.
+
+## 1. The narrative in five sentences
+
+1. A person teaches a humanoid a 12-step routine by speech, and the robot writes a note (`LESSONS.md`).
+2. With the note in its input the robot does the routine. With no note it does nothing.
+3. A recipe moves the note into the weights with no time of a person: the robot then does the routine with no note.
+   Plain training on the same data does not do this.
+4. The routine sits in blocks of layers with different work, and two trained robots can trade these blocks.
+5. Open: what the weights give that the note does not. This is the reason of the paper, and it has no result yet.
+
+## 2. Each link, its weakest point, and the test that closes it
+
+| Link | Evidence now | Weakest point | Test that closes it | Cost |
+|---|---|---|---|---|
+| The note teaches the weights | Room 902: 28, 15, 25 of 36 alone against 0, 0, 1 for plain training on the same repeats (6.36). Rooms 903 and 900: 18 and 11 against 0 (6.23) | Each room is a room of the design. Rooms 903, 900, and 901 have one or two runs | The frozen recipe and plain training in five rooms that no design step used, three runs each | about 25 GPU hours |
+| The recipe is usable | 5 of 7 runs have at least 12 of 36 (6.27). Five runs keep their order on new starts (6.36) | One set of options gives 0 and 34 of 36 | A selection step as a fixed part of the recipe: train three, test on one set of starts, keep the best, report on another set. The held-out rooms above measure it | in the 25 hours |
+| The memory is the source of the goals | The goal of each moment is the command of a program that reads the note (6.9) | The program also reads the true state of the simulator. A reader can ask why the program does not control the robot | A statement of the limit in the paper, or goals from the note-reading brain with a way out of a stop (6.7 shows why this failed) | a decision; a new method costs days |
+| The routine sits in blocks with different work | Two students: layers 0 to 5 start the robot, layers 18 to 23 hold the spot, no single layer is needed (6.32, 6.34) | One room. And the place is a choice of the training: with layers 18 to 23 held still the spot goes into the layers below (6.39) | The removal of blocks in a second room, and in one run of 6.39 | about 4 hours, no training |
+| Good runs trade blocks, and a block shows the fault of a bad run | Trades with 25, 19, 23 of 36 alone. One bad run goes from 3 to 14 with the middle layers of a good run (6.38) | One pair of good runs, one giver, one test for each brain. The second bad run has no repair | The trades with three other pairs of good runs, in both directions, each test two times | about 6 hours, no training |
+| The weights keep the routine and the note together | A traded brain has 25 alone and 18 with the note (6.38). One run of 6.39 has 19 and 12 | The other run of 6.39 has 19 and 0. No rule passes in a training run | The trades above measure it with no training. If it holds: one brain that holds routine A in the weights and does routine B from a note | 6 hours, then about 1 day |
+| The weights give a gain | none | The note alone works and needs no training | See section 3 | |
+
+## 3. The reason of the paper: three candidates
+
+| Candidate | What the paper says | What is needed | State |
+|---|---|---|---|
+| A. Keep and learn | The robot moves old lessons into its weights and still learns a new lesson by speech | One brain: routine A alone, routine B with a note; then B into the weights too | Mixed evidence (6.38 for, 6.39 against). The next test has no training |
+| B. Faster than plain training | The memory as teacher needs N times fewer steps than plain training, or plain training never arrives | Plain training with 3 and 10 times the steps in one room | Not run. About 4 GPU hours |
+| C. Surgery in the weight space | A trained routine has parts. A part moves between robots, and a part shows where a bad run fails | The trades of section 2 with more pairs | One pair so far |
+
+My lean: C is the result that this week found, and it is the closest to the idea of the goal ("change specific
+weights"). A makes the strongest paper if it holds. B is cheap and gives a number in each case. I propose to run the
+test of C first, because the same test also measures A.
+
+## 4. The "why" questions that have no answer yet
+
+1. **Why does one run hold the routine and another run with the same options does not?** The weights do not show it
+   (6.29). One bad run has its fault in the middle layers (6.38). Not known: which part of the randomness decides
+   (the order of the data, or the attempts of the student).
+2. **Why does each training break the use of the note?** Plain training breaks it too (6.36), so the recipe is not the
+   cause. A trade of blocks between two runs brings a part of it back (6.38). Not known: the cause.
+3. **Why does the recipe work where plain training does not?** The student visits its own states, and the program
+   names the right command there (6.9, 6.10). This is the known effect of training on the states of the learner. The
+   paper must say so and must not claim it as new.
+
+## 5. A split of the work for two machines (proposal)
+
+| Machine | Work | Why there |
+|---|---|---|
+| This machine | The trades with more pairs (6 hours). Then candidate B (4 hours). Then the first test of candidate A | Each needs the saved students, which are on this disk |
+| The machine of Logan | The held-out rooms: the frozen recipe and plain training, five rooms, three runs each (about 25 hours) | The batch needs no file of this week. It is long and it has one fixed command |
+
+Before the batch, the second machine needs the setup of `STACK.md` section 6 and three folders that are not in git:
+the controller (1.9 GB), the base model (1.7 GB), and the brain of practice 9 (3.4 GB). The first job there is a
+check of equal numbers: the brain of practice 9 with the note in room 902 must give 24 to 28 of 36.
+
+## 6. What the authors decide
+
+1. The reason of the paper: A, B, or C of section 3.
+2. The five test rooms, and the moment from which the recipe does not change.
+3. Is the selection step a part of the recipe?
+4. Does the paper state the true state of the simulator as a limit, or must a method without it come first?
