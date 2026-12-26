@@ -2614,3 +2614,33 @@ robot with a block of layers and changes one decision that a person can name. Th
 content. So the survey and the review point at the same next step: a second decision of this kind (a later step, or
 the spot), predicted before the test.
 
+### 7.7 The six closest papers in full text (check of 2026-12-26, 18:36)
+
+One agent read the full text of six papers of 7.6 on arXiv. A fetch tool gave it the text of each page, so each quote
+needs a check against the PDF before it goes into a paper. I did not read the papers myself.
+
+| Paper | The operation | How it is judged | Does a named behaviour move with the part? | What it reports on failure |
+|---|---|---|---|---|
+| arXiv 2410.01335 (ICLR 2025) | Language model of 32 layers. Layers 0-4 and 30-31 of an expert for a language go into an expert for mathematics. Weights, no training. The layers come from a sweep by hand | A mathematics benchmark in four languages, 9 pairs, mean and best | No. Scores only | One language gets worse. A reset of the outer layers of the mathematics expert to the base keeps its skill |
+| arXiv 2605.26735 (2026) | Language model of 36 layers. Layers 13-22 of an English expert go into an expert of another language | Five benchmarks | In part: the language of the reasoning moves to English with a wide window. The paper treats it as a side effect | The giver decides: with a Chinese or a German giver the gain is gone |
+| arXiv 2511.18810 (CVPR 2026) | Robot policies. A merge of all weights of several experts fails (success 0.0). The paper changes the architecture, adds masks for each task, and keeps one last block for each task | Success in a robot benchmark | No | The conflict grows with the depth of the layer; the mean of more than 21 of 32 blocks fails |
+| arXiv 2611.18891 (2026) | A robot policy merged with its base model, with one learned number for each direction of the change, to bring back language | Success, captions, questions on pictures | No | A small step to the base weights takes the success of the actions to zero |
+| arXiv 2610.10178 (2026) | Patches of activations in two robot policies, no change of weights, no closed loop | The loss of the action | No. The paper names the closed loop as future work | |
+| arXiv 2409.13697 (2024) | A prompt moved into a small adapter with the outputs of the prompted model as goals | Six text benchmarks | Yes: a persona and a fact | The model keeps its use of a later prompt. Our students of 3,600 steps do not |
+
+**The sentence of difference that this check supports.** Earlier work trades layers between trained copies of one
+language model and judges the result by a benchmark score. One of these papers already shows that the giver decides.
+Earlier work on robot policies shows that a direct merge fails, and repairs it with a new architecture or with
+learned numbers. This work trades whole blocks of layers between trained copies of one robot policy with no training
+and no search, and it follows one decision in the closed loop: the first block takes the choice of the first board to
+the receiver.
+
+**What the paper must not claim.** That it is the first to report that the giver or the pair decides (arXiv
+2605.26735 has it). That it is the first to show that a step to the base weights ends the actions (arXiv 2611.18891
+has it with a mix of weights). That a trade of layers is a new method.
+
+**A point that goes the other way.** In arXiv 2410.01335 the outer layers of an expert can go back to the base with
+no loss of the skill. Here the first and the last block cannot. The task differs (a routine of 12 steps in a closed
+loop), and so does the training (a note moved into each layer). This contrast is worth one sentence in the paper,
+and it needs the check of the full text.
+
