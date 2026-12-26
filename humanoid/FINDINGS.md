@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-26, 01:15. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-26, 05:16. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
@@ -28,7 +28,9 @@ does the routine with no note?
 | The routine needs the change of the first and of the last layers (two students) | without layers 0 to 5: 0 of 36, no touch; without layers 18 to 23: 0 of 36, the right first board and a miss of the spot; without layers 12 to 17: 24 of 36 | 6.32 |
 | The change of the last layers breaks the use of the note (two students) | with the note: 2 and 4 of 36 for the students, 31 and 30 of 36 without the change of layers 18 to 23 | 6.32, 6.34 |
 | A block of six layers is needed, and no single layer is | one layer removed: 21 to 32 of 36 alone | 6.34 |
-| Two runs can trade their first six layers | 25 and 15 of 36 alone after the trade | 6.34 |
+| Two good runs can trade each block of layers | 25, 19, and 23 of 36 alone after a trade of layers 0 to 5, 6 to 17, and 18 to 23 | 6.34, 6.38 |
+| One bad run has its fault in the middle layers | With layers 6 to 17 of a good run it has 14 of 36 alone, where it has 3. A second bad run is not repaired by one block | 6.38 |
+| A traded brain does the routine alone and keeps a part of the note | 25 alone and 18 with the note, with no training step; one pair of runs, one test | 6.38 |
 | A run keeps its rate on starts that it did not see | Five students: 28, 15, 25, 3, 13 of 36 on one set of starts and 28, 16, 22, 4, 13 on another; the same order | 6.36 |
 | Plain training loses the note too | Three plain runs in room 902: 0, 0, and 1 of 36 alone; 2, 2, and 7 of 36 with the note | 6.36 |
 | Other rooms show the same direction | rooms 903 and 900: 18 and 11 of 36, one run each; room 901 with 3,600 steps: 32 and 23 of 36 | 6.21, 6.22 |

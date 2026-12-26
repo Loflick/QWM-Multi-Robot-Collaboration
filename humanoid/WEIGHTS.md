@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-26, 01:15). The sections below have the numbers.**
+**Where the work stands (2026-12-26, 05:16). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -128,6 +128,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Do the weights show which run is good? | No. Seven students of room 902 change the same parts by the same amount (3.1% to 3.2% of the norm); two students have a cosine of 0.13 to 0.15, good or bad. The mean of five runs has 8 of 36 alone: it is no repair of the spread | 6.29, 6.31 |
 | Which parts of the change does the routine need? | One student, block by block: without the change of layers 0 to 5 the robot touches nothing; without layers 18 to 23 it goes to the right first board and misses the hidden spot; layers 12 to 17, the embedding, and the state layer are not needed. The change of layers 18 to 23 is what breaks the use of the note (31 of 36 with the note without it). The pattern holds in a second student; two runs can trade their first six layers (25 and 15 of 36); no single layer is needed | 6.30, 6.32, 6.34 |
 | Does a run keep its rate on starts that it did not see? Does plain training hold the routine in room 902? | Five students keep their order on new starts (28, 16, 22, 4, 13 of 36); one test run has a spread of about 4 of 36. Plain training has 0 of 36 alone in two repeats and also loses the note | 6.36 |
+| Can a block of a good run go into another run? | Two good runs trade each of the three blocks (25, 19, 23 of 36 alone). One bad run has its fault in layers 6 to 17 (3 to 14 of 36); the other is not repaired by one block. A traded brain has 25 alone and 18 with the note | 6.38 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
@@ -1990,6 +1991,45 @@ To build one file again and check it:
 PYTHON=<python with torch> bash humanoid/mixes_902.sh <unchanged brain> <folder of the students> <out folder> r1_drop_l18_23
 (cd <out folder> && sha256sum -c --ignore-missing <repository>/humanoid/mixes_902.sha256)
 ```
+
+### 6.38 Result of pass 3: good runs trade each block, one bad run has its fault in the middle layers, and a traded brain keeps a part of the note (2026-12-26, 05:16)
+
+Question A of 6.35. Eight brains, room 902, starts 2,000,000, 36 attempts alone and 36 with the note, 01:53 to 04:23.
+No log has an error. One test has a spread of about 4 of 36 (6.36).
+
+| Brain | Alone | Ends alone | With the note |
+|---|---|---|---|
+| `frozen_902_r1` (the giver of each block) | 28 | | 2 |
+| `frozen_902_r3` | 25 | | 4 |
+| `r3` with layers 0 to 5 of `r1` (6.34) | 25 | | 18 |
+| `r3` with layers 6 to 17 of `r1` | 19 | blue 8, yellow 5 | 14 |
+| `r3` with layers 18 to 23 of `r1` | 23 | purple 7 | 7 |
+| `frozen_902_r4` | 3 | 16 attempts with all 12 right touches | 0 |
+| `r4` with layers 0 to 5 of `r1` | 0 | red 20, yellow 15 | 1 |
+| `r4` with layers 6 to 17 of `r1` | 14 | no touch 9 | 8 |
+| `r4` with layers 18 to 23 of `r1` | 0 | no touch 15 | 1 |
+| `frozen_902_r0` | 0 | 112 right touches | 4 |
+| `r0` with layers 0 to 5 of `r1` | 4 | yellow 19 | 16 |
+| `r0` with layers 6 to 17 of `r1` | 0 | purple 19 | 12 |
+| `r0` with layers 18 to 23 of `r1` | 0 | no touch 27 | 2 |
+
+By the reading of 6.35:
+
+- **Two good runs can trade each of the three blocks.** Each traded brain has at least 13 alone (25, 19, 23). The
+  routine in the weights is thus not one solution that needs each layer of its own run. The middle block costs the
+  most (25 to 19).
+- **The fault of `r4` is in its middle layers.** With layers 6 to 17 of the good run it has 14 alone, where it has 3.
+  This is the lower limit of the rule, and the difference to 3 is far above the spread of the test. The other two
+  blocks give 0. `r4` is the run that does all 12 touches and then one more (6.27).
+- **The fault of `r0` is not in one block.** No block of the good run brings it above 4 alone.
+- **A traded brain keeps a part of the note. This was not in the design.** Each student has 0 to 6 of 36 with the
+  note. `r3` with the first layers of `r1` has 25 alone and 18 with the note; with the middle layers 19 and 14. Both
+  brains pass the rule of question B (at least 12 alone and at least 14 with the note), with no training step. A
+  possible cause: the loss of the note needs the layers of one run to fit each other, and the routine does not. This
+  is a guess. The check is the same trade with other pairs of good runs and a repeat of the test.
+
+**What is open.** One pair of good runs and one giver of the blocks. The trade in the other direction exists only for
+the first layers (6.34: 15 alone, 0 with the note), so the gain with the note is in one direction only so far.
 
 ## 7. Work of other people
 
