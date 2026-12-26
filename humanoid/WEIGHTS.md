@@ -134,8 +134,8 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | What does a block carry? | Layers 0 to 5 carry which board is first, as a color: four predictions before the test, 144 of 144 attempts. The later layers of the receiver give the place on the board | 6.41, 6.46 |
 | Do two good runs share their parts? | Not shown. One giver works in two receivers; the middle layers of a second good run give 0 in the bad run | 6.43 |
 | Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
-| How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 3, 12, 23, 25, 31 | 6.44 |
-| Where is the spot when the last layers do not learn? | In layers 12 to 17. The place of a part moves; the order of the parts stays | 6.45 |
+| How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 2, 12, 23, 25, 31 | 6.44 |
+| Where is the spot when the last layers do not learn? | In layers 12 to 17. The place of a part moves; in the students seen the order of the parts stays | 6.45 |
 | Where does room 902 stop? | At step 4, where yellow is due a second time: the student goes to red and stands there, and the note-reading brain does not leave that place either | 6.22 |
 | Where is the change in the weights? | In each layer, in many directions. Two runs of one recipe share little of it (cosine 0.12; head 0.93) | 6.6, 6.14 |
 
@@ -2076,15 +2076,15 @@ result is clear. The user ordered the five controls below before a message goes 
 for these controls only.
 
 **The run.** One GPU job at a time. No control trains. Each test is `elsewhere.py` with 36 attempts alone and 36 with
-the note, on starts 2,000,000. Room 902, where the text names no other room. The noise of one test is about 5 of 36
-(6.36). I write each rule here before the first result.
+the note, on starts 2,000,000. Room 902, where the text names no other room. The noise of one test is about 4 of 36
+(6.36); the rules use a margin of 5. I write each rule here before the first result.
 
 | Control | Brains | The number that counts | Rule |
 |---|---|---|---|
 | 1. A giver with the wrong content (decides C) | `r3` with layers 0-5, 6-17, or 18-23 of the student of room 903 (`frozen_903_r0`), and the same with the student of room 900: six brains | Whole routines alone. The right giver `r1` has 25, 19, and 23 (6.34, 6.38) | A block is specific to the routine if each wrong giver has 12 or fewer. A block is not specific if a wrong giver has 13 or more. C stands if at least two of the three blocks are specific. C falls if two or more blocks are not specific |
 | 2. Does a traded brain read a note (decides A) | `r3` with layers 0-5 of `r1`, and `r3` with layers 6-17 of `r1`, in rooms 903 and 900 with the notes of those rooms. `r3` with no trade is the comparison | Whole routines with the note. The unchanged brain has 31 and 34 of 36 (6.21). A student of room 902 has 0 and 0 (6.26) | A traded brain reads a note if it has 16 or more in room 903 and 17 or more in room 900, and `r3` alone does not. It does not read a note if it has 5 or fewer in each room. All other results give no reading, and A stays out of the paper |
 | 3. The repair of the bad run | `r4` with layers 6-17 of `r1`, two more tests (the first has 14). `r4` with layers 6-17 of `r3`. `r4` with layers 6-17 of the student of room 903 | Whole routines alone. `r4` has 3 and 4 | The repair holds if the mean of the three tests is 12 or more and no test is under 9. A second good giver repairs if it has 12 or more. The repair is specific to the routine if the wrong giver has 8 or fewer. If the wrong giver has 12 or more, a trained middle of any content repairs the run |
-| 4. How many layers a block can lose | `r1` with the change removed in layers 20-21, 19-21, 2-3, and 1-3 | Whole routines alone. `r1` has 28 and 32. One layer removed: 21 to 28. The block removed: 0 | No rule of pass or fail. A size "does no harm" at 20 or more, and "breaks the block" at 12 or fewer. The record gives the curve from 1 to 6 layers |
+| 4. How many layers a block can lose | `r1` with the change removed in layers 20-21, 19-21, 2-3, and 1-3 | Whole routines alone. `r1` has 28 and 32. One layer removed: 21 to 32. The block removed: 0 | No rule of pass or fail. A size "does no harm" at 20 or more, and "breaks the block" at 12 or fewer. The record gives the curve from 1 to 6 layers |
 | 5. Where the routine sits when the last layers did not learn | The two runs of 6.39 with the change removed in layers 0-5, 6-11, or 12-17: six brains | Whole routines alone. Each run has 19. `r1` keeps 24 with layers 12-17 removed (6.34) | "The spot moves down" has support if the removal of layers 12-17 gives 9 or fewer in both runs. It has no support if either run keeps 14 or more. The record gives each block |
 
 **Not in this run.** The random change with the norm of each tensor (the second half of control 3 of the review), the
@@ -2106,7 +2106,7 @@ room 900. Room 902, starts 2,000,000, 36 attempts alone and 36 with the note. No
 
 **The rule of 6.40.** Each wrong giver has 12 or fewer in each block: 0 in six of six tests. The three blocks are
 specific to the routine. **Candidate C stands.** The trade of 6.38 is not an effect of the size of the change or of
-"a trained block of any kind". The difference is 19 to 25 against 0, and the noise of one test is about 5.
+"a trained block of any kind". The difference is 19 to 25 against 0, and the noise of one test is about 4 to 5.
 
 **How each brain fails (not in the rule; I read this after the result).**
 
@@ -2114,16 +2114,16 @@ The routines start: room 902 yellow, red, white; room 903 green, blue, purple; r
 
 | Block from the wrong giver | The failure in room 902, alone | Reading |
 |---|---|---|
-| Layers 0-5 of room 903 | 36 of 36 touch **green** first, 18 to 22 cm beside the spot of green in room 902 | Green is the first board of room 903. The routine of room 902 has no green |
-| Layers 0-5 of room 900 | 36 of 36 touch **red** first, 1 to 5 cm beside the spot of red in room 902 | Red is the first board of room 900. Red is step 2 of room 902, and `r3` knows its spot |
-| Layers 6-17 of each room | Yellow and red are right. Then 25 and 17 of 36 attempts touch purple, 0 to 5 cm beside its spot; white is due | The first two steps hold. The order breaks at step 3 |
-| Layers 18-23 of each room | 71 of 72 touch yellow, the right board, 12 to 17 cm beside its spot | The board is right and the spot is lost, as with these layers removed (6.32) |
+| Layers 0-5 of room 903 | 36 of 36 touch **green** first, 18 to 23 cm beside the spot of green in room 902 | Green is the first board of room 903. The routine of room 902 has no green |
+| Layers 0-5 of room 900 | 36 of 36 touch **red** first; 35 of them within 5 cm of the spot of red in room 902, one at 15 cm | Red is the first board of room 900. Red is step 2 of room 902, and `r3` knows its spot |
+| Layers 6-17 of each room | Yellow and red are right. Then 25 and 17 of 36 attempts touch purple, 39 of these 42 within 5 cm of its spot; white is due | The first two steps hold. The order breaks at step 3 |
+| Layers 18-23 of each room | 71 of 72 touch yellow, the right board, 6 to 17 cm beside its spot (66 of 71 at 12 cm or more) | The board is right and the spot is lost, as with these layers removed (6.32) |
 
 - **The first layers carry "which board is first" of the routine of their own room.** Two givers, two rooms, 72 of 72
   attempts. By chance one color of six fits in 1 of 6. The board has another place in room 902 (green: 20 degrees in
   room 902, 166 degrees in room 903), so the part that moves is the color, not a direction.
 - **The receiver gives the spot when it knows the board.** With the first layers of room 900 the robot touches red
-  within 5 cm of the spot of room 902. The spot of red in room 900 is 22 cm away from it. So the board comes from the
+  within 5 cm of the spot of room 902 in 35 of 36 attempts. The spot of red in room 900 is 22 cm away from it. So the board comes from the
   giver and the place on the board comes from the receiver.
 - **Limit.** These two readings come after the result, from two tests. The four predictions below test them.
 - **The note (no rule, no reading for candidate A).** `r3` has 4 of 36 with the note. With a block of a wrong giver
@@ -2144,14 +2144,14 @@ The reading "the first layers carry the first board" holds if at least three of 
 reading, no rule: the touch is within 6 cm of the spot of the room of the test, because each of these boards is in the
 routine of the receiver. The four tests run after the controls of 6.40.
 
-### 6.42 Result of control 2: a trade does not change how a student reads a note; candidate A stays out (2026-12-26, 14:09)
+### 6.42 Result of control 2: a trade does not help a student to read a note; candidate A stays out (2026-12-26, 14:09)
 
 **The test.** Three brains in rooms 903 and 900 with the notes of those rooms: `r3` with no trade, `r3` with layers 0-5
 of `r1`, and `r3` with layers 6-17 of `r1`. Starts 2,000,000, 36 attempts. No error in a log.
 
 | Brain | Room 903, with the note | Room 900, with the note | Alone, each room |
 |---|---|---|---|
-| Unchanged brain (6.21) | 31 | 34 | 0 |
+| Unchanged brain (6.21) | 31 | 34 | no test in these rooms; 0 in room 902 (6.26) |
 | `r3`, no trade | **28** | **10** | 0; 36 of 36 touch yellow first |
 | `r3` with layers 0-5 of `r1` | **31** | **14** | 0; 36 of 36 touch yellow first |
 | `r3` with layers 6-17 of `r1` | **11** | **1** | 0; 36 of 36 touch yellow first |
@@ -2164,8 +2164,9 @@ passes, and no brain is at 5 or fewer in each room. **No reading. Candidate A st
 **What the test shows beside the rule.**
 
 - **A trade does not help the note.** 31 against 28, and 14 against 10, are inside the noise of one test. The trade of
-  the middle layers is worse than no trade. So "a traded brain keeps a part of the note" (6.38) has no support: the 18
-  of 36 in room 902 came from the note that names the routine in the weights, as the review said.
+  the middle layers is worse than no trade. So "a traded brain keeps a part of the note" (6.38) has no support from
+  this control. The review names a cause for the 18 of 36 in room 902: the note names the routine in the weights.
+  No test of this control checks that cause.
 - **A student of 1,800 steps still reads a note in a new room.** `r3` has 28 of 36 in room 903, where the unchanged
   brain has 31. In its own room 902 it has 4 of 36 with the note (6.36). So this student does not lose the reading of
   a note in general. It fails with the note in the room of its routine. This is one student, and room 900 has 10.
@@ -2183,8 +2184,8 @@ passes, and no brain is at 5 or fewer in each room. **No reading. Candidate A st
 
 | Giver of layers 6-17 | Alone | Right touches | With the note |
 |---|---|---|---|
-| None: `r4` (6.36, 6.38) | 3 and 4 | | 0 and 1 |
-| `r1`, three tests of one brain | **14, 16, 13** | 320, 331, 300 | 8, 5, 11 |
+| None: `r4` (6.36, 6.38) | 3 (4 on starts 3,000,000) | | 0 (1 on starts 3,000,000) |
+| `r1`, three tests of one brain | **14, 16, 13** | 289, 331, 300 | 8, 5, 11 |
 | `r3`, the second good run | **0** | 189 | 11 |
 | The student of room 903 | **0** | 29 | 6 |
 
@@ -2194,7 +2195,8 @@ passes, and no brain is at 5 or fewer in each room. **No reading. Candidate A st
   one test.
 - A second good giver does not repair: `r3` gives 0, and the limit is 12. With the layers of `r3` the robot does 5
   right touches on the mean, and 33 of 36 attempts end with a touch of yellow.
-- The repair is specific: the wrong giver has 0, and the limit is 8.
+- The repair is specific by the letter of the rule: the wrong giver has 0, and the limit is 8. The good giver `r3`
+  also has 0. So this 0 does not tell "specific to the routine" from "specific to the giver `r1`".
 
 **Reading.** The sentence "the bad run has its fault in the middle layers" is too strong. The middle layers of `r1`
 repair `r4`, and the middle layers of `r3` do not, though `r3` alone is a good run and takes each block of `r1`
@@ -2213,7 +2215,7 @@ starts 2,000,000, 36 attempts. No error in a log. The rows with 1 and 6 layers a
 
 | Layers with the change removed | Alone | Right touches alone | With the note |
 |---|---|---|---|
-| None | 28 and 32 | | 2 and 3 |
+| None | 28 (32 on starts 3,000,000) | 382 | 2 (3 on starts 3,000,000) |
 | 20 (one layer) | 21 | 332 | 12 |
 | 21 (one layer) | 21 | 289 | 11 |
 | 20-21 | **11** | 185 | **23** |
@@ -2230,10 +2232,10 @@ layers of six do no harm (26 is above 20).
 **Reading.**
 
 - **The last layers: a dose and its effect.** With 0, 1, 2, 3, and 6 layers removed the routine alone goes 28, 21, 11,
-  2, 0, and the brain with the note goes 3, 12, 23, 25, 31. The two numbers move against each other at each step. So
+  2, 0, and the brain with the note goes 2, 12, 23, 25, 31. The two numbers move against each other at each step. So
   the change of layers 19 to 21 does two things at one time: it holds the routine with no note, and it blocks the
   note. The objection "a small change does no harm" does not fit: the harm grows with each layer. 21 against 28 for
-  one layer was inside the noise; the row of 2 and 3 layers shows that the step is real.
+  one layer was unclear in 6.34; the rows of 2 and 3 layers show that the step is real.
 - **The first layers: half of the block can go.** Without layers 1 to 3 the robot has 26, and without the six layers
   it touches nothing. So the first board needs some of layers 0, 4, and 5, or any three of the six. This test does
   not tell these two apart.
@@ -2248,7 +2250,7 @@ the note). Each loses the change of one lower block. Room 902, starts 2,000,000,
 |---|---|---|---|---|---|---|
 | None (6.39) | 19 | | 12 | 19 | | 0 |
 | 0-5 | **0** | no touch 36 | 22 | **0** | no touch 36 | 3 |
-| 6-11 | **0** | 156 right touches; 22 stop at step 7 | 16 | **0** | 40 right touches; 25 stop at step 2 | 6 |
+| 6-11 | **0** | 156 right touches; 22 stop at step 7 | 16 | **0** | 40 right touches; 28 stop at step 2 | 6 |
 | 12-17 | **0** | 35 touch yellow, the right first board, 7 to 11 cm beside its spot | 12 | **0** | 35 touch yellow, 7 to 13 cm beside its spot | 20 |
 
 For comparison, a student of the frozen recipe (`r1`, 6.32): without layers 6-11 it has 11 alone, without layers 12-17
@@ -2256,10 +2258,12 @@ it has 24, and without layers 18-23 it has 0 with 36 touches of yellow beside th
 
 **The rule of 6.40.** The removal of layers 12-17 gives 0 in both runs, and the limit is 9. **"The spot moves down"
 has support.** The failure is the same failure by kind: the right first board, and a miss of the spot at step 1.
+The removal of each lower block gives 0, so the count alone does not single out layers 12 to 17. The kind of the
+failure does, and the kind is not a part of the written rule.
 
 **Reading.**
 
-- **The place of a part is not fixed. Its order is.** In each student the first block decides if the robot goes at
+- **The place of a part is not fixed. In the students seen, its order is.** No rule tests the order. In each student the first block decides if the robot goes at
   all, and the last block that learned holds the spot of the board. When layers 18 to 23 learn, they hold the spot.
   When they do not learn, layers 12 to 17 hold it. So "layers 18 to 23 hold the spot" is a fact of the frozen recipe,
   not of the brain.
@@ -2269,7 +2273,7 @@ has support.** The failure is the same failure by kind: the right first board, a
   any block. No reading.
 - **Limit.** Two students, one room, one test for each cell.
 
-**The five controls are complete.** 25 tests, no failed job. The four predictions of 6.41 run now.
+**The five controls are complete.** 23 test jobs, 26 tests of one room, no failed job. The four predictions of 6.41 run now.
 
 ### 6.46 Result of the four predictions: the first layers carry the first board, 144 of 144 (2026-12-26, 18:12)
 
@@ -2289,7 +2293,7 @@ another room and runs alone in its own room. Starts 2,000,000, 36 attempts. No e
 
 **The second reading (no rule).** The touch is near the spot that the board has in the room of the test: 129 of 144
 within 6 cm. In each case the board is in the routine of the receiver. The one case of 6.41 where the board is not in
-the routine of the receiver (green in room 902) has a miss of 18 to 22 cm. So the place on the board comes from the
+the routine of the receiver (green in room 902) has a miss of 18 to 23 cm. So the place on the board comes from the
 receiver, and the receiver knows it only for a board of its own routine.
 
 **What the five controls and the predictions say together.**
@@ -2298,11 +2302,11 @@ receiver, and the receiver knows it only for a board of its own routine.
 |---|---|---|
 | A block is specific to its routine | Holds, wide margin | A block of a student of another room: 0 of 36 in 6 of 6 tests, against 19 to 25 (6.41) |
 | The first layers carry which board is first, as a color | Holds, predicted in advance | 216 of 216 attempts in six trades over three rooms (6.41, here) |
-| The later layers of the receiver give the place on the board | Holds where the receiver knows the board | 129 of 144 within 6 cm; 18 to 22 cm for a board that the receiver does not know |
-| The last layers that learned hold the spot, and the same layers block the note | Holds in one student, layer by layer | Routine 28, 21, 11, 2, 0 and note 3, 12, 23, 25, 31 with 0, 1, 2, 3, 6 layers removed (6.44) |
-| The place of a part is a choice of the training, and the order of the parts is not | Holds in two students | With layers 18-23 held still, layers 12-17 hold the spot (6.45) |
+| The later layers of the receiver give the place on the board | Mostly. No rule. Three of the four predicted trades are clean, and one has 23 of 36 within 6 cm | 129 of 144 within 6 cm; 18 to 23 cm for a board that the receiver does not know |
+| The last layers that learned hold the spot, and the same layers block the note | Holds in one student, layer by layer | Routine 28, 21, 11, 2, 0 and note 2, 12, 23, 25, 31 with 0, 1, 2, 3, 6 layers removed (6.44) |
+| The place of a part is a choice of the training. The order of the parts is the same in the students seen | Two students; the order has no rule | With layers 18-23 held still, layers 12-17 hold the spot (6.45) |
 | Two good runs share their parts | Not shown | `r1` gives each block to `r3` and repairs `r4` (14, 16, 13). The middle layers of `r3` give 0 in `r4` (6.43) |
-| A student keeps the reading of a note | No reading | `r3` reads the note of room 903 (28 of 36) and not of room 902 (4) or room 900 (10). A trade does not change it (6.42) |
+| A traded brain reads a note (the rule of control 2) | No reading | `r3` reads the note of room 903 (28 of 36) and not of room 902 (4) or room 900 (10). A trade does not change it (6.42) |
 
 **The open points for candidate C, in the order of their weight.**
 

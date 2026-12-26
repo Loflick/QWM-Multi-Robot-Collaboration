@@ -33,9 +33,9 @@ does the routine with no note?
 | A block is specific to its routine | A block of a student of another room gives 0 of 36 alone in 6 of 6 tests, where the block of a student of the same room gives 19 to 25 | 6.41 |
 | The first layers carry which board is first | Six trades over three rooms: 216 of 216 attempts start with the first board of the giver. Four of the six were predicted before the test | 6.41, 6.46 |
 | The receiver gives the place on the board | 129 of 144 touches within 6 cm of the spot of the room of the test | 6.46 |
-| The last layers hold the routine and block the note, layer by layer | With 0, 1, 2, 3, 6 layers removed: 28, 21, 11, 2, 0 of 36 alone and 3, 12, 23, 25, 31 with the note (one student) | 6.44 |
-| The place of a part moves with the training, and the order of the parts stays | With layers 18 to 23 held still, the removal of layers 12 to 17 gives 0 of 36 with a miss of the spot (two students) | 6.45 |
-| A student of 1,800 steps reads a note in one new room | 28 of 36 in room 903 and 10 in room 900 with the notes of those rooms; 4 in its own room. A trade of a block does not change it | 6.42 |
+| The last layers hold the routine and block the note, layer by layer | With 0, 1, 2, 3, 6 layers removed: 28, 21, 11, 2, 0 of 36 alone and 2, 12, 23, 25, 31 with the note (one student) | 6.44 |
+| The place of a part moves with the training; in the students seen the order of the parts stays | With layers 18 to 23 held still, the removal of layers 12 to 17 gives 0 of 36 with a miss of the spot (two students) | 6.45 |
+| A student of 1,800 steps reads a note in one new room | 28 of 36 in room 903 and 10 in room 900 with the notes of those rooms; 4 in its own room. A trade of a block does not help it, and the trade of the middle layers makes it worse | 6.42 |
 | A training with the last six layers held still holds the routine and does not keep the note | Two runs: 19 and 19 of 36 alone; 12 and 0 of 36 with the note | 6.39 |
 | A run keeps its rate on starts that it did not see | Five students: 28, 15, 25, 3, 13 of 36 on one set of starts and 28, 16, 22, 4, 13 on another; the same order | 6.36 |
 | Plain training loses the note too | Three plain runs in room 902: 0, 0, and 1 of 36 alone; 2, 2, and 7 of 36 with the note | 6.36 |

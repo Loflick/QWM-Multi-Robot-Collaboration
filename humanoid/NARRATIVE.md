@@ -100,15 +100,16 @@ The results are in 6.41 to 6.46.
 |---|---|---|
 | 1. A giver with the wrong content | 0 of 36 in 6 of 6 tests, against 19 to 25 for a giver of the same room | C stands. A block is specific to its routine |
 | 2. Does a traded brain read a note | No brain passes the rule | A stays out. "A traded brain keeps a part of the note" is withdrawn |
-| 3. The repair of the bad run | The giver `r1` repairs in three tests (14, 16, 13). A second good giver gives 0 | "The fault is in the middle layers" is too strong. Two good runs do not share each part |
-| 4. How many layers a block can lose | Last layers: the routine goes 28, 21, 11, 2, 0 and the note goes 3, 12, 23, 25, 31 | The same layers hold the routine and block the note, layer by layer |
-| 5. Where the routine sits when the last layers did not learn | Without layers 12 to 17: 0 and 0, with a miss of the spot | The place of a part moves. The order of the parts stays |
+| 3. The repair of the bad run | The giver `r1` repairs in three tests (14, 16, 13). A second good giver gives 0 | "The fault is in the middle layers" is too strong. "Two good runs share their parts" is not shown |
+| 4. How many layers a block can lose | Last layers: the routine goes 28, 21, 11, 2, 0 and the note goes 2, 12, 23, 25, 31 | The same layers hold the routine and block the note, layer by layer |
+| 5. Where the routine sits when the last layers did not learn | Without layers 12 to 17: 0 and 0, with a miss of the spot | The place of a part moves. In the students seen the order of the parts stays |
 | Four predictions, written before the test | 144 of 144 first touches on the predicted board | The first layers carry which board is first, as a color. The receiver gives the place on the board |
 
 **The narrative that the evidence carries now.** A routine that training moves from a note into the weights has
-parts in a fixed order. The first layers hold which board comes first. The last layers that learned hold the place on
-the board. A part taken from another robot brings its own content: the robot then starts the routine of the giver, in
-a room that it did not train in, at the spot that the receiver knows. This is a result on what the weights hold and
+parts, in the same order in each student seen. The first layers hold which board comes first. The last layers that learned hold the place on
+the board. A part taken from another robot brings its own content: the robot then goes to the first
+board of the giver, and it touches that board at the spot of its own room when the board is in its own routine. Only
+the first step has a test. This is a result on what the weights hold and
 on how a part moves. It is not yet a result on a gain for a person.
 
 **The three weakest points.**
@@ -122,7 +123,7 @@ on how a part moves. It is not yet a result on a gain for a person.
 
 | Machine | Work | Cost |
 |---|---|---|
-| This machine | The trades of each pair of the good runs `r1`, `r2`, `r3`, `r5`, three blocks, with a rule before the run | 36 tests, about 6 hours, no training |
+| This machine | The trades of each pair of the good runs `r1`, `r2`, `r3`, `r5`, three blocks, with a rule before the run | 36 tests, about 7 hours, no training |
 | This machine | A trade that predicts a later step: a rule that names the board of step 2 or 3 before the test | a design first, then about 2 hours |
 | This machine | Candidate B as support: plain training with 3 and 10 times the steps, and the goals of the program at equal attempts | about 9 to 15 GPU hours |
 | The machine of Logan | The held-out rooms: the frozen recipe and plain training in five rooms, three runs each. Each saved student is then a new giver and a new receiver for the trades | about 25 GPU hours, after the setup of section 5 |
