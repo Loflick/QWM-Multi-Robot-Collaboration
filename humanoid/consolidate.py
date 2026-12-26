@@ -53,14 +53,19 @@ def low(linear, rank: int):
     return Low().to(linear.weight.device)
 
 
-def learners(brain, which: str, rank: int, layer: int | None) -> list[dict]:
-    """Set what learns. Return the groups for the optimizer: `times` is the factor of the learning rate of a group."""
+def learners(brain, which: str, rank: int, layer: int | None, still: list[int] | None = None) -> list[dict]:
+    """Set what learns. Return the groups for the optimizer: `times` is the factor of the learning rate of a group.
+
+    `still` names the first and the last layer of a block that does not learn with `all` (`WEIGHTS.md` 6.35)."""
     for q in brain.parameters():
         q.requires_grad_(False)
     layers = brain.body.language_model.layers
     new = [*brain.state.parameters(), *brain.head.parameters()]
+    if still and not 0 <= still[0] <= still[1] < len(layers):
+        raise SystemExit(f"--still is {still[0]} {still[1]}; it needs FIRST <= LAST, from 0 to {len(layers) - 1}. Nothing ran.")
     if which == "all":
-        body = [q for q in brain.body.language_model.parameters()]
+        held = {id(q) for block in (layers[still[0]:still[1] + 1] if still else ()) for q in block.parameters()}
+        body = [q for q in brain.body.language_model.parameters() if id(q) not in held]
         groups = [dict(params=body, times=1), dict(params=new, times=5)]
     elif which == "low":
         for block in layers:
@@ -180,6 +185,8 @@ def main() -> None:
     p.add_argument("--weights", choices=WEIGHTS, default="all")
     p.add_argument("--rank", type=int, default=4)
     p.add_argument("--layer", type=int)
+    p.add_argument("--still", type=int, nargs=2, metavar=("FIRST", "LAST"),
+                   help="with --weights all: the layers FIRST to LAST of the text model do not learn")
     p.add_argument("--policy", choices=("teacher", "student"), default="teacher")
     p.add_argument("--first", type=int, default=16, help="attempts of the rehearsal that give the first samples")
     p.add_argument("--more", type=int, default=12, help="--policy student: attempts of the student in each later round")
@@ -234,6 +241,8 @@ def main() -> None:
         raise SystemExit(f"--mean is {a.mean}; it must be from 0 to below 1")
     if a.mean and a.weights == "low":
         raise SystemExit("--mean with --weights low gives a mean of the two factors, not of their product. Nothing ran.")
+    if a.still and (a.weights != "all" or a.still[0] > a.still[1] or a.still[0] < 0):
+        raise SystemExit("--still needs --weights all and FIRST <= LAST, from 0 on. Nothing ran.")
     if a.choose and (a.policy != "student" or not a.save or a.rounds < 3 or a.mean):
         raise SystemExit("--choose needs --policy student, --save, 3 or more rounds, and no --mean. Nothing ran.")
     if a.alone_each < 0:
@@ -307,7 +316,7 @@ def main() -> None:
             old = [(*x[:3], np.concatenate([x[3], none])) for x in old]
     if a.replay and not old:
         raise SystemExit(f"--replay is {a.replay} and no sample of the old practice is left. Use a larger --old or --replay 0.")
-    groups = learners(brain, a.weights, a.rank, a.layer)
+    groups = learners(brain, a.weights, a.rank, a.layer, a.still)
     learns = sum(q.numel() for g in groups for q in g["params"])
     optimizer = torch.optim.AdamW(groups, lr=a.rate, weight_decay=0.0 if a.weights != "all" else 0.01, fused=True)
     mean = Mean([q for group in groups for q in group["params"]], a.mean) if a.mean else None

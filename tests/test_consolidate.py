@@ -8,7 +8,7 @@ import pytest
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "humanoid"))
 from brain import loss  # noqa: E402
-from consolidate import CUT, Named, distance, firm  # noqa: E402
+from consolidate import CUT, Named, distance, firm, learners  # noqa: E402
 from lessons import label  # noqa: E402
 
 
@@ -110,3 +110,39 @@ def test_the_mean_follows_the_weights_and_swaps_with_them():
 def test_the_round_with_the_most_touches_is_kept_and_the_later_of_equal_rounds_wins():
     from consolidate import pick
     assert pick([40]) == 0 and pick([40, 90, 60]) == 1 and pick([40, 90, 90, 10]) == 2
+
+
+def small_brain(count: int = 4):
+    """A brain with the parts that `learners` reads: layers of a text model, a state layer, and a head."""
+    brain = torch.nn.Module()
+    brain.body = torch.nn.Module()
+    brain.body.language_model = torch.nn.Module()
+    brain.body.language_model.embed = torch.nn.Linear(2, 2)
+    brain.body.language_model.layers = torch.nn.ModuleList(torch.nn.Linear(2, 2) for _ in range(count))
+    brain.state = torch.nn.Linear(2, 2)
+    brain.head = torch.nn.Linear(2, 2)
+    return brain
+
+
+def test_the_layers_of_still_do_not_learn_and_each_other_part_learns():
+    brain = small_brain()
+    groups = learners(brain, "all", 4, None, [2, 3])
+    layers = brain.body.language_model.layers
+    assert [all(q.requires_grad for q in block.parameters()) for block in layers] == [True, True, False, False]
+    assert all(q.requires_grad for part in (brain.body.language_model.embed, brain.state, brain.head) for q in part.parameters())
+    learned = {id(q) for group in groups for q in group["params"]}
+    assert not learned & {id(q) for block in layers[2:] for q in block.parameters()}
+    assert len(learned) == 2 * (1 + 2 + 2)                       # the embedding, two layers, the state layer, the head
+
+
+def test_without_still_each_layer_learns_as_before():
+    brain = small_brain()
+    groups = learners(brain, "all", 4, None)
+    assert all(q.requires_grad for q in brain.parameters())
+    assert sum(len(group["params"]) for group in groups) == len(list(brain.parameters()))
+
+
+@pytest.mark.parametrize("still", [[3, 2], [-1, 2], [0, 4]])
+def test_a_block_of_still_outside_the_model_stops_the_script(still):
+    with pytest.raises(SystemExit, match="--still"):
+        learners(small_brain(), "all", 4, None, still)

@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-25, 22:36). The sections below have the numbers.**
+**Where the work stands (2026-12-25, 22:35). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -1827,7 +1827,7 @@ The tests of 6.28. Room 902, starts 2,000,000, 36 attempts for each input. No lo
 - **V10.** The student alone has 26 of 36 from starts up to 0.5 m, where it has 28 from starts up to 0.15 m. The
   unchanged brain with the note has 28. The check holds: the routine does not depend on the small starts.
 
-### 6.34 Result of pass 2: the pattern holds in a second run, two runs can trade their first layers, and no single layer is needed (2026-12-25, 22:36)
+### 6.34 Result of pass 2: the pattern holds in a second run, two runs can trade their first layers, and no single layer is needed (2026-12-25, 22:35)
 
 The 18 brains of 6.32. Room 902, starts 2,000,000, 36 attempts alone and 36 with the note. No log has an error.
 
@@ -1886,6 +1886,50 @@ layers 12 to 17 alone cost 4 (6.32); both together cost all. Without the middle 
 
 **Limits.** Two students of one recipe in one room. Each brain has one test of 36 attempts. The readings "first board"
 and "spot" rest on step 1. A removed block changes the input of each later layer.
+
+### 6.35 Design: where a bad run fails, and a training that leaves the last layers alone (2026-12-25, 22:37)
+
+Passes 1 and 2 give two questions. This section is the design. No run of it has a result yet.
+
+**Question A: where does a bad run fail? (pass 3, no training, 8 brains, about 2 hours)**
+
+A bad run and a good run have the same size of change in each layer (6.29). Two good runs can trade their first six
+layers (6.34). So a block of a good run in a bad run shows if the failure of the bad run is in one block.
+
+| Brain | What it is |
+|---|---|
+| `r1mid_in_r3`, `r1top_in_r3` | `frozen_902_r3` (25 alone) with layers 6 to 17, or 18 to 23, of `frozen_902_r1` (28 alone): the trade of two good runs for the other two blocks |
+| `r1low_in_r4`, `r1mid_in_r4`, `r1top_in_r4` | `frozen_902_r4` (3 alone, 16 attempts with all 12 right touches) with layers 0 to 5, 6 to 17, or 18 to 23 of `frozen_902_r1` |
+| `r1low_in_r0`, `r1mid_in_r0`, `r1top_in_r0` | `frozen_902_r0` (0 alone, 112 right touches) with the same three blocks of `frozen_902_r1` |
+
+The reading, written before the run:
+
+- A block can be traded between good runs when the traded brain has at least 13 of 36 alone.
+- A block of the good run repairs a bad run when the brain has at least 14 of 36 alone (half of 28). The failure of the
+  bad run is then in that block. This reading is valid only for a block that can be traded between good runs.
+- When no block repairs a bad run, its failure is not in one block.
+
+**Question B: does the note stay when the last layers do not learn? (training, 2 runs, about 1 hour each)**
+
+The change of layers 18 to 23 breaks the note in both students (6.32, 6.34). The same layers hold the hidden spot. A
+training that leaves these layers alone must put the spot into the layers below, or fail.
+
+- New option of `consolidate.py`: `--still FIRST LAST`. With `--weights all`, the layers FIRST to LAST of the text model
+  do not learn. The head and the state layer learn as before.
+- Failure cases of the option: `--still` with a kind of `--weights` other than `all`; FIRST above LAST; a layer number
+  that the model does not have. Each stops the script before a training step, with a message that names the fault.
+- The runs: the frozen recipe of 6.20 with `--still 18 23`, room 902, repeats 1 and 2, the usual tests.
+
+The reading, written before the run:
+
+- The method works when a run has at least 12 of 36 alone and at least 14 of 36 with the note. A brain that does the
+  routine with no note and still follows a note has both forms of the memory. No student has this so far.
+- The method fails when each run has under 12 alone. The spot then needs the last layers.
+- When a run has at least 12 alone and under 14 with the note, the loss of the note moves down with the routine. The
+  loss is then a part of the routine in the weights and not a property of the last layers.
+
+**The order.** The earlier queue runs until about 02:30 (the saved students on starts 3,000,000, three runs of plain
+training). Then pass 3, then the two runs of question B. One GPU job at a time, with the same guards.
 
 ## 7. Work of other people
 

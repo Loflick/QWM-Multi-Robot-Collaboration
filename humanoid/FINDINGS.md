@@ -1,6 +1,6 @@
 # What the weight work has found
 
-State of 2026-12-25, 22:36. This page is the short form for the authors. The numbers and the methods are in
+State of 2026-12-25, 22:35. This page is the short form for the authors. The numbers and the methods are in
 `WEIGHTS.md`; each line below names its section. Rooms 900 to 908 are rooms of the design. No number here is a
 result of the paper yet.
 
