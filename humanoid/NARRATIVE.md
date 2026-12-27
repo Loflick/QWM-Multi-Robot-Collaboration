@@ -153,3 +153,7 @@ trained copies of one model, which is a known method.
 2. The unchanged brain with only the first block of the students of rooms 903 and 900. 2 tests.
 3. `r3` without layers 6-17, and four tests on the last layers of `r1`. 5 tests.
 4. The pair trades of `WEIGHTS.md` 6.47. 14 tests.
+
+**State of 2026-12-27.** The user ordered the four tests on 2026-12-27; they run in this order, and `WEIGHTS.md` 6.51
+has the rules of tests 2 and 3. The batch for the second machine is `HELD_OUT.md`: five rooms that no run has used
+(910 to 914), with the rules of its results.

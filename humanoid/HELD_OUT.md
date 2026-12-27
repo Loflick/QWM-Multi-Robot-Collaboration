@@ -1,0 +1,154 @@
+# The held-out rooms: a batch for the second machine
+
+State: proposal of 2026-12-27. No run of this page has started. The rules of section 5 are in the record before the
+runs. The authors can change a room or a rule before the first run, and not after it.
+
+## 1. Why this batch
+
+- The lead claim is surgery in the weight space. It has one fact with content: the first six layers of a trained
+  robot decide which board the robot goes to first, and they take this decision to another robot (`WEIGHTS.md` 6.48).
+  Each test of this fact used the design rooms 902, 903, and 900. This batch tests it in five rooms that no run has
+  used.
+- The support claim is "faster than plain training". It needs the frozen recipe against plain training in rooms
+  outside the design, with a selection step that does not use the report starts.
+- Each saved student of this batch is a new giver and a new receiver for later trades.
+
+## 2. The five tasks
+
+A task is one room: six boards, a routine of 12 touches in a fixed order, and a hidden spot on each board. The room
+number is the seed of the room.
+
+| Task | Room | First board of its routine |
+|---|---|---|
+| 1 | 910 | red |
+| 2 | 911 | white |
+| 3 | 912 | purple |
+| 4 | 913 | green |
+| 5 | 914 | yellow |
+
+- The rooms are the next five numbers after the design rooms 900 to 908, with one number left free. I chose them by
+  number, before any run in them. I read only the order of each routine, because part 2 needs the first board.
+- The practice of the base brain uses seeds from 10,000 on, so the base brain has not seen these rooms.
+- Reserve rooms: 915, then 916 (both start with purple). A room goes out only by this rule: its rehearsal has fewer
+  than 12 whole routines in 24 attempts. The next reserve room takes its place.
+
+## 3. Setup, and the check of equal numbers
+
+1. Do the setup of `STACK.md` section 6. Torch must be the version of that section.
+2. Get three folders that are not in git: the controller (`sonic`, 1.9 GB), the base model (`brain`, 1.7 GB), and
+   the brain of practice 9 (`practice9/brain_261min.pt`, 3.4 GB). Munish sends them.
+3. Run the unit tests of the summary line in section 4. All must pass.
+4. Run the check of equal numbers. The unchanged brain with the note in room 902 must have 24 to 29 whole routines of
+   36. Four runs on the first machine gave 24, 27, 27, and 29. If the number is outside, stop and report it. No run
+   of section 4 starts before this check passes.
+
+```bash
+python -u elsewhere.py $COMMON --out $OUT/parity_902.jsonl --rooms 902 --starts 2000000
+```
+
+The record has two parts for the room: `quiet` (the robot alone, no note) and `with_notes`. The check reads
+`with_notes`.
+
+## 4. The runs
+
+WARNING: run one GPU job at a time. A run needs about 20 GB of free main memory. Do not start a run under that.
+
+Each command runs in the folder `humanoid/` of the branch `skydive`. `$WORK` is the folder with the three folders of
+section 3, and `$OUT` is a new folder for the results. On Linux, set `MUJOCO_GL=egl`. On Windows, leave it out.
+
+```bash
+export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 TOKENIZERS_PARALLELISM=false PYTORCH_ALLOC_CONF=expandable_segments:True
+COMMON="--sonic $WORK/sonic --model $WORK/brain --load $WORK/practice9/brain_261min.pt"
+RECIPE="--weights all --soft --rounds 6 --steps 300 --test-each 6 --starts 2000000 --scenes 800 --save"
+```
+
+Unit tests, from the top folder of the repository, with no GPU:
+`python -m pytest tests/test_start.py tests/test_elsewhere.py tests/test_routine.py tests/test_consolidate.py tests/test_weights.py tests/test_mix.py -q`
+
+### Part 1: one student for each room (about 7 hours)
+
+For each room N of 910, 911, 912, 913, 914:
+
+```bash
+python -u weights.py rehearse $COMMON --out $OUT --seed N
+python -u consolidate.py $COMMON --out $OUT --data $OUT/rehearsal_N_12.pkl --name frozen_N_r0 $RECIPE \
+  --policy student --share 0.7 --labels program --mean 0.998 --repeat 0
+```
+
+- The first command lets the base brain do the routine 24 times with exact notes. It takes about 6 minutes. Count
+  the whole routines for the rule of section 2.
+- The second command is the frozen recipe of `WEIGHTS.md` 6.20. It takes about 75 minutes with its tests and writes
+  the student `frozen_N_r0.pt` (3 GB) and the record `frozen_N_r0.jsonl`.
+
+### Part 2: the first block moves to another robot (about 1.5 hours)
+
+Each receiver gets layers 0 to 5 of the student of the next room. Then it runs alone in its own room.
+
+| Trade | Receiver (the test runs in its room) | Giver of layers 0 to 5 | Its own first board | Predicted first board |
+|---|---|---|---|---|
+| a | 910 | 911 | red | white |
+| b | 911 | 912 | white | purple |
+| c | 912 | 913 | purple | green |
+| d | 913 | 914 | green | yellow |
+| e | 914 | 910 | yellow | red |
+
+For trade a (receiver R = 910, giver G = 911); the other four change the two numbers:
+
+```bash
+python mix.py --load $OUT/frozen_R_r0.pt --weights $OUT/frozen_G_r0.pt \
+  --only layer00 layer01 layer02 layer03 layer04 layer05 --out $OUT/trade_R_low_of_G.pt
+python -u elsewhere.py $COMMON --weights $OUT/trade_R_low_of_G.pt --out $OUT/trade_R_low_of_G.jsonl --rooms R --starts 2000000
+```
+
+If a reserve room replaces a room, its giver is the next room in the list whose first board differs from its own.
+
+### Part 3: repeats, plain training, and the report starts (about 37 hours)
+
+For each room N, two more runs of the recipe and three runs of plain training:
+
+```bash
+python -u consolidate.py $COMMON --out $OUT --data $OUT/rehearsal_N_12.pkl --name frozen_N_r1 $RECIPE \
+  --policy student --share 0.7 --labels program --mean 0.998 --repeat 1 --no-start
+# the same with r2 and --repeat 2
+python -u consolidate.py $COMMON --out $OUT --data $OUT/rehearsal_N_12.pkl --name plain_N_r0 $RECIPE \
+  --policy teacher --repeat 0 --no-start
+# the same with r1 and r2
+```
+
+Then each of the 30 saved students runs on a second set of starts, about 12 minutes each:
+
+```bash
+python -u elsewhere.py $COMMON --weights $OUT/NAME.pt --out $OUT/report_NAME.jsonl --rooms N --starts 3000000
+```
+
+The disk needs about 110 GB for the 30 students and the 5 trades.
+
+## 5. The rules, before the runs
+
+**Part 2.** The number is first touches of the 36 attempts alone.
+
+- A prediction holds if 30 or more of 36 attempts touch the predicted board first.
+- "The first block carries the first board in held-out rooms" holds if 4 or 5 of the 5 predictions hold. It fails at
+  2 or fewer. At 3 the record says which trades hold.
+- A receiver whose own student has no touch in most attempts is reported with this fact. Its trade still counts.
+
+**Part 3.** The number is whole routines of 36 alone.
+
+- Rule 6.5 of `WEIGHTS.md`, by the letter: the recipe has a clear yes in a room if each of its three runs has 18 or
+  more of 36 on starts 2,000,000.
+- The selection step: of the three runs of one method in one room, keep the run with the most whole routines on
+  starts 2,000,000. Report this run on starts 3,000,000. The report starts play no part in the choice.
+- The recipe beats plain training in a room if its kept run has more than 5 whole routines above the kept run of
+  plain training, on starts 3,000,000. The noise of one test is about 4 of 36.
+- "Faster than plain training in held-out rooms" holds at 4 or 5 of 5 rooms. It fails at 2 or fewer.
+
+**Limits to state with each result.** The recipe and plain training do not use equal data: the recipe adds attempts
+of the student and goals of a program that reads the true state of the simulator. Both methods lose the use of the
+note. One test of one brain has a noise of about 4 of 36.
+
+## 6. What comes back
+
+- Each `.jsonl` record and each log, as one archive to Munish. No `.pt` file goes into git.
+- The count of whole routines of each rehearsal.
+- The number of the check of equal numbers.
+- The students stay on the disk of the second machine for later trades.
