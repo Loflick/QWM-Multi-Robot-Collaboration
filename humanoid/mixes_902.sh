@@ -40,6 +40,9 @@ recipe() {
     still[12]_drop_l[0-9][0-9]_[0-9][0-9])   # a run of 6.39 without the change of the layers FIRST to LAST
       local run=${1:5:1} first=$((10#${1:13:2})) last=$((10#${1:16:2}))
       echo "B | S$run | --only $REST $(except $first $last)" ;;
+    o90[03]_drop_l[0-9][0-9]_[0-9][0-9])   # the student of room 903 or 900 without the change of the layers FIRST to LAST
+      local room=${1:1:3} first=$((10#${1:11:2})) last=$((10#${1:14:2}))
+      echo "B | O$room | --only $REST $(except $first $last)" ;;
     r1_drop_l[0-9][0-9])                  # one layer
       local one=$((10#${1:9:2}))
       echo "B | R1 | --only $REST $(except $one $one)" ;;
@@ -56,6 +59,9 @@ o903low_in_r3 o903mid_in_r3 o903top_in_r3 o900low_in_r3 o900mid_in_r3 o900top_in
 r3low_in_o903 r3low_in_o900 o900low_in_o903 o903low_in_o900
 r3mid_in_o900 r3top_in_o900 r3toprest_in_o900 o900toprest_in_r3
 r1_drop_l20_21 r1_drop_l19_21 r1_drop_l02_03 r1_drop_l01_03
+o903_drop_l06_23 o900_drop_l06_23 r3_drop_l06_17 r1_drop_l22_23 r1_drop_l18_19
+r3mid_in_r2 r3mid_in_r5 r1mid_in_r2 r1mid_in_r5 r2mid_in_r1 r2mid_in_r3 r2mid_in_r5 r5mid_in_r1 r5mid_in_r2 r5mid_in_r3
+r3top_in_r1 r2top_in_r1 r5top_in_r1
 still1_drop_l00_05 still1_drop_l06_11 still1_drop_l12_17 still2_drop_l00_05 still2_drop_l06_11 still2_drop_l12_17"
 
 if [ $# -lt 4 ]; then

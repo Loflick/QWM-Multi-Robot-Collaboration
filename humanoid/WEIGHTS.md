@@ -2443,6 +2443,55 @@ the owner of layers 6-17. "First": of the owner of layers 0-5.
 last block says where on it. If no reading holds, candidate C stays with one fact, and the next step is a later step
 of the routine. **Limits.** One pair of students, two boards, the first step only.
 
+### 6.51 The go of the user, the deletion, and the rules of seven more tests (2026-12-27, 18:56; no result yet)
+
+**The order.** The user answered the three questions of 6.48 to 6.50 on 2026-12-27: "Let's do the delete and run. Give
+me Logan's message and the 5 tasks for his machine." So the test brains go, and the tests of 6.50, of 6.48, and of
+6.47 run, in this order. `HELD_OUT.md` has the batch for the second machine.
+
+**The deletion.** 25 of the 31 test brains are deleted (75 GB). Before the deletion each file had the checksum of
+`mixes_902.sha256`. Six brains stay, because the next tests use them: `o900low_in_r3`, `o900mid_in_r3`,
+`o900top_in_r3`, `r3low_in_o900`, `r1_drop_l19_21`, `r1_drop_l20_21`. The disk has 155 GB free. No record is deleted.
+
+**The start.** The four new brains of 6.50 are built, and `mixes_902.sha256` has their checksums (66 lines). The
+first start of the tests stopped after the builds: I changed `mixes_902.sh` while it ran, and the shell read a broken
+line. The four builds were complete before the error. Rule from now on: no change of a script that runs. The tests of
+6.50 started again at 18:56.
+
+**The rules of seven more tests, before any of them runs.** They answer points 2, 4, and 5 of 6.48. Each test is
+room 902, starts 2,000,000, 36 attempts alone and 36 with the note. `mixes_902.sh` has each recipe.
+
+*Test A (point 2): the first block with no trained later layers.* Two brains: the unchanged brain with layers 0-5 and
+the four small groups of the student of room 903 (`o903_drop_l06_23`), and the same with the student of room 900
+(`o900_drop_l06_23`). This is the form of `r1_drop_l06_23` of 6.32, which touches yellow first in 29 of 36 attempts
+and has no touch in 7.
+
+- Prediction: green first for the student of room 903, red first for the student of room 900.
+- The prediction holds for a brain if 24 or more of 36 attempts alone touch the predicted board first, and 3 or fewer
+  touch another board first.
+- The record states the place of the palm against the middle of the board, the spot of room 902, and the spot of the
+  room of the giver. The place has no rule here; 6.50 has the rule for the place.
+
+*Test B (point 4): the middle block removed from `r3`.* One brain: `r3_drop_l06_17`. With the middle block of a wrong
+giver, `r3` touches yellow and red right and then purple at step 3, in 25 and 17 of 36 attempts (6.41).
+
+- "A foreign middle block acts as a removal" holds if the brain has 3 or fewer routines alone and its most frequent
+  end is purple at step 3, in 17 or more of 36 attempts.
+- It does not hold if another end is the most frequent one, or if the brain has 8 or more routines.
+- If it holds, the 0 of the two wrong givers in the middle block says nothing about the giver.
+
+*Test C (point 5): two last layers of `r1`, at three places.* Two new brains: `r1_drop_l22_23` and `r1_drop_l18_19`.
+Two brains a second time: `r1_drop_l20_21` (first test 11 alone, 23 with the note) and `r1_drop_l19_21` (2 and 25).
+
+- A number repeats if the second test is within 5 of the first, alone and with the note.
+- "The count of the layers decides" holds if the three places with two layers removed are within 5 of each other in
+  routines alone. Layers 20-21 enter with the mean of their two tests.
+- "The place of the layers decides" holds if the largest and the smallest of the three differ by 10 or more.
+- Between the two the record says "not clear".
+
+**The order of the runs.** The ten tests of 6.50, then tests A, B, and C, then the 14 trades of 6.47: 31 tests of one
+room, about 6 hours. One job runs at a time, and each job waits for 22 GB of main memory.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
