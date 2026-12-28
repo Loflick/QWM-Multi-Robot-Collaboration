@@ -176,7 +176,12 @@ The giver decides most. The strong runs `r1` and `r3` work as givers in 5 of 6 t
 in 0 of 6. The middle block of `r1` lifts the weak run `r5` from 13 to 25 of 36. The last block of each run of room
 902 works in `r1` (26, 28, 27 against 28).
 
-**The picture after these tests, with no rule of its own.** In the strong students the blocks have different jobs at
-the first steps: layers 0-5 name the first board, layers 6-17 hold the order from step 3 on, and layers 18-23 hold
-where to press. The weaker student of room 900 does not fit in two tests. The held-out rooms test the picture with
-students that no test has seen.
+**Review of the four results by two agents (`WEIGHTS.md` 6.55).** The numbers hold; 12 lines were loose and are
+corrected. The picture "layers 0-5 the first board, layers 6-17 the order, layers 18-23 the place" does not stand as
+a rule. It describes `r3`. `r1` without its middle block stops after step 1, and the student of room 900 fits in
+neither test. Four sentences stand: (1) the first block sets the first board in a trained receiver, across rooms;
+(2) a block of another room gives 0, and for the middle block this is the effect of a removal; (3) in one brain the
+last block of `r3` gives the place of the press on a board that the other blocks chose; (4) inside one room the
+middle block of `r1` works in each receiver and repairs two weak runs. A claim "block X holds Y" is a claim about
+one run. The paper needs many students (the held-out rooms), or the claim "a part moves between two robots, and the
+giver predicts what moves".
