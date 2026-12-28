@@ -33,6 +33,7 @@ does the routine with no note?
 | A block of another room breaks the routine | A block of a student of another room gives 0 of 36 alone in 6 of 6 tests, where the block of a student of the same room gives 19 to 25. Content of the giver is shown for the first block only | 6.41, 6.48 |
 | The first six layers decide which board is first, and a trained receiver does not override them | Six brains over three rooms (3 first blocks, 2 receivers each): each starts with the first board of the giver in 36 of 36 attempts. Four of the six were written before the test, as a replication in the other direction | 6.41, 6.46, 6.48 |
 | The receiver gives the place on the board, in two clear cases | Red in rooms 902 and 903: 35 and 36 of 36 touches near the spot of the receiver, 22 and 26 cm from the spot of the giver. One case is mixed and three cannot test it | 6.46, 6.48 |
+| The last block of one strong student carries the place on the board to another robot; no one block holds the place in general | A robot with the first and the middle block of the student of room 900 and the last block of `r3` goes to red and presses it where `r3` learned it: 29 of 36 within 6 cm, 0 at the spot of the other room. Each of four brains with the last block of `r3` does so (25 to 35 of 36). The last block of the weaker student of room 900 does not carry the place alone (2 of 33). The rule written before the test says "no reading holds" | 6.50, 6.52 |
 | In one student the routine falls and the note comes back as last layers are removed | With 0, 1, 2, 3, 6 layers removed: 28, 21, 11, 2, 0 of 36 alone and 2, 12, 23, 25, 31 with the note (one student) | 6.44 |
 | The place of a part moves with the training; in the students seen the order of the parts stays | With layers 18 to 23 held still, the removal of layers 12 to 17 gives 0 of 36 with a miss of the spot (two students) | 6.45 |
 | A student of 1,800 steps reads a note in one new room | 28 of 36 in room 903 and 10 in room 900 with the notes of those rooms; 4 in its own room. A trade of a block does not help it, and the trade of the middle layers makes it worse | 6.42 |
@@ -97,6 +98,9 @@ closed by argument (6.28), and V11 is open.
   has parts; a part is specific to its routine and moves to another robot). After the five controls of that day and
   their review (6.48), one fact with content stands: the first six layers decide the first board and take this to
   another robot. The claim needs a second fact of this kind, and a search of the work of other people.
+- The place test of 2026-12-27 (6.52) gives the second fact in one direction: the last block of `r3` moves the place
+  of the press to a robot with no other part of `r3`. The rule written first does not hold, because the weaker
+  student does not show it. The next step is the same test with a second strong giver.
 - Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
   a measure where the weights win.
 

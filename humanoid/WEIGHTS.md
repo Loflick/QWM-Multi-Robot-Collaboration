@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-26, 18:12). The sections below have the numbers.**
+**Where the work stands (2026-12-27, 20:46). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -132,6 +132,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does the note stay when the last six layers do not learn? | Not by the rule. Two runs have 19 of 36 alone; with the note they have 12 and 0 (rule: at least 14). The spot goes into the layers below | 6.39 |
 | Is a block specific to its routine? (reason C of the paper, the decision of the user) | A block of a student of another room gives 0 of 36 in 6 of 6 tests, where the block of a student of the same room gives 19 to 25. For the middle and the last block this 0 does not tell "wrong content" from "does not fit" | 6.40, 6.41, 6.48 |
 | What does a block carry? | Layers 0 to 5 decide which board is first, in 6 brains (3 first blocks, 2 receivers each); a trained receiver does not override them. For the other blocks no content is shown. The place on the board comes from the receiver in two clear cases | 6.41, 6.46, 6.48 |
+| Which block holds the place on the board? | No one block, by the rule written first. The last block of the strong student `r3` carries the place to a robot with no other part of `r3` (29 of 36 within 6 cm). The last block of the weaker student of room 900 does not carry it alone. The middle and the first block never give the place | 6.50, 6.52 |
 | Do two good runs share their parts? | Not shown. One giver works in two receivers; the middle layers of a second good run give 0 in the bad run | 6.43 |
 | Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
 | How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 2, 12, 23, 25, 31 | 6.44 |
@@ -2491,6 +2492,74 @@ Two brains a second time: `r1_drop_l20_21` (first test 11 alone, 23 with the not
 
 **The order of the runs.** The ten tests of 6.50, then tests A, B, and C, then the 14 trades of 6.47: 31 tests of one
 room, about 6 hours. One job runs at a time, and each job waits for 22 GB of main memory.
+
+### 6.52 Result of 6.50: no one block holds the place; the last block of `r3` carries it, the last block of the weaker student does not (2026-12-27, 20:46)
+
+Ten tests, records `spot_900_*` and `spot_902_*`, 18:58 to 20:45, no failed job. Each brain passes the check of the
+first board: 31 to 36 of 36 attempts alone touch the board of the owner of layers 0-5 (yellow for `r3`, red for the
+student of room 900), and the other attempts have no touch. The place is the place of the palm in the record (6.49),
+against the true spots: yellow (+6.8, -10.5) cm in room 902 and (-9.3, +4.0) in room 900; red (-9.7, +0.8) and
+(+10.4, +10.3).
+
+| First, middle, last block from | Brain | Touches | Within 6 cm of the spot of 902 | of the spot of 900 | of the middle | Median distance to the spot of 902, of 900 (cm) | Follows |
+|---|---|---|---|---|---|---|---|
+| 902, 902, 902 | `r3` | 36 | 31 | 0 | 0 | 4.9, 18.0 | 902 |
+| 902, 900, 902 | `o900mid_in_r3` | 36 | 25 | 0 | 1 | 5.6, 17.1 | 902 |
+| 902, 902, 900 | `o900top_in_r3` | 33 | 0 | 2 | 17 | 15.5, 12.5 | no owner |
+| 902, 900, 900 | `r3low_in_o900` | 36 | 0 | 18 | 3 | 19.0, 6.1 | no owner |
+| 900, 900, 900 | student of 900 | 36 | 0 | 18 | 3 | 17.8, 6.0 | no owner |
+| 900, 902, 900 | `r3mid_in_o900` | 36 | 6 | 0 | 32 | 7.7, 15.5 | no owner |
+| 900, 900, 902 | `r3top_in_o900` | 36 | 29 | 0 | 10 | 2.7, 19.7 | 902 |
+| 900, 902, 902 | `o900low_in_r3` | 36 | 35 | 0 | 0 | 2.1, 23.7 | 902 |
+| 902, 902, 900 and the four small groups of 900 | `o900toprest_in_r3` | 31 | 0 | 14 | 11 | 17.8, 6.4 | no owner |
+| 900, 900, 902 and the four small groups of 902 | `r3toprest_in_o900` | 33 | 27 | 0 | 7 | 1.9, 21.1 | 902 |
+
+**By the rule of 6.50: no reading holds.** The record says "the place is not held by one block".
+
+| Reading | The 4 brains that tell it from "top" or from "middle" | Brains that follow its owner |
+|---|---|---|
+| Top, against middle | rows 2, 3, 6, 7 | 2 of 4 (rows 2 and 7) |
+| Top, against first | rows 3, 4, 7, 8 | 2 of 4 (rows 7 and 8) |
+| Middle, against top | rows 2, 3, 6, 7 | 0 of 4 |
+| First, against top | rows 3, 4, 7, 8 | 0 of 4 |
+
+**A fault of the rule, found with the result.** The student of room 900 itself does not pass the limit of 24: alone
+in room 902 it has 18 of 36 touches within 6 cm of its own spot (median 6.0 cm). The rule had no reference for a
+student in a room that is not its own. So no brain with the last block of this student can "follow" by the rule. I
+do not change the rule after the result. The readings below have no rule.
+
+**What the numbers show (read after the result).**
+
+- "Middle" and "first" are out. In no brain does the palm go to the spot of an owner that does not own the last
+  block: 0 of 36 in five of the six mixed brains, and 6 of 36 in the sixth, which touches near the middle of the board.
+- The last block of `r3` carries the place. Each brain with layers 18-23 of `r3` puts the palm at the spot of room
+  902: 31, 25, 29, and 35 of 36. Row 7 is the clear case: the first and the middle block are from the student of
+  room 900, so the robot goes to red, and it presses red where `r3` learned it (29 of 36 within 6 cm, median
+  2.7 cm; 0 at the spot of room 900). One robot gives the board and another gives the place on it.
+- The last block of the student of room 900 does not carry the place alone. With the two other blocks of `r3` the
+  palm is near the middle of the board (row 3: 2 of 33 at the spot of 900). The place of 900 comes only with the
+  middle block of 900 (row 4: 18 of 36, the level of the student itself), or with the four small groups of 900 (row 9:
+  14 of 31, median 6.4 cm). With the middle block of `r3` between its own two blocks, the student of 900 presses the
+  middle of the board (row 6: 32 of 36).
+- The four small groups: they move the place in one direction (row 3 against row 9: 2 to 14 at the spot of 900) and
+  not in the other (row 7 against row 10: 29 of 36 and 27 of 33).
+- The two students differ in strength. `r3` has 25 of 36 routines alone in its room, and the student of room 900 has
+  11. A cause that fits, with no test: in a strong student the last block holds the place; in a weak student the
+  place is spread over the middle block, the last block, and the small groups.
+
+**What it means for candidate C.** The second fact with content exists in one direction: the last block of `r3`
+moves the place of the press to a robot that has no other part of `r3`. It is one giver, two boards, and the first
+step. It is not a general rule, and the pre-written rule says so. The claim "the first block says which board, the
+last block says where" needs the same test with a second strong giver, and a rule with a reference: the count of
+each mixed brain against the count of the pure student in the same foreign room.
+
+**A repeat inside this test.** Row 4 is the brain of 6.46, which had 23 of 36 within 6 cm of the spot of room 900.
+This run has 18. The run is a second test of one brain, and the place is in whole cm here, so a touch at the limit
+can fall on the other side.
+
+**Method of the count.** The text of a failed touch in the record starts with `touched <board> at <left> <up>`, in
+whole cm. The count takes the attempts alone that touch the board of the first block, and the distance of this place
+to each true spot and to the middle of the board.
 
 ## 7. Work of other people
 
