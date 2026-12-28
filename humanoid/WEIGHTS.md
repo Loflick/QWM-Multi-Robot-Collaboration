@@ -133,6 +133,8 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Is a block specific to its routine? (reason C of the paper, the decision of the user) | A block of a student of another room gives 0 of 36 in 6 of 6 tests, where the block of a student of the same room gives 19 to 25. For the middle and the last block this 0 does not tell "wrong content" from "does not fit" | 6.40, 6.41, 6.48 |
 | What does a block carry? | Layers 0 to 5 decide which board is first, in 6 brains (3 first blocks, 2 receivers each); a trained receiver does not override them. For the other blocks no content is shown. The place on the board comes from the receiver in two clear cases | 6.41, 6.46, 6.48 |
 | Which block holds the place on the board? | No one block, by the rule written first. The last block of the strong student `r3` carries the place to a robot with no other part of `r3` (29 of 36 within 6 cm). The last block of the weaker student of room 900 does not carry it alone. The middle and the first block never give the place | 6.50, 6.52 |
+| What does the middle block hold? | With no trained middle block `r3` makes steps 1 and 2 and then touches a wrong board at its right spot (35 of 36). A foreign middle block fails in the same way, so its 0 says nothing about the giver | 6.53 |
+| Which last layers switch between the routine and the note? | In `r1`, layers 20 and 21: without them 11 of 36 alone and 23 to 25 with the note, two tests. Without layers 22-23 or 18-19 the student is as before (29 and 24 alone) | 6.53 |
 | Do two good runs share their parts? | Not shown. One giver works in two receivers; the middle layers of a second good run give 0 in the bad run | 6.43 |
 | Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
 | How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 2, 12, 23, 25, 31 | 6.44 |
@@ -2560,6 +2562,64 @@ can fall on the other side.
 **Method of the count.** The text of a failed touch in the record starts with `touched <board> at <left> <up>`, in
 whole cm. The count takes the attempts alone that touch the board of the first block, and the distance of this place
 to each true spot and to the middle of the board.
+
+### 6.53 Result of tests A, B, and C of 6.51 (2026-12-27, 22:30)
+
+Seven tests, 20:47 to 22:22, room 902, starts 2,000,000, no failed job. Each rule is in 6.51.
+
+**Test A: the first block with no trained later layers. The prediction holds for one of two brains.**
+
+| Brain | First touch alone | Verdict by the rule |
+|---|---|---|
+| Unchanged brain with layers 0-5 and the small groups of the student of room 903 | green 25, no touch 11, other board 0 | Holds (24 or more, 3 or fewer on another board) |
+| The same with the student of room 900 | no touch 36 | Does not hold (red 0) |
+| For comparison, the same form with `r1` (6.32) | yellow 29, no touch 7 | |
+
+- The place of the 25 touches of green: 24 within 6 cm of the middle of the board (median 3.2 cm), 0 at the spot of
+  room 902, 1 at the spot of room 903. So the first block gives the board and no place.
+- The student of room 900 is the weaker student again (11 of 36 alone in its room). Its first block decides the
+  first board in a trained receiver (36 of 36, 6.41 and 6.52), and it gives no touch in the unchanged brain.
+- Reading with no rule: the first block of a student names the board, and later layers must turn this into a walk
+  and a touch. The unchanged later layers do it for two of three students.
+
+**Test B: the middle block removed from `r3`. "A foreign middle block acts as a removal" holds.**
+
+| Brain | Routines alone | Right touches | End at step 3 |
+|---|---|---|---|
+| `r3` without layers 6-17 | 0 | 72 (2 in each attempt) | purple 21, blue 14, white 1 |
+| `r3` with layers 6-17 of the student of room 903 (6.41) | 0 | 2 in 31 attempts | purple 25, blue 6 |
+| `r3` with layers 6-17 of the student of room 900 (6.41) | 0 | 2 in 29 attempts | purple 17, blue 7, white 6 |
+
+- The rule: 3 or fewer routines, and purple at step 3 is the most frequent end in 17 or more attempts. It has 21.
+- So the 0 of the two wrong givers in the middle block says nothing about the giver. Point 4 of 6.48 stands in full.
+- A reading with no rule, which the place in the record gives: with no trained middle block the robot makes steps 1
+  and 2, and then it touches a wrong board at the right place. 20 of the 21 touches of purple and each of the 14
+  touches of blue are within 6 cm of the spot of that board. The board that is due is white. So the spots stay
+  and the order of the routine goes. With the note this brain has 22 of 36 whole routines.
+
+**Test C: two last layers of `r1` at three places. "The place of the layers decides" holds.**
+
+| Layers removed from `r1` | Routines alone | With the note |
+|---|---|---|
+| none (6.36) | 28 | 2 |
+| 22-23 | 29 | 1 |
+| 20-21 | 11 and 11 | 23 and 25 |
+| 18-19 | 24 | 6 |
+| 19-21 | 2 and 5 | 25 and 25 |
+
+- Both repeats hold: each second number is within 5 of the first.
+- The three places with two layers removed have 29, 11, and 24. The largest and the smallest differ by 18, and the
+  rule needs 10. The count of the layers does not decide.
+- Layers 20 and 21 are the place: their removal halves the routine and brings the note back. The removal of layers
+  22-23 or 18-19 does neither. So the sentence "the routine falls and the note comes back layer by layer" is wrong
+  for `r1`. The right sentence: in `r1` two layers, 20 and 21, hold most of the switch between the routine and the
+  note. It is one student; layers 20 and 21 were picked after 6.34, and this test is their first test with a rule.
+
+**What the three tests give, with the result of 6.52, as a picture with no rule.** In the strong students the three
+blocks have different jobs at the first steps: layers 0-5 name the first board, layers 6-17 hold the order from step
+3 on, and layers 18-23 hold where to press. Two facts carry a rule that held: the first board (6.41, 6.46) and the
+removal of the middle block (this section). The place of the press has one clear direction (6.52). The weaker
+student of room 900 does not fit this picture in two tests. The picture needs the students of the held-out rooms.
 
 ## 7. Work of other people
 
