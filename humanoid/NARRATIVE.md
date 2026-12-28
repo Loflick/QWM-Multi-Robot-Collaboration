@@ -164,3 +164,14 @@ of 36), and one of them has no other part of `r3`. So one robot gives the board 
 The last block of the weaker student of room 900 does not carry the place alone. The middle and the first block
 never give the place. The claim "the first block says which board, the last block says where" needs a second strong
 giver.
+
+**Result of tests 2 and 3 (`WEIGHTS.md` 6.53).** With no trained middle block, `r3` makes steps 1 and 2 and then
+touches a wrong board at its spot: the spots stay and the order goes. A foreign middle block fails in the same way.
+In `r1`, layers 20 and 21 hold the switch between the routine and the note; layers 18-19 and 22-23 do not. The first
+block of the student of room 903 names its board in the unchanged brain; the first block of the weaker student of
+room 900 gives no touch there.
+
+**The picture after these tests, with no rule of its own.** In the strong students the blocks have different jobs at
+the first steps: layers 0-5 name the first board, layers 6-17 hold the order from step 3 on, and layers 18-23 hold
+where to press. The weaker student of room 900 does not fit in two tests. The held-out rooms test the picture with
+students that no test has seen.

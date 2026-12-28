@@ -133,7 +133,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Is a block specific to its routine? (reason C of the paper, the decision of the user) | A block of a student of another room gives 0 of 36 in 6 of 6 tests, where the block of a student of the same room gives 19 to 25. For the middle and the last block this 0 does not tell "wrong content" from "does not fit" | 6.40, 6.41, 6.48 |
 | What does a block carry? | Layers 0 to 5 decide which board is first, in 6 brains (3 first blocks, 2 receivers each); a trained receiver does not override them. For the other blocks no content is shown. The place on the board comes from the receiver in two clear cases | 6.41, 6.46, 6.48 |
 | Which block holds the place on the board? | No one block, by the rule written first. The last block of the strong student `r3` carries the place to a robot with no other part of `r3` (29 of 36 within 6 cm). The last block of the weaker student of room 900 does not carry it alone. The middle and the first block never give the place | 6.50, 6.52 |
-| What does the middle block hold? | With no trained middle block `r3` makes steps 1 and 2 and then touches a wrong board at its right spot (35 of 36). A foreign middle block fails in the same way, so its 0 says nothing about the giver | 6.53 |
+| What does the middle block hold? | With no trained middle block `r3` makes steps 1 and 2 and then touches a wrong board at its spot (33 of 36 at 5 cm or less). A foreign middle block fails in the same way, so its 0 says nothing about the giver | 6.53 |
 | Which last layers switch between the routine and the note? | In `r1`, layers 20 and 21: without them 11 of 36 alone and 23 to 25 with the note, two tests. Without layers 22-23 or 18-19 the student is as before (29 and 24 alone) | 6.53 |
 | Do two good runs share their parts? | Not shown. One giver works in two receivers; the middle layers of a second good run give 0 in the bad run | 6.43 |
 | Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
@@ -2593,8 +2593,9 @@ Seven tests, 20:47 to 22:22, room 902, starts 2,000,000, no failed job. Each rul
 - The rule: 3 or fewer routines, and purple at step 3 is the most frequent end in 17 or more attempts. It has 21.
 - So the 0 of the two wrong givers in the middle block says nothing about the giver. Point 4 of 6.48 stands in full.
 - A reading with no rule, which the place in the record gives: with no trained middle block the robot makes steps 1
-  and 2, and then it touches a wrong board at the right place. 20 of the 21 touches of purple and each of the 14
-  touches of blue are within 6 cm of the spot of that board. The board that is due is white. So the spots stay
+  and 2, and then it touches a wrong board at the right place. 19 of the 21 touches of purple and each of the 14
+  touches of blue are 5 cm or less from the spot of that board; two touches of purple are at 6 and 7 cm. The board
+  that is due is white. So the spots stay
   and the order of the routine goes. With the note this brain has 22 of 36 whole routines.
 
 **Test C: two last layers of `r1` at three places. "The place of the layers decides" holds.**
