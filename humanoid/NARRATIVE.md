@@ -171,6 +171,11 @@ In `r1`, layers 20 and 21 hold the switch between the routine and the note; laye
 block of the student of room 903 names its board in the unchanged brain; the first block of the weaker student of
 room 900 gives no touch there.
 
+**Result of test 4 (`WEIGHTS.md` 6.54).** "Good runs share their middle layers" does not hold: 5 of 12 trades work.
+The giver decides most. The strong runs `r1` and `r3` work as givers in 5 of 6 trades; the weak runs `r2` and `r5`
+in 0 of 6. The middle block of `r1` lifts the weak run `r5` from 13 to 25 of 36. The last block of each run of room
+902 works in `r1` (26, 28, 27 against 28).
+
 **The picture after these tests, with no rule of its own.** In the strong students the blocks have different jobs at
 the first steps: layers 0-5 name the first board, layers 6-17 hold the order from step 3 on, and layers 18-23 hold
 where to press. The weaker student of room 900 does not fit in two tests. The held-out rooms test the picture with

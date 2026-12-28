@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-27, 20:46). The sections below have the numbers.**
+**Where the work stands (2026-12-28, 09:55). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -135,7 +135,7 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Which block holds the place on the board? | No one block, by the rule written first. The last block of the strong student `r3` carries the place to a robot with no other part of `r3` (29 of 36 within 6 cm). The last block of the weaker student of room 900 does not carry it alone. The middle and the first block never give the place | 6.50, 6.52 |
 | What does the middle block hold? | With no trained middle block `r3` makes steps 1 and 2 and then touches a wrong board at its spot (33 of 36 at 5 cm or less). A foreign middle block fails in the same way, so its 0 says nothing about the giver | 6.53 |
 | Which last layers switch between the routine and the note? | In `r1`, layers 20 and 21: without them 11 of 36 alone and 23 to 25 with the note, two tests. Without layers 22-23 or 18-19 the student is as before (29 and 24 alone) | 6.53 |
-| Do two good runs share their parts? | Not shown. One giver works in two receivers; the middle layers of a second good run give 0 in the bad run | 6.43 |
+| Do two good runs share their parts? | The middle layers: no, as a group (5 of 12 trades work). The strong runs `r1` and `r3` work as givers in 5 of 6 trades, the weak runs `r2` and `r5` in 0 of 6. The last layers: yes inside one room, 4 of 4 trades | 6.43, 6.54 |
 | Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
 | How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 2, 12, 23, 25, 31 | 6.44 |
 | Where is the spot when the last layers do not learn? | In layers 12 to 17. The place of a part moves; in the students seen the order of the parts stays | 6.45 |
@@ -2621,6 +2621,65 @@ blocks have different jobs at the first steps: layers 0-5 name the first board, 
 3 on, and layers 18-23 hold where to press. Two facts carry a rule that held: the first board (6.41, 6.46) and the
 removal of the middle block (this section). The place of the press has one clear direction (6.52). The weaker
 student of room 900 does not fit this picture in two tests. The picture needs the students of the held-out rooms.
+
+### 6.54 Result of 6.47: good runs do not share their middle layers as a group; the strong givers work, the weak givers do not (2026-12-28, 09:55)
+
+Fourteen tests, room 902, starts 2,000,000, records `lay_902_<giver>mid_in_<receiver>` and `lay_902_<giver>top_in_r1`.
+No job failed. The chain waited from about 01:00 to 08:57 for free memory or a free GPU, because another program
+used the machine; the last four tests ran after it. `mixes_902.sha256` has the checksum of each new brain (85 lines).
+
+**The middle layers (6-17), whole routines alone of 36.** A row is the giver, a column is the receiver. The number
+in brackets is the run with its own middle layers.
+
+| Giver \ receiver | `r1` | `r2` | `r3` | `r5` |
+|---|---|---|---|---|
+| `r1` | (28) | 11 | 19 | 25 |
+| `r2` | 4 | (15) | 0 | 6 |
+| `r3` | 21 | 0 | (25) | 8 |
+| `r5` | 6 | 0 | 1 | (13) |
+
+**By the rule of 6.47.** A trade works at 8 or more and at least half of the weaker parent (13 for the pair `r1` and
+`r3`). It fails at 3 or fewer.
+
+- Works: 5 of 12 (`r1` to `r3`, `r3` to `r1`, `r1` to `r2`, `r1` to `r5`, `r3` to `r5`; the last one is at its limit
+  of 8).
+- Fails: 4 of 12 (`r3` to `r2`, `r2` to `r3`, `r5` to `r2`, `r5` to `r3`). Between: 3 (`r2` to `r1`, `r2` to `r5`,
+  `r5` to `r1`).
+- "Good runs share their middle layers" needs 9 of 12 and does not hold at 6 or fewer. **It does not hold.**
+
+**The table, with no rule (giver, receiver, or pair).**
+
+- The giver decides most. The two strong runs as givers work in 5 of 6 trades: `r1` (28 alone) in 3 of 3, `r3`
+  (25) in 2 of 3. The two weak runs as givers work in 0 of 6: `r2` (15) and `r5` (13).
+- The middle layers of `r1` lift a weak receiver: `r5` goes from 13 to 25. 6.43 has the same for the bad run `r4`
+  (3 to 14, 16, 13). In `r2` they give 11, near its own 15.
+- The middle layers of a weak run break a strong receiver: `r1` falls from 28 to 4 and 6, `r3` from 25 to 0 and 1.
+- `r2` is a bad receiver: 11, 0, and 0.
+- So the 0 of `r3` in `r4` (6.43) fits a pattern of the receiver or of the pair, and `r1` is the one giver that
+  works in each of four receivers.
+
+**The last layers (18-23) into `r1`.** Each of the three trades works.
+
+| Last block of | Routines alone | With the note |
+|---|---|---|
+| `r1` (its own) | 28 | 2 |
+| `r3` | 26 | 22 |
+| `r2` | 28 | 5 |
+| `r5` | 27 | 15 |
+| For comparison: `r3` with the last block of `r1` (6.38) | 23 | 7 |
+
+- The last block of each run of room 902 works in `r1`, also the last block of the weak runs. With 6.38 this is 4
+  of 4 trades of the last block inside one room. The last block of another room gives 0 (6.41).
+- This fits the reading of 6.52 and 6.53: the last block holds where to press, and each run of one room learns the
+  same spots. It is a reading with no rule.
+- With the last block of `r3`, `r1` keeps the routine (26) and reads the note again (22 of 36, against 2). No rule
+  was written for the note here. It is one test, and it needs a repeat before it is a result.
+
+**What it means for candidate C.** The middle block is not a common part of good runs: it moves from a strong run
+and not from a weak one. The last block is a common part inside one room. A sentence that the numbers carry: "inside
+one room the last block is the same part in each run; the middle block is a part of its run, and the middle block of
+a strong run repairs a weak run". Limits: one room, one test for each brain with a noise of about 4 of 36, and two
+strong and two weak runs.
 
 ## 7. Work of other people
 
