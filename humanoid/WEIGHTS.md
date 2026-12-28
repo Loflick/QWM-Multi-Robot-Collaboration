@@ -2726,6 +2726,73 @@ between two robots, and what moves can be predicted from the giver".
 9 tests. (4) The test of the two last layers on `r3`: 3 tests. (5) Free: the records of test C again with a limit
 of 8 cm at step 1.
 
+### 6.56 The trades again with a softer measure, a mark of the giver, and the rules of seven more tests (2026-12-28, 10:12; no new run)
+
+**Why.** The review (6.55, point 4) says that whole routines are a cliff. This section reads the same records with
+two more numbers: the mean of right touches of 12, and the most frequent end of an attempt. No test ran for it.
+
+| Middle block of (giver) | In (receiver) | Whole routines of 36 | Right touches of 12, mean | Most frequent end (step, board touched, attempts) |
+|---|---|---|---|---|
+| `r1` | `r2` | 11 | 8.7 | step 10, no touch, 18 |
+| `r1` | `r3` | 19 | 8.1 | step 5, blue, 8 |
+| `r1` | `r5` | 25 | 9.8 | step 6, blue, 3 |
+| `r1` | `r4` (6.43) | 14 | 8.0 | step 10, no touch, 6 |
+| `r3` | `r1` | 21 | 8.6 | step 7, red, 2 |
+| `r3` | `r2` | 0 | 5.6 | step 7, yellow, 21 |
+| `r3` | `r5` | 8 | 9.3 | step 11, purple, 18 |
+| `r3` | `r4` (6.43) | 0 | 5.3 | step 7, yellow, 28 |
+| `r2` | `r1` | 4 | 5.7 | step 6, purple, 13 |
+| `r2` | `r3` | 0 | 4.9 | step 6, yellow, 34 |
+| `r2` | `r5` | 6 | 7.6 | after 12 right touches, blue, 6 |
+| `r5` | `r1` | 6 | 4.0 | step 3, blue, 12 |
+| `r5` | `r2` | 0 | 4.8 | step 8, blue, 7 |
+| `r5` | `r3` | 1 | 2.8 | step 3, blue, 26 |
+
+The four runs with their own middle block, on starts 3,000,000: 10.5 (`r1`), 8.4 (`r2`), 9.4 (`r3`), 8.6 (`r5`) right
+touches, and each has its most frequent end at step 6 on blue (4, 8, 4, and 11 attempts).
+
+**What the softer measure shows (read after the result).**
+
+- The giver effect stays. The middle block of `r1` gives 8.0 to 9.8 right touches in four receivers. The middle
+  block of `r3` gives 8.6 and 9.3 in two receivers and 5.3 and 5.6 in two. The middle blocks of `r2` and `r5` give
+  2.8 to 5.7 in a strong receiver.
+- The limit of the rule cuts close cells apart: `r3` in `r5` has 8 whole routines and 9.3 right touches, and `r1` in
+  `r2` has 11 and 8.7.
+- **A mark of the giver.** Where a trade breaks goes with the giver in three of four givers. The middle block of
+  `r3` breaks at step 7 with a touch of yellow in two receivers (21 and 28 of 36; red is due). The middle block of
+  `r5` breaks at step 3 with a touch of blue in two receivers (12 and 26; white is due). The middle block of `r2`
+  breaks at step 6 in two receivers (13 and 34), with different boards. The middle block of `r1` has no common place
+  of failure. This is a pattern in 6 of the 10 trades of these three givers, read after the result.
+
+**Seven tests with rules, before any of them runs. None runs before the user says so.** Each is 36 attempts alone
+and 36 with the note, starts 2,000,000. `mixes_902.sh` has each recipe.
+
+*T1 and T2: the one case of 6.52 (row 7), `r3top_in_o900`.* T1 is the same test again, in room 902. T2 is the same
+brain in room 900, where red is due at step 1 and the spot of room 900 is 22 cm from the spot of room 902.
+
+- T1 repeats if 24 or more of 36 touches of red are within 6 cm of the red spot of room 902 (first test: 29).
+- T2: "the place goes with the last block of `r3` in the other room too" holds if 24 or more of 36 attempts end at
+  step 1 with a touch of red within 6 cm of the red spot of room 902. It fails if 12 or fewer do. A right touch at
+  step 1 is a touch at the spot of room 900; the record gives their count.
+
+*T3: the middle block removed from `r2`, from `r5`, and from `r1` again with the place of the palm* (`r2_drop_l06_17`,
+`r5_drop_l06_17`, `r1_drop_l06_17`). Known: `r3` 36 of 36 attempts with 1 or more right touches and 0 whole routines;
+`r1` 34 and 0.
+
+- "Without its middle block a run still makes step 1 and does not finish" holds for a run if 30 or more of 36
+  attempts have 1 or more right touches, and 3 or fewer are whole. The sentence holds in general at 4 of 4 runs
+  (`r3` counts with its result). It fails at 2 or fewer.
+
+*T4: the mark of the giver, as a prediction.* Two new trades into the bad run `r4`: `r2mid_in_r4` and `r5mid_in_r4`.
+`r4` had the middle block of `r3` before, with the end at step 7 on yellow in 28 attempts.
+
+- Prediction: with the middle block of `r2` the most frequent end is at step 6. With the middle block of `r5` it is
+  at step 3 with a touch of blue.
+- A prediction holds if the most frequent end is the predicted one, in 12 or more of 36 attempts.
+- "The giver predicts where a trade of the middle block breaks" holds if both hold. It fails if neither holds.
+- A limit, stated first: step 6 is also the most frequent end of each run with its own middle block. So the
+  prediction for `r2` has less risk than the prediction for `r5`.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

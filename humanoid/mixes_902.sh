@@ -34,7 +34,7 @@ recipe() {
     r1_drop_head)   echo "B | R1 | --only embed_tokens state $(layers 0 23)" ;;
     r1_drop_l00_23) echo "B | R1 | --only $REST" ;;
     r3_drop_l00_23) echo "B | R3 | --only $REST" ;;
-    r[13]_drop_l[0-9][0-9]_[0-9][0-9])   # a block: the student without the change of the layers FIRST to LAST
+    r[1-5]_drop_l[0-9][0-9]_[0-9][0-9])   # a block: the student without the change of the layers FIRST to LAST
       local run=${1:1:1} first=$((10#${1:9:2})) last=$((10#${1:12:2}))
       echo "B | R$run | --only $REST $(except $first $last)" ;;
     still[12]_drop_l[0-9][0-9]_[0-9][0-9])   # a run of 6.39 without the change of the layers FIRST to LAST
@@ -62,6 +62,7 @@ r1_drop_l20_21 r1_drop_l19_21 r1_drop_l02_03 r1_drop_l01_03
 o903_drop_l06_23 o900_drop_l06_23 r3_drop_l06_17 r1_drop_l22_23 r1_drop_l18_19
 r3mid_in_r2 r3mid_in_r5 r1mid_in_r2 r1mid_in_r5 r2mid_in_r1 r2mid_in_r3 r2mid_in_r5 r5mid_in_r1 r5mid_in_r2 r5mid_in_r3
 r3top_in_r1 r2top_in_r1 r5top_in_r1
+r2_drop_l06_17 r5_drop_l06_17 r2mid_in_r4 r5mid_in_r4
 still1_drop_l00_05 still1_drop_l06_11 still1_drop_l12_17 still2_drop_l00_05 still2_drop_l06_11 still2_drop_l12_17"
 
 if [ $# -lt 4 ]; then
