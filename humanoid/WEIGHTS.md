@@ -2628,7 +2628,8 @@ student of room 900 does not fit this picture in two tests. The picture needs th
 Fourteen tests, room 902, starts 2,000,000, records `lay_902_<giver>mid_in_<receiver>` and `lay_902_<giver>top_in_r1`.
 No job failed. The machine was in suspend from 00:54 to about 08:45 (the system log has the suspend). The test of
 `r5mid_in_r2` was running at that moment and ended after the machine woke; the four tests after it ran in the morning.
-The simulator runs on its own clock, so a suspend must not change a result; a repeat of this one test checks it. `mixes_902.sha256` has the checksum of each new brain (85 lines).
+The simulator runs on its own clock, so a suspend must not change a result. A repeat of this one test on 2026-12-28
+confirms it: 0 of 36 alone and 0 with the note in both tests, with 171 and 184 right touches alone. `mixes_902.sha256` has the checksum of each new brain (85 lines).
 
 **The middle layers (6-17), whole routines alone of 36.** A row is the giver, a column is the receiver. The number
 in brackets is the run with its own middle layers.
