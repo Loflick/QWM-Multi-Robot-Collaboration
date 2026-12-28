@@ -159,10 +159,10 @@ has the rules of tests 2 and 3. The batch for the second machine is `HELD_OUT.md
 (910 to 914), with the rules of its results.
 
 **Result of test 1 (`WEIGHTS.md` 6.52).** By the rule written first, no one block holds the place on the board. One
-direction is clear: each of four brains with the last block of `r3` presses at the spot that `r3` learned (25 to 35
-of 36), and one of them has no other part of `r3`. So one robot gives the board and another gives the place on it.
+direction is clear: each of five brains with the last block of `r3` presses at the spot that `r3` learned (25 to 35
+of 36, and 27 of 33), and one of them has no other part of `r3`. So one robot gives the board and another gives the place on it.
 The last block of the weaker student of room 900 does not carry the place alone. The middle and the first block
-never give the place. The claim "the first block says which board, the last block says where" needs a second strong
+give the place in at most 6 of 36 attempts. The claim "the first block says which board, the last block says where" needs a second strong
 giver.
 
 **Result of tests 2 and 3 (`WEIGHTS.md` 6.53).** With no trained middle block, `r3` makes steps 1 and 2 and then

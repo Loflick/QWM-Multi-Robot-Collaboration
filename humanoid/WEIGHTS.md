@@ -132,10 +132,10 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Does the note stay when the last six layers do not learn? | Not by the rule. Two runs have 19 of 36 alone; with the note they have 12 and 0 (rule: at least 14). The spot goes into the layers below | 6.39 |
 | Is a block specific to its routine? (reason C of the paper, the decision of the user) | A block of a student of another room gives 0 of 36 in 6 of 6 tests, where the block of a student of the same room gives 19 to 25. For the middle and the last block this 0 does not tell "wrong content" from "does not fit" | 6.40, 6.41, 6.48 |
 | What does a block carry? | Layers 0 to 5 decide which board is first, in 6 brains (3 first blocks, 2 receivers each); a trained receiver does not override them. For the other blocks no content is shown. The place on the board comes from the receiver in two clear cases | 6.41, 6.46, 6.48 |
-| Which block holds the place on the board? | No one block, by the rule written first. The last block of the strong student `r3` carries the place to a robot with no other part of `r3` (29 of 36 within 6 cm). The last block of the weaker student of room 900 does not carry it alone. The middle and the first block never give the place | 6.50, 6.52 |
-| What does the middle block hold? | With no trained middle block `r3` makes steps 1 and 2 and then touches a wrong board at its spot (33 of 36 at 5 cm or less). A foreign middle block fails in the same way, so its 0 says nothing about the giver | 6.53 |
-| Which last layers switch between the routine and the note? | In `r1`, layers 20 and 21: without them 11 of 36 alone and 23 to 25 with the note, two tests. Without layers 22-23 or 18-19 the student is as before (29 and 24 alone) | 6.53 |
-| Do two good runs share their parts? | The middle layers: no, as a group (5 of 12 trades work). The strong runs `r1` and `r3` work as givers in 5 of 6 trades, the weak runs `r2` and `r5` in 0 of 6. The last layers: yes inside one room, 4 of 4 trades | 6.43, 6.54 |
+| Which block holds the place on the board? | No one block, by the rule written first. The last block of the strong student `r3` carries the place to a robot with no other part of `r3` (29 of 36 within 6 cm). The last block of the weaker student of room 900 does not carry it alone. The middle and the first block give the place in at most 6 of 36 attempts | 6.50, 6.52 |
+| What does the middle block hold? | No general answer. `r3` without it makes steps 1 and 2 and then goes to a wrong board; `r1` without it stops after step 1. A foreign middle block fails as a removal does, so its 0 says nothing about the giver | 6.53, 6.55 |
+| Which last layers matter for the press? | In `r1`, layers 20 and 21: without them 11 of 36 alone and 23 to 25 with the note, two tests. The misses are 6 to 8 cm at step 1, at the limit, and the note repairs them. Without layers 22-23 or 18-19 the student is as before | 6.53, 6.55 |
+| Do two good runs share their parts? | The middle layers: no, as a group (5 of 12 trades work). `r1` is the one giver that works in each receiver; `r3` works in 2 of 4. The weak runs `r2` and `r5` work in 0 of 6. The last layers trade between runs that hold the routine (4 of 4) and do not repair a failed run (0 of 2) | 6.43, 6.54, 6.55 |
 | Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
 | How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 2, 12, 23, 25, 31 | 6.44 |
 | Where is the spot when the last layers do not learn? | In layers 12 to 17. The place of a part moves; in the students seen the order of the parts stays | 6.45 |
@@ -2476,7 +2476,7 @@ and has no touch in 7.
   room of the giver. The place has no rule here; 6.50 has the rule for the place.
 
 *Test B (point 4): the middle block removed from `r3`.* One brain: `r3_drop_l06_17`. With the middle block of a wrong
-giver, `r3` touches yellow and red right and then purple at step 3, in 25 and 17 of 36 attempts (6.41).
+giver, `r3` touches yellow and red right and then purple at step 3, in 25 and 16 of 36 attempts (6.41; the count of 6.41 is 17 with one touch of purple at step 5).
 
 - "A foreign middle block acts as a removal" holds if the brain has 3 or fewer routines alone and its most frequent
   end is purple at step 3, in 17 or more of 36 attempts.
@@ -2495,7 +2495,7 @@ Two brains a second time: `r1_drop_l20_21` (first test 11 alone, 23 with the not
 **The order of the runs.** The ten tests of 6.50, then tests A, B, and C, then the 14 trades of 6.47: 31 tests of one
 room, about 6 hours. One job runs at a time, and each job waits for 22 GB of main memory.
 
-### 6.52 Result of 6.50: no one block holds the place; the last block of `r3` carries it, the last block of the weaker student does not (2026-12-27, 20:46)
+### 6.52 Result of 6.50: by the rule no one block holds the place; read after the result, the last block of `r3` carries it and the last block of the weaker student does not (2026-12-27, 20:46)
 
 Ten tests, records `spot_900_*` and `spot_902_*`, 18:58 to 20:45, no failed job. Each brain passes the check of the
 first board: 31 to 36 of 36 attempts alone touch the board of the owner of layers 0-5 (yellow for `r3`, red for the
@@ -2503,18 +2503,18 @@ student of room 900), and the other attempts have no touch. The place is the pla
 against the true spots: yellow (+6.8, -10.5) cm in room 902 and (-9.3, +4.0) in room 900; red (-9.7, +0.8) and
 (+10.4, +10.3).
 
-| First, middle, last block from | Brain | Touches | Within 6 cm of the spot of 902 | of the spot of 900 | of the middle | Median distance to the spot of 902, of 900 (cm) | Follows |
+| First, middle, last block from | Brain | Touches | Within 6 cm of the spot of 902 | of the spot of 900 | of the middle | Median distance to the spot of 902, of 900 (cm) | Place by the rule |
 |---|---|---|---|---|---|---|---|
-| 902, 902, 902 | `r3` | 36 | 31 | 0 | 0 | 4.9, 18.0 | 902 |
-| 902, 900, 902 | `o900mid_in_r3` | 36 | 25 | 0 | 1 | 5.6, 17.1 | 902 |
-| 902, 902, 900 | `o900top_in_r3` | 33 | 0 | 2 | 17 | 15.5, 12.5 | no owner |
-| 902, 900, 900 | `r3low_in_o900` | 36 | 0 | 18 | 3 | 19.0, 6.1 | no owner |
-| 900, 900, 900 | student of 900 | 36 | 0 | 18 | 3 | 17.8, 6.0 | no owner |
-| 900, 902, 900 | `r3mid_in_o900` | 36 | 6 | 0 | 32 | 7.7, 15.5 | no owner |
-| 900, 900, 902 | `r3top_in_o900` | 36 | 29 | 0 | 10 | 2.7, 19.7 | 902 |
-| 900, 902, 902 | `o900low_in_r3` | 36 | 35 | 0 | 0 | 2.1, 23.7 | 902 |
-| 902, 902, 900 and the four small groups of 900 | `o900toprest_in_r3` | 31 | 0 | 14 | 11 | 17.8, 6.4 | no owner |
-| 900, 900, 902 and the four small groups of 902 | `r3toprest_in_o900` | 33 | 27 | 0 | 7 | 1.9, 21.1 | 902 |
+| 902, 902, 902 | `r3` | 36 | 31 | 0 | 0 | 4.9, 18.0 | spot of 902 |
+| 902, 900, 902 | `o900mid_in_r3` | 36 | 25 | 0 | 1 | 5.6, 17.1 | spot of 902 |
+| 902, 902, 900 | `o900top_in_r3` | 33 | 0 | 2 | 17 | 15.5, 12.5 | between |
+| 902, 900, 900 | `r3low_in_o900` | 36 | 0 | 18 | 3 | 19.0, 6.1 | between |
+| 900, 900, 900 | student of 900 | 36 | 0 | 18 | 3 | 17.8, 6.0 | between |
+| 900, 902, 900 | `r3mid_in_o900` | 36 | 6 | 0 | 32 | 7.7, 15.5 | middle |
+| 900, 900, 902 | `r3top_in_o900` | 36 | 29 | 0 | 10 | 2.7, 19.7 | spot of 902 |
+| 900, 902, 902 | `o900low_in_r3` | 36 | 35 | 0 | 0 | 2.1, 23.7 | spot of 902 |
+| 902, 902, 900 and the four small groups of 900 | `o900toprest_in_r3` | 31 | 0 | 14 | 11 | 17.8, 6.4 | between |
+| 900, 900, 902 and the four small groups of 902 | `r3toprest_in_o900` | 33 | 27 | 0 | 7 | 1.9, 21.1 | spot of 902 |
 
 **By the rule of 6.50: no reading holds.** The record says "the place is not held by one block".
 
@@ -2533,9 +2533,9 @@ do not change the rule after the result. The readings below have no rule.
 **What the numbers show (read after the result).**
 
 - "Middle" and "first" are out. In no brain does the palm go to the spot of an owner that does not own the last
-  block: 0 of 36 in five of the six mixed brains, and 6 of 36 in the sixth, which touches near the middle of the board.
+  block: 0 in five of the six mixed brains (of 33 to 36 touches), and 6 of 36 in the sixth, which touches near the middle of the board.
 - The last block of `r3` carries the place. Each brain with layers 18-23 of `r3` puts the palm at the spot of room
-  902: 31, 25, 29, and 35 of 36. Row 7 is the clear case: the first and the middle block are from the student of
+  902: 31, 25, 29, and 35 of 36, and 27 of 33 in the brain of row 10. Row 7 is the clear case: the first and the middle block are from the student of
   room 900, so the robot goes to red, and it presses red where `r3` learned it (29 of 36 within 6 cm, median
   2.7 cm; 0 at the spot of room 900). One robot gives the board and another gives the place on it.
 - The last block of the student of room 900 does not carry the place alone. With the two other blocks of `r3` the
@@ -2578,7 +2578,7 @@ Seven tests, 20:47 to 22:22, room 902, starts 2,000,000, no failed job. Each rul
 - The place of the 25 touches of green: 24 within 6 cm of the middle of the board (median 3.2 cm), 0 at the spot of
   room 902, 1 at the spot of room 903. So the first block gives the board and no place.
 - The student of room 900 is the weaker student again (11 of 36 alone in its room). Its first block decides the
-  first board in a trained receiver (36 of 36, 6.41 and 6.52), and it gives no touch in the unchanged brain.
+  first board in a trained receiver (36 of 36 in 6.41; 33 to 36 of 36 in 6.52), and it gives no touch in the unchanged brain.
 - Reading with no rule: the first block of a student names the board, and later layers must turn this into a walk
   and a touch. The unchanged later layers do it for two of three students.
 
@@ -2588,7 +2588,7 @@ Seven tests, 20:47 to 22:22, room 902, starts 2,000,000, no failed job. Each rul
 |---|---|---|---|
 | `r3` without layers 6-17 | 0 | 72 (2 in each attempt) | purple 21, blue 14, white 1 |
 | `r3` with layers 6-17 of the student of room 903 (6.41) | 0 | 2 in 31 attempts | purple 25, blue 6 |
-| `r3` with layers 6-17 of the student of room 900 (6.41) | 0 | 2 in 29 attempts | purple 17, blue 7, white 6 |
+| `r3` with layers 6-17 of the student of room 900 (6.41) | 0 | 2 in 29 attempts | purple 16, blue 7, white 6 |
 
 - The rule: 3 or fewer routines, and purple at step 3 is the most frequent end in 17 or more attempts. It has 21.
 - So the 0 of the two wrong givers in the middle block says nothing about the giver. Point 4 of 6.48 stands in full.
@@ -2602,7 +2602,7 @@ Seven tests, 20:47 to 22:22, room 902, starts 2,000,000, no failed job. Each rul
 
 | Layers removed from `r1` | Routines alone | With the note |
 |---|---|---|
-| none (6.36) | 28 | 2 |
+| none (6.27, 6.36) | 28 | 2 |
 | 22-23 | 29 | 1 |
 | 20-21 | 11 and 11 | 23 and 25 |
 | 18-19 | 24 | 6 |
@@ -2611,22 +2611,24 @@ Seven tests, 20:47 to 22:22, room 902, starts 2,000,000, no failed job. Each rul
 - Both repeats hold: each second number is within 5 of the first.
 - The three places with two layers removed have 29, 11, and 24. The largest and the smallest differ by 18, and the
   rule needs 10. The count of the layers does not decide.
-- Layers 20 and 21 are the place: their removal halves the routine and brings the note back. The removal of layers
+- Layers 20 and 21 are the place: their removal cuts the routine from 28 to 11 and brings the note back. The removal of layers
   22-23 or 18-19 does neither. So the sentence "the routine falls and the note comes back layer by layer" is wrong
   for `r1`. The right sentence: in `r1` two layers, 20 and 21, hold most of the switch between the routine and the
   note. It is one student; layers 20 and 21 were picked after 6.34, and this test is their first test with a rule.
 
 **What the three tests give, with the result of 6.52, as a picture with no rule.** In the strong students the three
 blocks have different jobs at the first steps: layers 0-5 name the first board, layers 6-17 hold the order from step
-3 on, and layers 18-23 hold where to press. Two facts carry a rule that held: the first board (6.41, 6.46) and the
-removal of the middle block (this section). The place of the press has one clear direction (6.52). The weaker
+3 on, and layers 18-23 hold where to press. Two facts carry a rule that held: the first board in a trained receiver
+(6.41, 6.46; in test A of this section it held for one of two brains) and the removal of the middle block (this
+section). The place of the press has one clear direction (6.52). The weaker
 student of room 900 does not fit this picture in two tests. The picture needs the students of the held-out rooms.
 
 ### 6.54 Result of 6.47: good runs do not share their middle layers as a group; the strong givers work, the weak givers do not (2026-12-28, 09:55)
 
 Fourteen tests, room 902, starts 2,000,000, records `lay_902_<giver>mid_in_<receiver>` and `lay_902_<giver>top_in_r1`.
-No job failed. The chain waited from about 01:00 to 08:57 for free memory or a free GPU, because another program
-used the machine; the last four tests ran after it. `mixes_902.sha256` has the checksum of each new brain (85 lines).
+No job failed. The machine was in suspend from 00:54 to about 08:45 (the system log has the suspend). The test of
+`r5mid_in_r2` was running at that moment and ended after the machine woke; the four tests after it ran in the morning.
+The simulator runs on its own clock, so a suspend must not change a result; a repeat of this one test checks it. `mixes_902.sha256` has the checksum of each new brain (85 lines).
 
 **The middle layers (6-17), whole routines alone of 36.** A row is the giver, a column is the receiver. The number
 in brackets is the run with its own middle layers.
@@ -2653,7 +2655,8 @@ in brackets is the run with its own middle layers.
   (25) in 2 of 3. The two weak runs as givers work in 0 of 6: `r2` (15) and `r5` (13).
 - The middle layers of `r1` lift a weak receiver: `r5` goes from 13 to 25. 6.43 has the same for the bad run `r4`
   (3 to 14, 16, 13). In `r2` they give 11, near its own 15.
-- The middle layers of a weak run break a strong receiver: `r1` falls from 28 to 4 and 6, `r3` from 25 to 0 and 1.
+- The middle layers of a weak run lower a strong receiver far: `r1` falls from 28 to 4 and 6 (between the two limits
+  of the rule), `r3` from 25 to 0 and 1 (a fail). Of the 6 trades with a weak giver, 3 fail and 3 are between.
 - `r2` is a bad receiver: 11, 0, and 0.
 - So the 0 of `r3` in `r4` (6.43) fits a pattern of the receiver or of the pair, and `r1` is the one giver that
   works in each of four receivers.
@@ -2678,8 +2681,49 @@ in brackets is the run with its own middle layers.
 **What it means for candidate C.** The middle block is not a common part of good runs: it moves from a strong run
 and not from a weak one. The last block is a common part inside one room. A sentence that the numbers carry: "inside
 one room the last block is the same part in each run; the middle block is a part of its run, and the middle block of
-a strong run repairs a weak run". Limits: one room, one test for each brain with a noise of about 4 of 36, and two
+a strong run repairs a weak run". Limits: one room, one test for each brain with a noise of about 4 to 5 of 36, and two
 strong and two weak runs.
+
+### 6.55 Review of 6.52 to 6.54 by two agents, and what stands after it (2026-12-28, 10:03)
+
+One agent checked about 240 numbers against the records: about 230 are right, and 12 lines were wrong or loose. Each is
+corrected in place; no verdict changes. One agent had the order to refute. I checked each of its points against the
+records. I accept the five points below.
+
+| # | Statement under attack | Objection | My check of the records | State |
+|---|---|---|---|---|
+| 1 | With no trained middle block the robot keeps the spots and loses the order (6.53, test B) | The spot of purple is 3 cm from the spot of red in board coordinates, so a touch of purple "at its spot" is also a touch at the place of the press of step 2. And `r1` does not do it: without layers 6-17 it stops after step 1 and misses the spot | True. Each of the 21 touches of purple is within 6 cm of the place of the red spot. Only the 14 touches of blue are clean. `r1_drop_l06_17` (6.32): 34 of 36 attempts have 1 right touch; then white, 5 to 12 cm beside its spot, in 23, and no touch in 7 | Falls as a general sentence. For `r3`: the first two steps stay, and 14 of 36 attempts press another board at its own spot |
+| 2 | The picture: layers 0-5 the first board, layers 6-17 the order, layers 18-23 the place | It rests on `r3`. `r1` breaks the middle part (point 1). The student of room 900 breaks two parts. With the last layers held still, layers 12-17 hold the spot (6.45). Each strong student is of room 902, so "strong" and "room 902" cannot be told apart | True | Falls as a sentence for "strong students". It is a description of `r3` |
+| 3 | In `r1`, layers 20 and 21 hold the switch between the routine and the note (6.53, test C) | The fall of the routine is mostly a miss of yellow at step 1 by 6 to 8 cm, at the limit of 6 cm. The note has the board and the move to the spot, so it corrects a press that is 1 to 2 cm off. The single layers 18, 19, 22, 23 gave 28 to 29 before (6.34), so the outcome of test C was known | True. Second test of layers 20-21: 10 of the 25 failures are yellow at step 1, 6 to 8 cm beside the spot. Layers 19-21: 16 of 31. Single layers (6.34): 28, 28, 21, 21, 29, 29 | Made smaller: without layers 20 and 21 the press of `r1` is 1 to 2 cm less exact, and the note repairs it. "Switch" is too strong |
+| 4 | Strong runs work as givers of the middle block; the last block is a common part inside one room (6.54) | "Strong givers" is one giver: `r1` works in each receiver; `r3` gives 21, 0, 8, and 0 in `r4`. Whole routines are a cliff: the right touches of "works" and "between" trades are close (9.3 against 9.8 of 12 in `r5`). For the last block only `r1` was a new receiver, and `r1top_in_r4` and `r1top_in_r0` give 0 | True. I left the two older trades into the failed runs `r0` and `r4` out of "4 of 4" (0 and 0 of 36, 6.38). The fair part of the objection: a strong giver into a weak receiver has 11 whole routines in the mean, a weak giver into a strong receiver 2.75, so the giver matters | Made smaller: `r1` is the one giver whose middle block works in each receiver. The last block trades between runs that hold the routine (4 of 4); it does not repair a failed run (0 of 2) |
+| 5 | The last block of `r3` carries the place to a robot with no other part of `r3` (6.52, row 7) | The room is not the cause: `r3` in room 900 presses at its spot of room 902, and a block trained in the test room does not give the place (row 3). What stays: one brain, one board, one test, read after the rule gave "no reading holds"; the other direction does not work | True | Stands as one case. It needs a repeat and the same brain in room 900 |
+
+**What stands after this review.**
+
+- Layers 0-5 of a trained student set the first board in a trained receiver, across rooms (6 brains, rule written
+  first; 6.41, 6.46).
+- A middle or a last block from a student of another room gives 0 of 36 (6.41). For the middle block this is the
+  effect of a removal (6.53, test B, rule written first).
+- In one brain the last block of `r3` puts the press at the spot of `r3` on a board that the other blocks chose
+  (6.52, row 7). One case.
+- Inside room 902 the trade of the middle block depends on the giver, and `r1` is the one giver that works in each
+  receiver. Its middle block lifts two weak runs (`r4` 3 to 14; `r5` 13 to 25).
+
+**What the record must not say.** "The middle block holds the order." "Layers 20 and 21 are a switch." "The blocks
+have fixed jobs in strong students." "The last block is the same part in each run." Each breaks on a record of `r1`
+or of the student of room 900.
+
+**My read.** The batch gives one more case with content (row 7) and one robust effect (the middle block of `r1`
+repairs weak runs). It does not give a map of the parts. The two students that the tests know best, `r1` and `r3`,
+store the routine in different ways. A claim of the form "block X holds Y" is then a claim about one run, and the
+paper needs either many students (the held-out rooms) or a claim that does not need a fixed map: "a part moves
+between two robots, and what moves can be predicted from the giver".
+
+**Tests that answer the open points, with no training.** (1) Row 7 again, and the same brain in room 900: 2 tests.
+(2) The removal of the middle block from `r2` and `r5`, and from `r1` again with the place of the palm: 3 tests.
+(3) The last block of `r3`, `r2`, and `r5` into each other good run, with a rule for the routine and for the note:
+9 tests. (4) The test of the two last layers on `r3`: 3 tests. (5) Free: the records of test C again with a limit
+of 8 cm at step 1.
 
 ## 7. Work of other people
 
