@@ -2793,6 +2793,54 @@ brain in room 900, where red is due at step 1 and the spot of room 900 is 22 cm 
 - A limit, stated first: step 6 is also the most frequent end of each run with its own middle block. So the
   prediction for `r2` has less risk than the prediction for `r5`.
 
+### 6.57 Design: six more robots of room 902 and the repair test (2026-12-28, 23:37; no result yet)
+
+**The order of the user (2026-12-28, about 23:35).** "Yes, can we do tonight's run then the robots in room 902 then
+logan?" The seven tests of 6.56 run first. Then six runs of the frozen recipe train on this machine. Then the
+held-out batch goes to Logan.
+
+**The question.** The claim that leads is: a part of a good run repairs a weak run with no training. The record has
+one giver that works. The middle block (layers 6-17) of `r1` lifts `r4` from 3 to 14, 16, and 13 of 36, and `r5`
+from 13 to 25. It does not lift `r0` (0 to 0). The middle block of `r3` gives 0 in `r4` and 8 in `r5`. One giver and
+three receivers are no method. The test needs more good runs and more weak runs.
+
+**The runs.** `frozen_902_r6` to `frozen_902_r11`: the command of `r1` to `r5` (6.20) with `--repeat 6` to
+`--repeat 11`, `--no-start`, and `--save`. One run after the other, about 57 minutes each. Nothing in the recipe
+changes. Each run waits for 22 GB of main memory, and a guard stops the run under 9 GB.
+
+**The classes, before the runs.** The number is whole routines alone of 36 in the end test of the run (starts
+2,000,000).
+
+- A good run has 18 or more (the number of rule 6.5).
+- A weak run has 14 or fewer.
+- A run with 15 to 17 is a receiver in no test and a giver in no test.
+
+**The trades.** Each brain is a receiver with layers 6-17 of a giver (`mix.py`), then `elsewhere.py`, room 902,
+starts 2,000,000, 36 attempts alone and 36 with the note. The givers are `r1`, `r3`, and each new good run. The
+receivers are `r4`, `r5`, and each new weak run. Each pair of a giver and a receiver gets one test. Four pairs have
+a result. The tests with `r1` as the giver run first.
+
+**The rules, before the runs.**
+
+- A repair is a mixed brain with 8 or more whole routines above its receiver alone. The noise of a test is about 4 to
+  5 of 36.
+- "The middle block of `r1` repairs a weak run" holds if `r1` repairs two thirds or more of the new weak runs. It
+  does not hold below this share. The test needs 2 or more new weak runs.
+- A good run is a giver if it repairs two thirds or more of its receivers. `r3` is no giver (0 of 2), and the new
+  receivers do not change this unless `r3` repairs each of them.
+- "A good run repairs a weak run" as a method holds if half or more of the good runs are givers, with 4 or more good
+  runs in the count. It does not hold if `r1` is the only giver.
+- A reading with no rule: which property of a giver goes with a repair. The candidates are the number alone, the
+  step where its trades break (6.56), and the result of the run without its middle block (test T3 of 6.56).
+
+**Limits.** One room and one base brain. One test for each pair. The classes come from one end test of 36 attempts,
+so a run near 14 or 18 can be in the wrong class. `r0` is a third weak run of the old set with a result of `r1`
+only (0); the page counts it with the receivers of `r1`. If fewer than 2 new runs are weak or no new run is good,
+the page states this and the claim stays open.
+
+**The disk.** Six students are 18 GB. Each mixed brain is 3 GB, and the floor is 40 GB. The trades after the first
+five need the deletion of older test brains; this waits for the user's word.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
