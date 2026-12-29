@@ -2,7 +2,20 @@
 
 State: proposal of 2026-12-27; part 0 added on 2026-12-29, 10:06, on the word of Munish. The rules of section 5 are in
 the record before the runs. The authors can change a room or a rule before the first run, and not after it. Part 0
-is new and changes no rule of parts 1 to 3. No run of part 0 has started.
+is new and changes no rule of parts 1 to 3.
+
+**Where the batch runs (2026-12-29, 16:16, the word of Munish).** The batch runs on the first machine, not on the
+second. It runs in a separate environment that shares no file with the work in the design rooms:
+
+- the code is a new clone of the branch `skydive` at commit `9a319a8`, with no changed file;
+- the three folders of section 3 come out of the archive that was made for the second machine (its checksum
+  matches);
+- the Python environment is new, with the same 101 package versions as the first environment;
+- the results go into a new, empty folder.
+
+The unit tests pass in this environment (73 tests). The check of equal numbers of section 3 runs in it before the
+first held-out run, by the same rule. The order of the parts and each rule of section 5 stay as written. No run in
+rooms 910 to 916 happened before this time.
 
 ## 1. Why this batch
 
