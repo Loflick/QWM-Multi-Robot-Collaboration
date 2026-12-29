@@ -185,3 +185,9 @@ last block of `r3` gives the place of the press on a board that the other blocks
 middle block of `r1` works in each receiver and repairs two weak runs. A claim "block X holds Y" is a claim about
 one run. The paper needs many students (the held-out rooms), or the claim "a part moves between two robots, and the
 giver predicts what moves".
+
+**Result of seven more tests (`WEIGHTS.md` 6.58, 2026-12-29).** Sentence (3) is smaller: the last block of `r3`
+gives the place of `r3` in room 902 (two tests) and a third place in room 900, so it holds no fixed place. Each of
+four runs without its middle block still makes step 1 and finishes no routine (rule first). The giver does not
+predict where a trade breaks (two predictions, both fail). The repair claim rests on one giver, `r1`; six more
+robots of room 902 train for the test of 6.57.
