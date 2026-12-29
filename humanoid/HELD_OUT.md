@@ -165,6 +165,8 @@ room is over its three lessons (216 attempts).
 - Each sentence holds for the held-out rooms at 4 or 5 of 5 rooms. It fails at 2 or fewer.
 - A second of control of the person who shows counts as one second. This is the best case for showing.
 - The numbers after part 0 alone (one lesson for each arm and room) are an early reading and carry this name.
+- `held_out_lessons.py <folder> [<folder> ...]` applies these rules to the records. The program is in the
+  repository before the first record comes back.
 - Each report also gives: the right touches alone, the human minutes until the first test with 50% or more, and the
   words of the person.
 
