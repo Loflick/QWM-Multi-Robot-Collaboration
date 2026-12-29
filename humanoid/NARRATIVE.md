@@ -11,7 +11,7 @@ State of 2026-12-29, 14:34: the headline changed (sentence 5 of section 1), and 
    Plain training on the rehearsal attempts does not do this. The two are not at equal data (section 7, point 1).
 4. The routine sits in blocks of layers with different work. A block is specific to its routine, and the first
    block carries which board is first: it takes this to another robot (section 8).
-5. The headline of the paper (the decision of Munish, 2026-12-29, in his words): "Performs sooner because it was
+5. The headline of the paper (the decision of Munish, 2026-12-29, quoted): "Performs sooner because it was
    told. Technically over time the robot can be RL'd with a successful recipe." So the first claim is sentences 1
    and 2 against a robot that a person shows and a robot that trains during the lesson, measured in the held-out
    rooms (`HELD_OUT.md` parts 0 and 0b). The weight work of sentences 3 and 4 is the second part: it says how the
