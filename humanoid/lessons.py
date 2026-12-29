@@ -124,8 +124,22 @@ class Learner:
         self.fresh = []
 
 
-def teach(robots: Robots, brain, a, number: int, notes: list[list], learner: Learner | None) -> dict:
-    """One attempt with the person. Change the notes, or train. Return the record of the attempt."""
+def strike(missed: list[int], step: int, limit: int) -> bool:
+    """Count a wrong touch that the robot made alone in this step. Return True when the robot must forget the step.
+
+    One wrong touch does not show a wrong note: the hand misses a spot that it knows in some attempts. A robot that forgets
+    at once stands in this step in each attempt of the next test alone."""
+    missed[step] += 1
+    if missed[step] < limit:
+        return False
+    missed[step] = 0
+    return True
+
+
+def teach(robots: Robots, brain, a, number: int, notes: list[list], learner: Learner | None, missed: list[int]) -> dict:
+    """One attempt with the person. Change the notes, or train. Return the record of the attempt.
+
+    `missed` has, for each step, the wrong touches alone since the last right end of the step."""
     rest = [None] * (robots.n - 1)
     new = dict(seed=a.seed, steps=a.steps, start=number, person=ARMS[a.arm], notes=[list(n) for n in notes])
     look, reason, touches, talk, seconds, shown = robots([(None, new), *rest])[0]
@@ -133,6 +147,7 @@ def teach(robots: Robots, brain, a, number: int, notes: list[list], learner: Lea
     while True:
         if talk is not None:             # a step ended right: a touch, or the robot is home
             step = a.steps if reason == "done" else touches - 1
+            missed[step] = 0
             if talk or any(m[4] for m in moments):
                 taught.append(step)
                 words += len(talk)
@@ -149,14 +164,15 @@ def teach(robots: Robots, brain, a, number: int, notes: list[list], learner: Lea
         showing += shown
         look, reason, touches, talk, seconds, shown = robots([(out, None), *rest])[0]
     alone = moments and moments[-1][1].endswith("Heard: nothing.") and not moments[-1][4]
-    if reason.startswith("touched") and alone:  # the person could not help in time. The robot must not do this again
+    forgot = bool(reason.startswith("touched") and alone and strike(missed, touches, a.misses))
+    if forgot:                           # the person could not help in time. The robot must not do this again
         notes[touches] = []
         if learner:
             learner.forget(touches, moments)
     if learner:
         learner.train()
     return dict(kind="attempt", number=number, seconds=round(seconds, 1), touches=touches, reason=reason, taught=taught,
-                words=words, shown=round(showing * TICK, 1), forgot=bool(reason.startswith("touched") and alone))
+                words=words, shown=round(showing * TICK, 1), forgot=forgot)
 
 
 def alone(robots: Robots, brain, a, notes: list[list], first: int) -> dict:
@@ -188,6 +204,7 @@ def main() -> None:
     p.add_argument("--minutes", type=float, default=30.0, help="human time of the lesson")
     p.add_argument("--every", type=float, default=5.0, help="minutes of human time between two tests alone")
     p.add_argument("--alone", type=int, default=12, help="attempts of one test alone")
+    p.add_argument("--misses", type=int, default=2, help="wrong touches alone in a row at one step until the robot forgets the step")
     p.add_argument("--ratio", type=float, default=4.0, help="kept moments for one training step")
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--rate", type=float, default=2e-5)
@@ -198,6 +215,8 @@ def main() -> None:
     a = p.parse_args()
     if a.alone > a.workers * a.robots:
         raise SystemExit(f"a test alone has {a.alone} attempts, and there are only {a.workers * a.robots} robots")
+    if a.misses < 1:
+        raise SystemExit(f"--misses is {a.misses}; it must be 1 or more")
     if not a.load.is_file():
         raise SystemExit(f"no weights at {a.load}")
     import torch
@@ -227,6 +246,7 @@ def main() -> None:
         learner = Learner(brain, old, a.steps, a, rng)
         write(dict(kind="old", samples=len(old)))
     notes, human, shown, tests, start = [[] for _ in range(a.steps + 1)], 0.0, 0.0, 0, time.time()
+    missed = [0] * (a.steps + 1)
 
     def test() -> None:
         nonlocal tests
@@ -238,7 +258,7 @@ def main() -> None:
 
     test()
     for number in itertools.count():
-        row = teach(robots, brain, a, number, notes, learner)
+        row = teach(robots, brain, a, number, notes, learner, missed)
         before, human, shown = human, human + row["seconds"], shown + row["shown"]
         write(dict(row, human=round(human, 1), wall=round(time.time() - start)))
         if human // (60 * a.every) > before // (60 * a.every) or human >= 60 * a.minutes:

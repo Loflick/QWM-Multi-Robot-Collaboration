@@ -565,3 +565,25 @@ over all tests alone after the first.
 - The change that runs next: the robot forgets a step only at the second wrong touch in a row at this step (`--misses 2`, for each
   arm). A right end of the step starts the count again.
 
+### 9.18 A robot that forgets a step at the second wrong touch (2026-12-22 to 2026-12-29)
+
+`--misses 2`, arm `notes`, rooms 903 to 906, the other settings of section 9.17, one lesson for each room. Whole
+routines alone over all tests after the first, with the rule of section 3.3 and with the new rule:
+
+| room | forgets at the first wrong touch (section 9.17) | forgets at the second (`--misses 2`) | forgotten steps |
+|---|---|---|---|
+| 903 | 93% | 90% | 0 and 0 |
+| 904 | 71% | 86% | 1 and 0 |
+| 905 | 75% | 94% | 3 and 0 |
+| 906 | 53% | 67% | 3 and 1 |
+| four rooms | 210 of 288 (73%) | 243 of 288 (84%) | 7 and 1 |
+
+- No test of the new lessons has 0% after the first talked routine. The lessons before had 3 such tests in these
+  rooms.
+- Each row is one lesson, and two lessons of `notes` differ by 13 points at most (section 9.13). The gain is above
+  this in rooms 904, 905, and 906.
+- The arm `show` has no lesson with the new rule yet, and rooms 907 and 908 did not run. The rule applies to each
+  arm.
+- The lessons in the held-out rooms use `--misses 2` for each arm (`HELD_OUT.md` part 0). The code has the option
+  since this date; `--misses 1` is the rule of section 3.3.
+

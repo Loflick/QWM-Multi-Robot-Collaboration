@@ -1,11 +1,18 @@
 # The held-out rooms: a batch for the second machine
 
-State: proposal of 2026-12-27. No run of this page has started. The rules of section 5 are in the record before the
-runs. The authors can change a room or a rule before the first run, and not after it.
+State: proposal of 2026-12-27; part 0 added on 2026-12-29, 10:06, on the word of Munish. The rules of section 5 are in
+the record before the runs. The authors can change a room or a rule before the first run, and not after it. Part 0
+is new and changes no rule of parts 1 to 3. No run of part 0 has started.
 
 ## 1. Why this batch
 
-- The lead claim is surgery in the weight space. It has one fact with content: the first six layers of a trained
+- The headline of the paper (decision of Munish, 2026-12-29): a robot that a person tells the routine performs
+  sooner than a robot that the person shows, and sooner than a robot that trains during the lesson. Each lesson
+  until now ran in the design rooms 900 to 908 (`LESSONS.md` section 9), and no number from them is a result. Part 0
+  measures the headline in the five held-out rooms.
+- The weights are the second part of the paper: the right attempts of the told robot teach its weights (parts 1 and
+  3), and part 2 shows where one piece of this learning sits.
+- The claim about the weights has one fact with content: the first six layers of a trained
   robot decide which board the robot goes to first, and they take this decision to another robot (`WEIGHTS.md` 6.48).
   Each test of this fact used the design rooms 902, 903, and 900. This batch tests it in five rooms that no run has
   used.
@@ -64,6 +71,27 @@ RECIPE="--weights all --soft --rounds 6 --steps 300 --test-each 6 --starts 20000
 
 Unit tests, from the top folder of the repository, with no GPU:
 `python -m pytest tests/test_start.py tests/test_elsewhere.py tests/test_routine.py tests/test_consolidate.py tests/test_weights.py tests/test_mix.py -q`
+
+### Part 0: told, shown, and trained during the lesson (about 14 hours; this part runs first)
+
+One lesson is 30 minutes of human time with a scripted person, and a test of 12 attempts alone after each 5 minutes
+(`LESSONS.md` sections 2 to 4). Three arms: `notes` (the person talks, the robot keeps the words as notes, no weight
+changes), `show` (the person takes the control and says nothing, the weights train), and `live` (the person talks,
+the weights train at each right touch). For each room N of 910 to 914 and each ARM of `notes`, `show`, `live`:
+
+```bash
+python -u lessons.py $COMMON --out $OUT/lessons_a --arm ARM --seed N --ratio 1 --misses 2
+```
+
+- A lesson of `notes` takes about 30 minutes, of `show` about 65, of `live` about 75. One room takes about 2.8 hours.
+- Each lesson writes `ARM_N.jsonl` and `ARM_N.log` into the folder. `python table.py $OUT/lessons_a` prints the tests.
+- The settings are the settings of the lessons in the design rooms, with one change that is fixed here: a robot
+  forgets a step at the second wrong touch alone in a row, not at the first (`--misses 2`, each arm; `LESSONS.md`
+  sections 9.17 and 9.18).
+
+### Part 0b: two more lessons of each arm and room (about 28 hours; after part 2, before part 3)
+
+The same 15 commands two more times, with `--out $OUT/lessons_b` and `--out $OUT/lessons_c`.
 
 ### Part 1: one student for each room (about 7 hours)
 
@@ -125,6 +153,24 @@ The disk needs about 110 GB for the 30 students and the 5 trades.
 
 ## 5. The rules, before the runs
 
+**Parts 0 and 0b.** The number of a lesson is whole routines alone over each test after the test at 0 minutes (6
+tests, 72 attempts). This is the area under the curve of `PLAN.md` section 4 as a mean. The number of an arm in a
+room is over its three lessons (216 attempts).
+
+- The check before the comparison: the test at 0 minutes has under 50% of whole routines in each room. The robot
+  must need the lesson.
+- "Told is ahead of shown" holds in a room if `notes` is 30 points or more above `show`. "Told is ahead of trained
+  during the lesson" holds in a room if `notes` is 30 points or more above `live`. Two lessons of one setting
+  differed by 13 points at most for `notes` in the design rooms.
+- Each sentence holds for the held-out rooms at 4 or 5 of 5 rooms. It fails at 2 or fewer.
+- A second of control of the person who shows counts as one second. This is the best case for showing.
+- The numbers after part 0 alone (one lesson for each arm and room) are an early reading and carry this name.
+- Each report also gives: the right touches alone, the human minutes until the first test with 50% or more, and the
+  words of the person.
+
+**Limits of parts 0 and 0b to state with each result.** The person is a program, not a human. Its words pass
+through a table of the errors of a real hearing model. The robot gets its true pose. One room is one routine.
+
 **Part 2.** The number is first touches of the 36 attempts alone.
 
 - A prediction holds if 30 or more of 36 attempts touch the predicted board first.
@@ -148,7 +194,8 @@ note. One test of one brain has a noise of about 4 of 36.
 
 ## 6. What comes back
 
-- Each `.jsonl` record and each log, as one archive to Munish. No `.pt` file goes into git.
+- Each `.jsonl` record and each log, with the folders of the lessons, as one archive to Munish. No `.pt` file goes
+  into git. The records of part 0 come back first, before part 1 starts.
 - The count of whole routines of each rehearsal.
 - The number of the check of equal numbers.
 - The students stay on the disk of the second machine for later trades.

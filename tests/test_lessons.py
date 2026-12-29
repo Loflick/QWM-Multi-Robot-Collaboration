@@ -10,7 +10,7 @@ sys.path.insert(0, str(HUMANOID))
 
 import numpy as np  # noqa: E402
 
-from lessons import STAND, Learner, label, quiet  # noqa: E402
+from lessons import STAND, Learner, label, quiet, strike  # noqa: E402
 from person import SLOW, WAIT, Person  # noqa: E402
 from routine import World  # noqa: E402
 from sonic import HZ  # noqa: E402
@@ -150,3 +150,15 @@ def test_a_step_that_the_robot_does_again_drops_its_stand_labels():
     assert all((x[3] == STAND).all() for x in learner.kept[0])
     learner.keep(0, [moment], None)
     assert len(learner.kept[0]) == 1 and learner.kept[0][0][3][1] == 1 and not learner.stands
+
+
+def test_the_robot_forgets_a_step_at_the_second_wrong_touch_in_a_row():
+    missed = [0, 0, 0]
+    assert not strike(missed, 1, 2)
+    assert strike(missed, 1, 2)
+    assert missed == [0, 0, 0]           # the count starts again after the robot forgets the step
+
+
+def test_a_limit_of_one_forgets_at_the_first_wrong_touch():
+    assert strike([0, 0], 0, 1)
+
