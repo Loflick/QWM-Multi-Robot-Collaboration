@@ -22,7 +22,7 @@ block() { case $1 in low) layers 0 5 ;; mid) layers 6 17 ;; top) layers 18 23 ;;
 # recipe <tag>: print "<base> | <students> | <options of mix.py>". B is the unchanged brain, R<N> is frozen_902_r<N>,
 # O903 and O900 are the students of rooms 903 and 900, S<N> is still1823_902_r<N>.
 recipe() {
-  if [[ $1 =~ ^(r[0-5]|o90[03])(low|mid|top|toprest)_in_(r[0-5]|o90[03])$ ]]; then   # a trade: the receiver with one block of the giver
+  if [[ $1 =~ ^(r[0-9]+|o90[03])(low|mid|top|toprest)_in_(r[0-9]+|o90[03])$ ]]; then   # a trade: the receiver with one block of the giver
     local giver=${BASH_REMATCH[1]} part=${BASH_REMATCH[2]} receiver=${BASH_REMATCH[3]}
     echo "${receiver^^} | ${giver^^} | --only $(block "$part")"; return 0
   fi
@@ -63,6 +63,8 @@ o903_drop_l06_23 o900_drop_l06_23 r3_drop_l06_17 r1_drop_l22_23 r1_drop_l18_19
 r3mid_in_r2 r3mid_in_r5 r1mid_in_r2 r1mid_in_r5 r2mid_in_r1 r2mid_in_r3 r2mid_in_r5 r5mid_in_r1 r5mid_in_r2 r5mid_in_r3
 r3top_in_r1 r2top_in_r1 r5top_in_r1
 r2_drop_l06_17 r5_drop_l06_17 r2mid_in_r4 r5mid_in_r4
+r1mid_in_r8 r1mid_in_r9 r7mid_in_r4 r7mid_in_r5 r7mid_in_r8 r7mid_in_r9 r10mid_in_r4 r10mid_in_r5 r10mid_in_r8 r10mid_in_r9
+r11mid_in_r4 r11mid_in_r5 r11mid_in_r8 r11mid_in_r9 r3mid_in_r8 r3mid_in_r9
 still1_drop_l00_05 still1_drop_l06_11 still1_drop_l12_17 still2_drop_l00_05 still2_drop_l06_11 still2_drop_l12_17"
 
 if [ $# -lt 4 ]; then
@@ -77,7 +79,7 @@ base=$1 students=$2 out=$3; shift 3
 path() {
   case $1 in
     B) echo "$base" ;;
-    R[0-5]) echo "$students/frozen_902_r${1#R}.pt" ;;
+    R[0-9]|R1[01]) echo "$students/frozen_902_r${1#R}.pt" ;;
     O90[03]) echo "$students/frozen_${1#O}_r0.pt" ;;
     S[12]) echo "$students/still1823_902_r${1#S}.pt" ;;
   esac

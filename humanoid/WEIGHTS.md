@@ -2901,6 +2901,30 @@ its first build. `r3top_in_o900` is deleted after its two tests (the user's word
 900 and 903 are 0.04 cm apart by chance of the draws; a test that moves green between these two rooms cannot tell
 the two spots apart.
 
+### 6.59 The six new robots of room 902, their classes, and the list of the trades (2026-12-29, 08:54; the trades run)
+
+The runs of 6.57 trained from 01:30 to 08:53 with no failed job, 65 to 92 minutes each. Each student is saved.
+
+| Run | Whole alone (of 36) | Whole with the note | Check with speech | Class by the rule of 6.57 |
+|---|---|---|---|---|
+| `r6` | 16 | 8 | 33 | between, no part in the test |
+| `r7` | 25 | 0 | 30 | good, a giver |
+| `r8` | 9 | 6 | 29 | weak, a receiver |
+| `r9` | 14 | 4 | 28 | weak, a receiver |
+| `r10` | 27 | 9 | 33 | good, a giver |
+| `r11` | 23 | 1 | 33 | good, a giver |
+
+**The twelve runs of the recipe in room 902.** Whole routines alone: 0, 28, 15, 25, 3, 13, 16, 25, 9, 14, 27, 23
+(`r0` to `r11`). The mean is 16.5 of 36. Five runs are good (18 or more), five are weak (14 or fewer), two are
+between. The number of rule 6.5 (18 or more) comes in 5 of 12 runs, so the recipe gives no signal by that rule as
+one run; a method that turns a weak run into a good run with no training has a use here.
+
+**The trades, by the design of 6.57.** The givers are `r1`, `r3`, `r7`, `r10`, `r11`. The receivers are `r4`, `r5`,
+`r8`, `r9`. 20 pairs; 4 have a result (`r1` to `r4`: 14, 16, 13; `r1` to `r5`: 25; `r3` to `r4`: 0; `r3` to `r5`:
+8). The 16 new tests run in this order: `r1` to `r8` and `r9`; `r7`, `r10`, and `r11`, each to `r8`, `r9`, `r4`,
+`r5`; `r3` to `r8` and `r9`. A repair is 8 or more above the receiver alone: 11 for `r4`, 21 for `r5`, 17 for `r8`,
+22 for `r9`. `mixes_902.sh` has the recipe of each brain. The chain started at 08:54.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
