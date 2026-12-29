@@ -2839,7 +2839,12 @@ only (0); the page counts it with the receivers of `r1`. If fewer than 2 new run
 the page states this and the claim stays open.
 
 **The disk.** Six students are 18 GB. Each mixed brain is 3 GB, and the floor is 40 GB. The trades after the first
-five need the deletion of older test brains; this waits for the user's word.
+five need the deletion of older test brains.
+
+**The deletion (2026-12-28, 23:50).** The user says "Yes." to the deletion of the 29 older test brains. 28 files
+match their line of `mixes_902.sha256` and are deleted (84 GB): each brain of 6.50 to 6.54 but `r3top_in_o900`.
+This brain stays until its two tests of 6.56 end. The five new brains of the tests of 6.56 stay. The disk has
+155 GB free. Each deleted brain has its recipe in `mixes_902.sh`.
 
 ## 7. Work of other people
 
