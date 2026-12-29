@@ -38,6 +38,7 @@ does the routine with no note?
 | Without layers 20 and 21 the press of `r1` is less exact, and the note repairs it | 11 and 11 of 36 alone, 23 and 25 with the note. The misses are mostly yellow at step 1, 6 to 8 cm beside the spot, at the limit of 6 cm. Without layers 22-23 or 18-19: 29 and 24 alone. One student; the layers were picked after an older result | 6.53, 6.55 |
 | The first block alone names the board for two of three students | In the unchanged brain, the first block of the student of room 903 gives green in 25 of 36 attempts, near the middle of the board. The first block of the weaker student of room 900 gives no touch | 6.53 |
 | Inside one room the trade of the middle block depends on the giver; `r1` is the one giver that works in each receiver | Middle block: 5 of 12 trades between four runs work, so the rule "good runs share their middle layers" did not hold. `r1` works in each receiver and lifts two weak runs (`r4` 3 to 14, `r5` 13 to 25 of 36). `r3` works in 2 of 4; the weak runs `r2` and `r5` in 0 of 6. The last block trades between runs that hold the routine (4 of 4) and does not repair a failed run (0 of 2) | 6.54, 6.55 |
+| The middle block of a good run does not repair a weak run | Rule first, room 902, twelve runs of the recipe (5 good, 5 weak). 20 trades of layers 6 to 17 from 5 good runs into 4 weak runs: 4 repair (8 or more above the receiver alone), 9 end at 0 to 2 of 36. No run repairs two thirds of its receivers; `r1` repairs 2 of 4 and none of the 2 new weak runs. The repair of `r4` by `r1` is a property of that pair | 6.57, 6.59, 6.60 |
 | Without its middle block a run still makes step 1 and finishes no routine | Four runs of room 902, rule first: 34 to 36 of 36 attempts have a right touch and 0 are whole. The strong runs `r1` and `r3` stop after 1 and 2 steps; the weak runs `r2` and `r5` after 4 and 5 | 6.53, 6.58 |
 | In one student the routine falls and the note comes back as last layers are removed | With 0, 1, 2, 3, 6 layers removed: 28, 21, 11, 2, 0 of 36 alone and 2, 12, 23, 25, 31 with the note (one student) | 6.44 |
 | The place of a part moves with the training; in the students seen the order of the parts stays | With layers 18 to 23 held still, the removal of layers 12 to 17 gives 0 of 36 with a miss of the spot (two students) | 6.45 |
@@ -108,7 +109,8 @@ closed by argument (6.28), and V11 is open.
   student does not show it. The next step is the same test with a second strong giver.
 - The review of 2026-12-28 (6.55) takes the "map of the parts" away: `r1` and `r3` store the routine in different
   ways, so "block X holds Y" is a sentence about one run. What stands: the first board moves with the first block
-  (6 brains); one case of the place moving with the last block; the middle block of `r1` repairs weak runs.
+  (6 brains); one case of the place moving with the last block. The repair of a weak run by the middle block of a good run
+  does not hold as a method (4 of 20 trades, 6.60).
 - Two things decide if the weight part carries a claim of its own: a step that makes the recipe reliable, and
   a measure where the weights win.
 

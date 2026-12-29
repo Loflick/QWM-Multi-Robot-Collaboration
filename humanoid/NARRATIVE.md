@@ -191,3 +191,11 @@ gives the place of `r3` in room 902 (two tests) and a third place in room 900, s
 four runs without its middle block still makes step 1 and finishes no routine (rule first). The giver does not
 predict where a trade breaks (two predictions, both fail). The repair claim rests on one giver, `r1`; six more
 robots of room 902 train for the test of 6.57.
+
+**Result of the repair test (`WEIGHTS.md` 6.60, 2026-12-29).** Sentence (4) is smaller. The recipe gives 5 good
+and 5 weak runs of 12 in room 902. Of 20 trades of the middle block from a good run into a weak run, 4 repair, and
+9 end at 0 to 2 whole routines of 36. No good run repairs two thirds of its receivers, and `r1` repairs none of
+the two new weak runs. So "a good run repairs a weak run with no training" is not a method of the paper. The
+weight part keeps three sentences for room 902: the first board moves with the first block; a run without its
+middle block makes step 1 and finishes no routine; the recipe gives a good run in 5 of 12 runs. The held-out
+rooms of `HELD_OUT.md` decide what the paper can say.

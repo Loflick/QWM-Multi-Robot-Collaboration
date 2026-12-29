@@ -104,7 +104,7 @@ get their numbers after the method is fixed, and Munish names them.
 
 All rooms here are rooms of the design. The weights are those of practice 9 (`ROUTINE.md` section 5.9).
 
-**Where the work stands (2026-12-29, 01:32). The sections below have the numbers.**
+**Where the work stands (2026-12-29, 14:34). The sections below have the numbers.**
 
 | Question | Answer so far | Section |
 |---|---|---|
@@ -135,7 +135,8 @@ All rooms here are rooms of the design. The weights are those of practice 9 (`RO
 | Which block holds the place on the board? | No one block, by the rule written first. The last block of the strong student `r3` carries the place to a robot with no other part of `r3` (29 of 36 within 6 cm). The last block of the weaker student of room 900 does not carry it alone. The middle and the first block give the place in at most 6 of 36 attempts. The case repeats in room 902 (28 of 36). In room 900 the same brain presses at a third place (0 of 36 at either spot), so the block holds no fixed place | 6.50, 6.52, 6.58 |
 | What does the middle block hold? | No general answer. `r3` without it makes steps 1 and 2 and then goes to a wrong board; `r1` without it stops after step 1. A foreign middle block fails as a removal does, so its 0 says nothing about the giver. Each of four runs without its middle block still makes step 1 and finishes 0 routines (rule first); the weak runs `r2` and `r5` make 4 and 5 steps without it | 6.53, 6.55, 6.58 |
 | Which last layers matter for the press? | In `r1`, layers 20 and 21: without them 11 of 36 alone and 23 to 25 with the note, two tests. The misses are 6 to 8 cm at step 1, at the limit, and the note repairs them. Without layers 22-23 or 18-19 the student is as before | 6.53, 6.55 |
-| Do two good runs share their parts? | The middle layers: no, as a group (5 of 12 trades work). `r1` is the one giver that works in each receiver; `r3` works in 2 of 4. The weak runs `r2` and `r5` work in 0 of 6. The last layers trade between runs that hold the routine (4 of 4) and do not repair a failed run (0 of 2). Where a trade breaks does not go with the giver: two predictions, both fail | 6.43, 6.54, 6.55, 6.58 |
+| Do two good runs share their parts? | The middle layers: no, as a group (5 of 12 trades work). `r1` is the one giver that works in each receiver of that group of four runs; `r3` works in 2 of 4. The weak runs `r2` and `r5` work in 0 of 6. The last layers trade between runs that hold the routine (4 of 4) and do not repair a failed run (0 of 2). Where a trade breaks does not go with the giver: two predictions, both fail | 6.43, 6.54, 6.55, 6.58 |
+| Does the middle block of a good run repair a weak run? | No, by the rule written first. Twelve runs of the recipe: 5 good, 5 weak. Of 20 trades (5 givers, 4 receivers) 4 repair; no run repairs two thirds of its receivers; `r1` repairs 2 of 4. 9 trades end at 0 to 2 whole routines | 6.57, 6.59, 6.60 |
 | Does a traded brain read a note? (reason A) | No reading; A stays out. A student of 1,800 steps reads the note of room 903 (28 of 36) and not of its own room | 6.42 |
 | How do the last layers hold the routine and block the note? | Layer by layer: with 0, 1, 2, 3, 6 layers removed the routine alone goes 28, 21, 11, 2, 0 and the note goes 2, 12, 23, 25, 31 | 6.44 |
 | Where is the spot when the last layers do not learn? | In layers 12 to 17. The place of a part moves; in the students seen the order of the parts stays | 6.45 |
@@ -2924,6 +2925,58 @@ one run; a method that turns a weak run into a good run with no training has a u
 8). The 16 new tests run in this order: `r1` to `r8` and `r9`; `r7`, `r10`, and `r11`, each to `r8`, `r9`, `r4`,
 `r5`; `r3` to `r8` and `r9`. A repair is 8 or more above the receiver alone: 11 for `r4`, 21 for `r5`, 17 for `r8`,
 22 for `r9`. `mixes_902.sh` has the recipe of each brain. The chain started at 08:54.
+
+### 6.60 Result of the repair test: the middle block of a good run does not repair a weak run (2026-12-29, 14:34)
+
+The 16 trades of 6.59 ran from 08:54 to 14:32 with no failed job. Each brain is a receiver with layers 6 to 17 of a
+giver; no brain trained. One test of 36 attempts alone and 36 with the note for each brain, starts 2,000,000. The
+rules are those of 6.57, written before the runs.
+
+Whole routines alone of 36. The number in brackets is the receiver alone. A repair is 8 or more above it.
+
+| Giver (alone) | to `r8` (9), needs 17 | to `r9` (14), needs 22 | to `r4` (3), needs 11 | to `r5` (13), needs 21 | Repairs |
+|---|---|---|---|---|---|
+| `r1` (28) | 9 | 17 | 14, 16, 13 (6.38, 6.43) | 25 (6.54) | 2 of 4 |
+| `r7` (25) | 15 | 6 | 15 | 16 | 1 of 4 |
+| `r10` (27) | 0 | 0 | 0 | 24 | 1 of 4 |
+| `r11` (23) | 2 | 0 | 0 | 8 | 0 of 4 |
+| `r3` (25) | 2 | 1 | 0 (6.43) | 8 (6.54) | 0 of 4 |
+
+The same 16 new brains with the note: `r1` 9 and 3; `r7` 10, 2, 15, 12; `r10` 23, 5, 14, 20; `r11` 12, 10, 11, 13;
+`r3` 17 and 7 (the order of the columns above).
+
+**The rules.**
+
+1. "The middle block of `r1` repairs a weak run" needs two thirds of the new weak runs. It has 0 of 2 (`r8` stays
+   at 9, `r9` goes from 14 to 17). The sentence does not hold. `r1` repairs 2 of its 4 receivers.
+2. A good run is a giver if it repairs two thirds of its receivers. No run of the five is a giver.
+3. The method "a good run repairs a weak run" needs half of the good runs as givers. It has 0 of 5. The method does
+   not hold.
+
+So the repair of 6.38 is a property of the pair `r1` and `r4` (and `r1` and `r5`), not of a good run.
+
+**What the table shows beside the rules (a reading after the result, no claim).**
+
+- 4 of 20 trades repair. 9 of 20 end at 0 to 2 whole routines. Over the 20 trades the mean change is -1.7 whole
+  routines, so a trade of the middle block does not help on average.
+- No giver repairs `r8` or `r9`. Two givers of five repair `r4`, and two repair `r5`.
+- The rate of the giver alone does not order the result: `r10` has the best rate of the five (27) and gives 0 in
+  three receivers.
+- `r10` in `r8` and in `r4` makes almost no touch alone (32 and 36 of 36 attempts end with no touch) and finishes 23
+  and 14 routines with the note. One test each; the cause is not known.
+
+**What stands of the block work in room 902 after this test.** The first board moves with the first block (6
+brains, 6.41, 6.46). A run without its middle block makes step 1 and finishes no routine (4 runs, 6.58). The last
+block of `r3` gives the place of `r3` in room 902 only (6.58). Two runs of one recipe do not share their middle
+layers: 5 of 12 trades work in 6.54, and 4 of 20 repair here. The recipe gives a good run in 5 of 12 runs (6.59),
+and no step without training repairs a weak run.
+
+**The files.** The records are `lay_902_<tag>_try1.jsonl`. `mixes_902.sh` rebuilds each brain, and
+`mixes_902.sha256` has the checksum of each of the 16 brains.
+
+**The next step.** No new run starts on this machine (the word of Munish, 2026-12-29). The batch of `HELD_OUT.md`
+runs on the machine of Logan. Its part 0 decides the headline of the paper, and its parts 1 to 3 decide what the
+weight part can say in rooms that the design did not see.
 
 ## 7. Work of other people
 
