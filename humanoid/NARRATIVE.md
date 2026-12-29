@@ -1,6 +1,6 @@
 # The narrative of the weight work, link by link
 
-State of 2026-12-26, 18:13. Sections 8 and 9 have the state after the five controls of the same day and after their review; read them first. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
+State of 2026-12-29, 14:34: the headline changed (sentence 5 of section 1), and the repair test is in. The rest is the state of 2026-12-26, 18:13. Sections 8 and 9 have the state after the five controls of the same day and after their review; read them first. This page is a draft for the talk of the authors. `FINDINGS.md` has the findings and
 `WEIGHTS.md` has the numbers and the methods. Each proposal here is mine; the authors decide.
 
 ## 1. The narrative in five sentences
@@ -11,8 +11,13 @@ State of 2026-12-26, 18:13. Sections 8 and 9 have the state after the five contr
    Plain training on the rehearsal attempts does not do this. The two are not at equal data (section 7, point 1).
 4. The routine sits in blocks of layers with different work. A block is specific to its routine, and the first
    block carries which board is first: it takes this to another robot (section 8).
-5. The reason of the paper is this surgery in the weight space (the decision of the user, 2026-12-26). Open: do two
-   good runs of one room share their parts, and what does a person gain from the surgery.
+5. The headline of the paper (the decision of Munish, 2026-12-29, in his words): "Performs sooner because it was
+   told. Technically over time the robot can be RL'd with a successful recipe." So the first claim is sentences 1
+   and 2 against a robot that a person shows and a robot that trains during the lesson, measured in the held-out
+   rooms (`HELD_OUT.md` parts 0 and 0b). The weight work of sentences 3 and 4 is the second part: it says how the
+   told routine can go into the weights later. This replaces the decision of 2026-12-26 ("the reason of the paper
+   is the surgery in the weight space"). The answer to "do two good runs of one room share their parts" is no
+   for the middle block (`WEIGHTS.md` 6.60).
 
 ## 2. Each link, its weakest point, and the test that closes it
 
