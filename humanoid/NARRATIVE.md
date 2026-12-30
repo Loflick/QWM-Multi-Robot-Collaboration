@@ -204,3 +204,8 @@ the two new weak runs. So "a good run repairs a weak run with no training" is no
 weight part keeps three sentences for room 902: the first board moves with the first block; a run without its
 middle block makes step 1 and finishes no routine; the recipe gives a good run in 5 of 12 runs. The held-out
 rooms of `HELD_OUT.md` decide what the paper can say.
+
+**Early reading of the headline (`HELD_OUT.md` 7.1, 2026-12-30).** The first lesson of each arm in the five
+held-out rooms is done. The robot that is told finishes 269 of 360 routines alone, the shown robot 5, and the robot
+that trains during the lesson 5. The two rules for sentence (5) hold in 5 of 5 rooms with one lesson. A result
+needs three lessons; the two more lessons run now.

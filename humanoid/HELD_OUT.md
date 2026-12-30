@@ -229,3 +229,45 @@ note. One test of one brain has a noise of about 4 of 36.
 - The count of whole routines of each rehearsal.
 - The number of the check of equal numbers.
 - The students stay on the disk of the second machine for later trades.
+
+## 7. Results
+
+### 7.1 Part 0, the first lesson of each arm and room: an early reading (2026-12-30, 10:42)
+
+This is an early reading by the words of section 5: each arm has one lesson in each room, and a result needs
+three. The two more lessons of part 0b run now on the first machine.
+
+The runs use the clone at commit `9a319a8` in the separate environment. The check of equal numbers gives 28 of 36.
+`held_out_lessons.py` makes the first table. `table.py` with `--goal 0.5` makes the minutes.
+
+Whole routines alone in the 6 tests after the test at 0 minutes (72 attempts):
+
+| room | first board | told (`notes`) | shown (`show`) | trained during the lesson (`live`) | told above shown | told above trained |
+|---|---|---|---|---|---|---|
+| 910 | red | 52 (72%) | 0 (0%) | 0 (0%) | +72 points | +72 points |
+| 911 | white | 71 (99%) | 0 (0%) | 2 (3%) | +99 points | +96 points |
+| 912 | purple | 36 (50%) | 0 (0%) | 1 (1%) | +50 points | +49 points |
+| 913 | green | 43 (60%) | 5 (7%) | 0 (0%) | +53 points | +60 points |
+| 914 | yellow | 67 (93%) | 0 (0%) | 2 (3%) | +93 points | +90 points |
+| all | | 269 of 360 (75%) | 5 of 360 (1%) | 5 of 360 (1%) | | |
+
+**The rules of section 5, applied to one lesson.** The test at 0 minutes has 0 whole routines for each arm in each
+room, so each room passes the check "under 50%". "Told is ahead of shown" holds in 5 of 5 rooms. "Told is ahead of
+trained during the lesson" holds in 5 of 5 rooms. The smallest distance is 49 points, and the rule needs 30.
+
+**The time to the first good test.** The robot that is told has its first test of 50% or more after 10.6, 7.2,
+5.6, 5.2, and 5.2 minutes of human time. No other arm has a test of 50% in 30 minutes. The best single test of
+another arm is 25% (shown, room 913, at 30 minutes).
+
+**Right touches.** In the last test the shown robot has 10 to 56% right touches and the robot that trains during
+the lesson has 0 to 35%. Each learns a part of the routine and finishes almost no whole routine.
+
+**The spread of the robot that is told.** Rooms 912 and 913 are weaker: single tests are between 33% and 92%.
+Rooms 911 and 914 are at 92% or more in each test after the first lesson time.
+
+**One stop.** At 07:02 the available main memory was under 9 GB because of another program on the machine. The
+launcher stopped the lesson of `notes` in room 914 and started it again from its start. The stopped record is in
+the folder `stopped` and is in no count.
+
+**Limits.** A program plays the person. The words go through a table of real hearing errors. The robot gets its
+true pose. The shown robot trains only during the lesson.
