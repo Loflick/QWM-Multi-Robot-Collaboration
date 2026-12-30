@@ -17,6 +17,21 @@ The unit tests pass in this environment (73 tests). The check of equal numbers o
 first held-out run, by the same rule. The order of the parts and each rule of section 5 stay as written. No run in
 rooms 910 to 916 happened before this time.
 
+**The split over two machines (2026-12-29, 19:14, the word of Munish).** The batch is split so that it ends in about
+two days.
+
+| Machine | Parts | Time |
+|---|---|---|
+| First (Munish) | Part 0, then part 0b: the lessons | about 42 hours |
+| Second (Logan) | The setup and the check of section 3, then part 1, part 2, part 3: the weights | about 46 hours |
+
+- The second machine runs no lesson. The first machine runs no student, no trade, and no plain training.
+- Each rule of section 5 stays as written. Part 0b now runs directly after part 0, because parts 1 and 2 are on the
+  other machine.
+- The lessons stay in rooms 910 to 914. A reserve room of section 2 changes the rooms of parts 1 to 3 only, and
+  the record names it.
+- The check of equal numbers passed on the first machine in the new environment: 28 of 36.
+
 ## 1. Why this batch
 
 - The headline of the paper (decision of Munish, 2026-12-29): a robot that a person tells the routine performs
