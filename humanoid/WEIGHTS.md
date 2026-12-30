@@ -2978,6 +2978,16 @@ and no step without training repairs a weak run.
 runs on the machine of Logan. Its part 0 decides the headline of the paper, and its parts 1 to 3 decide what the
 weight part can say in rooms that the design did not see.
 
+### 6.61 The trade brains of the repair test are deleted and can be built again (2026-12-29, 21:12)
+
+**The order.** The user said on 2026-12-29: "Yes delete those 72GB rebuildable files."
+
+**The deletion.** 21 brains are deleted (60 GB): the 18 middle-block trade brains of 6.57 to 6.60 and the 3 brains
+without the middle block (`r1_drop_l06_17`, `r2_drop_l06_17`, `r5_drop_l06_17`). Before the deletion each file
+matched its line of `mixes_902.sha256`. Each deleted brain has its recipe in `mixes_902.sh`. The 12 students of
+room 902 stay, so each brain can be built again. No record is deleted. The archive for the second machine and its
+four upload parts are deleted too (13 GB); the second machine has its copy. The disk has 216 GB free.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,
