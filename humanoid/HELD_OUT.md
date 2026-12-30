@@ -10,7 +10,8 @@ second. It runs in a separate environment that shares no file with the work in t
 - the code is a new clone of the branch `skydive` at commit `9a319a8`, with no changed file;
 - the three folders of section 3 come out of the archive that was made for the second machine (its checksum
   matches);
-- the Python environment is new, with the same 101 package versions as the first environment;
+- the Python environment is new, with the same 101 package versions as the first environment
+  (`held_out_versions.txt` has the list, Python 3.12.13, Linux);
 - the results go into a new, empty folder.
 
 The unit tests pass in this environment (73 tests). The check of equal numbers of section 3 runs in it before the
