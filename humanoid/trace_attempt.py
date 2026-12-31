@@ -8,6 +8,10 @@ physics). If they do not match, the brain of one machine computes another result
 
   python trace_attempt.py record <work folder> <record.jsonl> [--starts 2000001] [--room 902]
   python trace_attempt.py replay <work folder> <record.jsonl>
+  python trace_attempt.py one <work folder>
+
+`one` is the short test: the output of the brain for the first view of the room, on the path of the check. It needs
+no worker and about one minute.
 
 The work folder has `sonic`, `brain`, and `practice9/brain_261min.pt`. A record has about 100 MB for one attempt.
 """
@@ -153,14 +157,35 @@ def replay(a) -> None:
     print(f"  this machine: {np.round(outs[worst], 3).tolist()}")
 
 
+def one(a) -> None:
+    import mujoco
+    import torch
+    from brain import STATES
+    from practice import think
+    from routine import Eyes, World
+    world = World(a.work / "sonic", a.room, STEPS)
+    data = mujoco.MjData(world.m)
+    mujoco.mj_forward(world.m, data)
+    view = Eyes(world.m)(data)
+    state = torch.randn(STATES, generator=torch.Generator().manual_seed(0)).numpy()
+    brain = load_brain(a.work)
+    print(f"versions {versions()}")
+    for text in ("Touch red, then purple.", "Note: purple. Step 9. Touch the board."):
+        print(f"{text!r} {[round(float(x), 4) for x in think(brain, [(view, text, state)])[0]]}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("mode", choices=("record", "replay"))
+    p.add_argument("mode", choices=("record", "replay", "one"))
     p.add_argument("work", type=Path)
-    p.add_argument("file", type=Path)
+    p.add_argument("file", type=Path, nargs="?", help="the record, for record and replay")
     p.add_argument("--starts", type=int, nargs="+", default=[2000001], help="one attempt for each start")
     p.add_argument("--room", type=int, default=902)
     a = p.parse_args()
+    if a.mode == "one":
+        return one(a)
+    if a.file is None:
+        raise SystemExit(f"{a.mode} needs the name of the record. Nothing ran.")
     if a.mode == "replay" and not a.file.exists():
         raise SystemExit(f"{a.file} is missing. Nothing ran.")
     if not 1 <= len(a.starts) <= 6:
