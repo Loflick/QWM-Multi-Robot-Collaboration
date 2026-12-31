@@ -85,6 +85,21 @@ python -u elsewhere.py $COMMON --out $OUT/parity_902.jsonl --rooms 902 --starts 
 The record has two parts for the room: `quiet` (the robot alone, no note) and `with_notes`. The check reads
 `with_notes`.
 
+### 3.1 The second machine fails the check; each part runs on the first machine (2026-12-31, 14:24)
+
+- The second machine (Windows 11, the same type of GPU) gives 3 of 36 with the note in room 902. It gives 4 of 36
+  with each of the 101 package versions of `held_out_versions.txt`, and 5 of 36 with the fast kernels off. The first
+  machine gives 28 of 36 in the environment of this batch.
+- Equal on the two machines: the SHA-256 of the brain of practice 9, the bytes of the first view of room 902, the 13
+  notes of room 902, and the output of the brain in full precision on two fixed inputs (largest difference 0.003).
+- Not compared at this time: the brain on its half-precision path (`trace_attempt.py`), and the walking controller.
+  The cause is not known.
+- Decision of Munish, 2026-12-31: parts 1, 2, and 3 run on the first machine after part 0b, in the same environment
+  and at the same commit as the lessons. The second machine has no run in rooms 910 to 916.
+- This changes the order of the parts and no rule of section 5. In part 3 the six report runs of a room follow the
+  trainings of that room.
+- No number of the second machine enters a result before its check passes.
+
 ## 4. The runs
 
 WARNING: run one GPU job at a time. A run needs about 20 GB of free main memory. Do not start a run under that.
