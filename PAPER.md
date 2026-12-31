@@ -1,0 +1,153 @@
+# The paper: state, plan, and progress
+
+State of 2026-12-31, 15:05. This page is the one place for the state of the paper. Each author reads it first.
+Each result changes it, and section 8 has the date of each change. The numbers and the methods are in the folder
+`humanoid/`; `humanoid/MAP.md` says where each one is.
+
+- Target: ICML 2027. Abstract: 2027-01-14. Full paper: 2027-01-22. Both are "anywhere on Earth" times.
+- Authors: Munish Persaud and Logan Flickinger.
+- Branch of the work: `skydive`. The branch `main` gets each milestone.
+
+## 1. The paper in one paragraph
+
+A person teaches a humanoid robot a routine of 12 touches. We compare three robots at equal time of the person. The
+first robot is told: the person talks it through the routine, and it keeps the words as a note in its input. The
+second robot is shown: the person takes the control and the weights train on these moments. The third robot is told
+and its weights train during the lesson. The robot that is told does the routine alone after a few minutes. The
+other two do not, in 30 minutes. The second part of the paper asks how the told routine goes into the weights later,
+with no more time of the person, and what the weights then hold.
+
+The headline, in the words of Munish (2026-12-29): "Performs sooner because it was told. Technically over time the
+robot can be RL'd with a successful recipe."
+
+## 2. What we claim, and the rule for each claim
+
+Each rule is in `humanoid/HELD_OUT.md` section 5. Each rule is in the record before the run that it reads.
+
+| # | Claim | Measure | The claim holds if | The claim fails if |
+|---|---|---|---|---|
+| 1 | Told is ahead of shown | Whole routines alone over the six tests of a lesson after the test at 0 minutes, three lessons (216 attempts for each robot and room) | The told robot is 30 points or more above the shown robot in 4 or 5 of 5 rooms | This is so in 2 rooms or fewer |
+| 2 | Told is ahead of trained during the lesson | The same | The same against the third robot | The same |
+| 3 | A recipe moves the told routine into the weights, and plain training does not | Whole routines of 36 alone, with no note in the input | The kept run of the recipe is more than 5 above the kept run of plain training, in 4 or 5 of 5 rooms | This is so in 2 rooms or fewer |
+| 4 | The first six layers carry which board is first, and they take this to another robot | First touches of 36 attempts of a robot that got these layers from a robot of another room | 30 or more of 36 first touches are on the board of the giver, in 4 or 5 of 5 trades | This is so in 2 trades or fewer |
+
+Claims 1 and 2 are the headline. Claims 3 and 4 are the second part. The paper can stand on claims 1 and 2 alone. The
+second part gets the space that its results earn.
+
+## 3. The evidence now
+
+A number is a result of the paper only if it comes from the held-out rooms 910 to 914. Rooms 900 to 908 are rooms of
+the design: we made each choice of the method there. A number from them shows why we expect a result. It is not a
+result.
+
+### 3.1 Claims 1 and 2: two of three lessons are done
+
+Whole routines alone, two lessons (144 attempts for each robot and room). Source:
+`python humanoid/held_out_lessons.py humanoid/results/held_out/lessons_a humanoid/results/held_out/lessons_b`.
+
+| Room | Told | Shown | Trained during the lesson | Told above shown | Told above trained |
+|---|---|---|---|---|---|
+| 910 | 103 (72%) | 1 (1%) | 0 (0%) | +71 points | +72 points |
+| 911 | 140 (97%) | 0 (0%) | 2 (1%) | +97 points | +96 points |
+| 912 | 65 (45%) | 3 (2%) | 1 (1%) | +43 points | +44 points |
+| 913 | 85 (59%) | 7 (5%) | 0 (0%) | +54 points | +59 points |
+| 914 | 130 (90%) | 1 (1%) | 5 (3%) | +90 points | +87 points |
+
+- Each rule holds in 5 of 5 rooms. This is an early reading: a result needs three lessons. The third set runs now.
+- In the first set the told robot has its first test of 50% or more after 5.2 to 10.6 minutes of the person. No other
+  robot has a test of 50% (`HELD_OUT.md` 7.1).
+- The test at 0 minutes has 0 whole routines in each of the 30 lessons: each robot needs the lesson.
+- The best single test of a robot that is not told is 3 of 12.
+- The spread is real: rooms 912 and 913 are far under rooms 911 and 914. The paper must show each room.
+
+### 3.2 Claims 3 and 4: no result yet
+
+- Held-out rooms: the runs start after the last lesson and need about two days (section 7).
+- Rooms of the design, as the reason to expect a result:
+  - Room 902: the recipe gives 28, 15, and 25 of 36 alone on three repeats where plain training gives 0, 0, and 1
+    (`WEIGHTS.md` 6.36). Of 12 runs of the recipe, 5 are good and 5 are weak (`WEIGHTS.md` 6.60).
+  - Six brains with the first six layers of a robot of another room: 144 of 144 first touches are on the board of
+    the giver (`NARRATIVE.md` section 8).
+
+## 4. Weak points, in the order of their weight
+
+This section is for the critique. Each line is a point that a reviewer can make. Add a point when you find one, and
+write what answers it.
+
+| # | Weak point | Where to read | State |
+|---|---|---|---|
+| 1 | The person is a program, not a human. Its words pass through a table of the errors of a real hearing model | `LESSONS.md` section 4, `heard.py` | A limit that the paper states. A spoken lesson by a real person is not ordered |
+| 2 | Each robot starts from one practised brain. Its practice taught it to do what it hears. It had no practice in learning from shown motion. A reader can say that the test measures this practice and not the way of teaching | `ROUTINE.md` section 5, `LESSONS.md` section 2 | Open. The paper must say what each robot has at the start |
+| 3 | The shown robot and the third robot train only during the 30 minutes. A shown robot that trains after the lesson, with no limit of time, is a stronger opponent | `LESSONS.md` 3.4 and 3.5 | Open decision of the authors (section 6) |
+| 4 | The two robots that train have one setting of the training. A reader can ask if another setting closes the distance | `LESSONS.md` 3.5 and 9.5 to 9.15 | Check how the setting was chosen, and say it |
+| 5 | The robot gets its true pose in the room. The words "Step N" and "Touched" in its input come from the judge | `FINDINGS.md` section 4 | A limit that the paper states |
+| 6 | One room is one routine. Five rooms, three lessons, one robot model, one brain, simulation only | `HELD_OUT.md` section 2 | A limit that the paper states |
+| 7 | Claim 3: the recipe and plain training do not use equal data. The recipe adds attempts of the student, and its goals come from a program that reads the true state of the simulator | `NARRATIVE.md` section 7, point 1 | A limit. Its effect is the known effect of training on the states of the learner; the paper does not claim it as new |
+| 8 | Claim 3: one set of options gives good and weak runs. The recipe needs a selection step (train three, keep the best on one set of starts, report on another set) | `WEIGHTS.md` 6.27 and 6.60, `HELD_OUT.md` section 5 | The selection step is a fixed part of the rule of part 3 |
+| 9 | Claim 3: a trained robot loses the use of the note. No result shows a robot that keeps old routines in its weights and learns a new one by speech | `NARRATIVE.md` sections 3 and 8 | Not claimed |
+| 10 | Claim 4: the test reads the first step only. The trade of layers between trained copies of one model is a known method | `WEIGHTS.md` 6.55, 7.6, and 7.7 | The paper claims the measurement, not the method |
+| 11 | Novelty: speech for the teaching of robots has much earlier work | `NOVELTY.md`, `WEIGHTS.md` section 7 | Each cited paper needs a check against its full text |
+
+## 5. What the paper does not say
+
+Each of these had a test, and the test did not carry it. The record has the reason.
+
+- "A good run repairs a weak run with no training." 4 of 20 trades repair (`WEIGHTS.md` 6.60).
+- "Two good runs of one room share their parts." 5 of 12 trades work (`WEIGHTS.md` 6.54).
+- "Block X holds Y" as a rule for each robot. It describes single runs (`WEIGHTS.md` 6.55).
+- "The robot keeps old lessons in its weights and still learns by speech." No test carries it
+  (`NARRATIVE.md` sections 3 and 8).
+
+## 6. Decisions that are open for the authors
+
+1. Does the shown robot get a second form that trains after the lesson with no limit of time (weak point 3)?
+2. Does a real person give a spoken lesson for the paper (weak point 1)? The rule of the university on tests with
+   people is not checked.
+3. How much space does the second part get? This waits for the results of section 7.
+4. Does the paper state the true state of the simulator as a limit of claim 3, or must a method without it come first?
+5. The questions of `humanoid/FINDINGS.md` section 6 and `humanoid/NARRATIVE.md` section 6.
+
+## 7. Progress
+
+| Work | Where | State on 2026-12-31, 15:05 | Expected |
+|---|---|---|---|
+| Lessons, first set (15 lessons) | first machine | Done 2026-12-30. Records in `humanoid/results/held_out/lessons_a` | |
+| Lessons, second set | first machine | Done 2026-12-31. Records in `humanoid/results/held_out/lessons_b` | |
+| Lessons, third set | first machine | 6 of 15 lessons done | 2027-01-01, about 03:00 |
+| Result of claims 1 and 2 by the full rule | `HELD_OUT.md` section 7 | Waits for the third set | 2027-01-01 |
+| Part 1: one student for each room | first machine | In the queue behind the lessons | about 7 hours |
+| Part 2: the five trades (claim 4) | first machine | In the queue | about 1.5 hours |
+| Part 3: repeats, plain training, report starts (claim 3) | first machine | In the queue | 2027-01-03 to 2027-01-04 |
+| Second machine | | It fails the check of equal numbers in room 902 (`HELD_OUT.md` 3.1). It runs nothing for the paper | |
+| Draft of method and setup | Logan | Not started | |
+| Critique of the narrative (section 4) | Logan | Not started | |
+| Check of the cited papers | Logan | Not started | |
+
+### 7.1 The outline of the paper, and the source of each part
+
+| Part of the paper | Source in `humanoid/` | Who | State |
+|---|---|---|---|
+| Introduction and the question | `PLAN.md` section 2, this page sections 1 and 2 | Logan | Can start |
+| Work of other people | `NOVELTY.md`, `WEIGHTS.md` sections 7.1 to 7.7 | Logan | Can start, with the check of each paper |
+| The task and the robot | `ROUTINE.md` sections 1 and 5, `STACK.md` section 1, `routine.py`, `brain.py` | Logan | Can start |
+| Three ways to teach | `LESSONS.md` sections 2 to 4, `lessons.py` | Logan | Can start |
+| Experiment 1: who performs sooner | `HELD_OUT.md` sections 2, 4 (part 0), 5, and 7 | Logan writes; Munish gives the last numbers | The table has two of three lessons |
+| Experiment 2: from the note to the weights | `WEIGHTS.md` 6.20 (the recipe), `HELD_OUT.md` parts 1 and 3 | Wait | After 2027-01-04 |
+| Experiment 3: what the first layers carry | `HELD_OUT.md` part 2 | Wait | After 2027-01-04 |
+| Limits | `FINDINGS.md` section 4, `HELD_OUT.md` section 5, this page section 4 | Logan | Can start |
+
+The draft goes into a new folder `paper/humanoid/`. The file `paper/main.tex` is the draft of the earlier direction
+and stays as it is.
+
+### 7.2 Rules for a number in the paper
+
+1. The number comes from rooms 910 to 914 and from the first machine.
+2. Its rule is in `HELD_OUT.md` section 5, and the paper applies the rule by the letter.
+3. Each count has its total: "103 of 144", not "72%" alone.
+4. Each result has its limits beside it (section 4).
+5. A number that no record or log has does not go into a page.
+
+## 8. Changes of this page
+
+- 2026-12-31, 15:05: first version. The weight runs move to the first machine. The records of two lesson sets are in
+  the repository.

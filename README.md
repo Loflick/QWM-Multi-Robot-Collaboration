@@ -1,3 +1,8 @@
+> **The active work (since 2026-12-16) is a paper on teaching a simulated humanoid by speech.** Start with
+> [`PAPER.md`](PAPER.md) for the claims, the evidence, and the progress, and with
+> [`humanoid/MAP.md`](humanoid/MAP.md) for the map of the folder `humanoid/`. The text below describes the first
+> direction of this repository, which is done.
+
 # QWM: Decentralized World Model Search for Heterogeneous Cooperative Transport
 
 A team of heterogeneous robots (pushers, grippers, a scout) moves a payload to a goal pose under
