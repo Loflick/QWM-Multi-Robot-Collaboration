@@ -92,8 +92,12 @@ The record has two parts for the room: `quiet` (the robot alone, no note) and `w
   machine gives 28 of 36 in the environment of this batch.
 - Equal on the two machines: the SHA-256 of the brain of practice 9, the bytes of the first view of room 902, the 13
   notes of room 902, and the output of the brain in full precision on two fixed inputs (largest difference 0.003).
-- Not compared at this time: the brain on its half-precision path (`trace_attempt.py`), and the walking controller.
-  The cause is not known.
+- The brain on its half-precision path is equal within its noise (14:50). The second machine recorded one
+  attempt of room 902 with `trace_attempt.py` (516 moments, steps 1 to 8). The first machine gave each recorded input
+  to its brain. The largest output of a moment differs by 0.075 as a mean. The first machine against itself, with one
+  and with two moments in a call, differs by 0.089. For the seven outputs that move the robot, the two means are
+  0.0019 and 0.0022.
+- Not compared at this time: the walking controller and the physics. The cause is not known.
 - Decision of Munish, 2026-12-31: parts 1, 2, and 3 run on the first machine after part 0b, in the same environment
   and at the same commit as the lessons. The second machine has no run in rooms 910 to 916.
 - This changes the order of the parts and no rule of section 5. In part 3 the six report runs of a room follow the
