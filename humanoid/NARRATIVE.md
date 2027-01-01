@@ -215,3 +215,10 @@ rooms are done. The robot that is told finishes 776 of 1080 routines alone, the 
 trains during the lesson 14. The two rules for sentence (5) hold in 5 of 5 rooms; each rule needs 4. The smallest
 distance in a room is 42 points, and the rule needs 30. The robot that is told is under half in room 912 (94 of
 216), so the paper shows each room.
+
+**Result of the trades in the held-out rooms (`HELD_OUT.md` 7.4, 2027-01-01).** Five students of held-out rooms
+each get layers 0 to 5 of the student of another room. Alone, 179 of 180 first presses are on the first board of
+the giver, and the rule holds in 5 of 5 trades. So the sentence "the first board moves with the first block" is a
+result of the held-out rooms, for the first step. With the note in its input each receiver presses its own first
+board: the note wins over the first block. The first students of part 1 are weak in three of five rooms (3, 12, 0,
+13, and 22 of 36 alone); part 3 decides the sentence on the recipe.

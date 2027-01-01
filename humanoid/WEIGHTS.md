@@ -2988,6 +2988,18 @@ matched its line of `mixes_902.sha256`. Each deleted brain has its recipe in `mi
 room 902 stay, so each brain can be built again. No record is deleted. The archive for the second machine and its
 four upload parts are deleted too (13 GB); the second machine has its copy. The disk has 216 GB free.
 
+### 6.62 The first six layers carry the first board in the held-out rooms (2027-01-01, 09:36)
+
+`HELD_OUT.md` 7.4 has the result and its limits. Five students of held-out rooms each get layers 0 to 5 of the
+student of another room. Alone, 179 of 180 first presses are on the first board of the giver (36, 36, 36, 35, and
+36 of 36), and each own student presses its own first board in 36 of 36. The rule of `HELD_OUT.md` section 5 holds
+in 5 of 5 trades. This agrees with the design rooms (6.55). With the note in the input each receiver presses its
+own first board in 36 of 36. No receiver finishes a whole routine alone after the trade.
+
+`HELD_OUT.md` 7.3 has the first student of each room: 3, 12, 0, 13, and 22 of 36 alone (rooms 910, 911, 912, 915,
+914). Room 913 is out after its rehearsal, and reserve room 915 takes its place. These numbers are no result of
+part 3.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

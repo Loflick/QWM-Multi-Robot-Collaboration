@@ -64,6 +64,7 @@ Read in this order.
 | `practice.py` | The practice before the lessons, and the robots that run in parallel for each test |
 | `lessons.py` | One lesson of one robot in one room |
 | `held_out_lessons.py`, `table.py` | The rules of `HELD_OUT.md` section 5 on the lesson records, and the table of one folder |
+| `held_out_trades.py` | The rule of `HELD_OUT.md` section 5 on the trade records of part 2 |
 | `weights.py` | The rehearsal, and the first two rungs of the weight work |
 | `consolidate.py` | The recipe and plain training |
 | `mix.py` | A brain from blocks of saved students |
@@ -83,6 +84,9 @@ The tests are in `../tests/`. `HELD_OUT.md` section 4 has the command for the te
 - `results/held_out/parity_902.jsonl`: the check of equal numbers on the first machine (28 of 36).
 - Apply the rules: `python humanoid/held_out_lessons.py humanoid/results/held_out/lessons_a
   humanoid/results/held_out/lessons_b humanoid/results/held_out/lessons_c`.
+- `results/held_out/weights`: the records of parts 1 and 2. `frozen_R_r0.jsonl` is the training of the first
+  student of room R, `trade_R_low_of_G.jsonl` is the test of one trade, and `parts_1_2.log` has each rehearsal.
+- Apply the rule of the trades: `python humanoid/held_out_trades.py humanoid/results/held_out/weights`.
 - A file of weights (`.pt`, 3 GB each) is never in git. The students are on the disk of the first machine.
 
 ## 5. The other folders

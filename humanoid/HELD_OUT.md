@@ -363,3 +363,72 @@ set has no stop. Each stopped record is in the folder `stopped` on the first mac
 **Limits.** A program plays the person. The words go through a table of real hearing errors. The robot gets its
 true pose. One room is one routine. The shown robot and the robot that trains during the lesson train only during
 the lesson. Each robot starts from one practised brain.
+
+### 7.3 Part 1, the rehearsals and the first student of each room (2027-01-01, 09:36)
+
+Part 1 starts at 00:35 on 2027-01-01 and ends at 07:55, with no stop. The records are in
+`results/held_out/weights`: `parts_1_2.log` has each rehearsal, and the last round of `frozen_R_r0.jsonl` has the
+two tests of each student. The tests use the starts 2,000,000.
+
+| room | first board | rehearsal with the note, of 24 | first student alone, of 36 | first student with the note, of 36 |
+|---|---|---|---|---|
+| 910 | red | 22 | 3 | 14 |
+| 911 | white | 22 | 12 | 0 |
+| 912 | purple | 12 | 0 | 5 |
+| 913 | green | 11 | the room goes out | |
+| 915 | purple | 20 | 13 | 26 |
+| 914 | yellow | 22 | 22 | 32 |
+
+**Room 913 goes out** by the rule of section 2: its rehearsal has fewer than 12 whole routines in 24 attempts.
+Reserve room 915 takes its place in parts 1 to 3. The lessons of 7.2 keep room 913.
+
+**This table is no result of part 3.** The rule of part 3 reads three runs of the recipe and three runs of plain
+training for each room. Here each room has one run. One of the five first students has 18 or more of 36 alone
+(room 914). Room 912 has 0 of 36. The student of room 911 finishes 0 of 36 with the note: it lost the use of the
+note.
+
+### 7.4 Part 2, the five trades: the result (2027-01-01, 09:36)
+
+This is the result by the words of section 5. Part 2 runs from 07:55 to 08:46 on 2027-01-01.
+
+`python humanoid/held_out_trades.py humanoid/results/held_out/weights` makes the table. The program is new: it
+came into the repository after the run. It counts by the words of section 5 and of the judge in `routine.py`: an
+attempt with one touch or more has its first press on its own first board, and an attempt with no touch has its
+first press on the board that its reason names.
+
+| receiver | giver of layers 0 to 5 | own first board | predicted first board | first press alone, of 36 | own student alone | first press with the note | whole routines alone | rule |
+|---|---|---|---|---|---|---|---|---|
+| 910 | 911 | red | white | white 36 | red 36 | red 36 | 0 | holds |
+| 911 | 912 | white | purple | purple 36 | white 36 | white 36 | 0 | holds |
+| 912 | 914 | purple | yellow | yellow 36 | purple 36 | purple 36 | 0 | holds |
+| 915 | 914 | purple | yellow | yellow 35, no touch 1 | purple 36 | purple 36 | 0 | holds |
+| 914 | 910 | yellow | red | red 36 | yellow 36 | yellow 36 | 0 | holds |
+
+**The rule of section 5.** A prediction holds at 30 or more of 36. Each of the 5 predictions holds, with 179 of
+180 first presses on the predicted board. "The first block carries the first board in held-out rooms" holds (5 of
+5; the rule needs 4).
+
+**The own students.** Each own student presses its own first board first in 36 of 36 attempts alone. No receiver
+has a student with no touch in most attempts.
+
+**The changes against the table of section 4.** Room 913 is out, so two trades change. The launcher had this case
+in its code before the first student existed.
+
+- Receiver 915 takes the place of receiver 913, and its giver is room 914. This is the sentence of section 4 for a
+  reserve room.
+- Receiver 912 had room 913 as its giver. Room 915 in that place has the first board of room 912 (purple), so that
+  trade predicts nothing. The launcher gives receiver 912 the next room with another first board, room 914.
+  Section 4 has this sentence for the reserve room only; the launcher uses it for each receiver.
+- So two trades have one giver (room 914), and the five trades have four givers.
+
+**What the record also shows, outside the rule.**
+
+- With the note in its input each receiver presses its own first board first, in 36 of 36 attempts of each trade.
+  The note decides the first board when it is there, and the first six layers decide it when it is not.
+- No receiver finishes a whole routine alone after the trade (0 of 36 in each trade). With the note the receivers
+  finish 8, 0, 16, 13, and 3 of 36. The trade moves the first board and breaks the routine after it.
+
+**Limits.** The test reads the first step only. Each student comes from one practised brain and from one recipe,
+so the trade is between trained copies of one model. Each room has one student at this time. The trade of layers
+between such copies is a known method; the result is the measurement.
+
