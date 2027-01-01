@@ -209,3 +209,9 @@ rooms of `HELD_OUT.md` decide what the paper can say.
 held-out rooms is done. The robot that is told finishes 269 of 360 routines alone, the shown robot 5, and the robot
 that trains during the lesson 5. The two rules for sentence (5) hold in 5 of 5 rooms with one lesson. A result
 needs three lessons; the two more lessons run now.
+
+**Result of the headline (`HELD_OUT.md` 7.2, 2027-01-01).** The three lessons of each arm in the five held-out
+rooms are done. The robot that is told finishes 776 of 1080 routines alone, the shown robot 17, and the robot that
+trains during the lesson 14. The two rules for sentence (5) hold in 5 of 5 rooms; each rule needs 4. The smallest
+distance in a room is 42 points, and the rule needs 30. The robot that is told is under half in room 912 (94 of
+216), so the paper shows each room.

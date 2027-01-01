@@ -76,11 +76,13 @@ The tests are in `../tests/`. `HELD_OUT.md` section 4 has the command for the te
 
 ## 4. The records
 
-- `results/held_out/lessons_a` and `lessons_b`: one record for each lesson of the first two sets (15 lessons each).
+- `results/held_out/lessons_a`, `lessons_b`, and `lessons_c`: one record for each lesson of the three sets (15
+  lessons each).
   A row of the kind `alone` is one test: `done` whole routines of `of` attempts, with the reason of each failure.
   The folder names in the first row are short forms, because the records come from another disk.
 - `results/held_out/parity_902.jsonl`: the check of equal numbers on the first machine (28 of 36).
-- Apply the rules: `python humanoid/held_out_lessons.py humanoid/results/held_out/lessons_a humanoid/results/held_out/lessons_b`.
+- Apply the rules: `python humanoid/held_out_lessons.py humanoid/results/held_out/lessons_a
+  humanoid/results/held_out/lessons_b humanoid/results/held_out/lessons_c`.
 - A file of weights (`.pt`, 3 GB each) is never in git. The students are on the disk of the first machine.
 
 ## 5. The other folders

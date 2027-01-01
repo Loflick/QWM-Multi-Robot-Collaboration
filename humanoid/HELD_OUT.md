@@ -291,3 +291,75 @@ the folder `stopped` and is in no count.
 
 **Limits.** A program plays the person. The words go through a table of real hearing errors. The robot gets its
 true pose. The shown robot trains only during the lesson.
+
+### 7.2 Parts 0 and 0b, three lessons of each arm and room: the result (2027-01-01, 00:36)
+
+This is the result by the words of section 5: each arm has three lessons in each room. The third set ends at 00:34
+on 2027-01-01. All 45 lessons use the clone at commit `9a319a8` in the separate environment on the first machine.
+
+`python humanoid/held_out_lessons.py humanoid/results/held_out/lessons_a humanoid/results/held_out/lessons_b
+humanoid/results/held_out/lessons_c` makes the table. `table.py` with `--goal 0.5` makes the minutes.
+
+Whole routines alone in the 6 tests after the test at 0 minutes, three lessons (216 attempts):
+
+| room | first board | told (`notes`) | shown (`show`) | trained during the lesson (`live`) | told above shown | told above trained |
+|---|---|---|---|---|---|---|
+| 910 | red | 165 (76%) | 2 (1%) | 0 (0%) | +75 points, holds | +76 points, holds |
+| 911 | white | 210 (97%) | 3 (1%) | 4 (2%) | +96 points, holds | +95 points, holds |
+| 912 | purple | 94 (44%) | 3 (1%) | 1 (0%) | +42 points, holds | +43 points, holds |
+| 913 | green | 120 (56%) | 8 (4%) | 0 (0%) | +52 points, holds | +56 points, holds |
+| 914 | yellow | 187 (87%) | 1 (0%) | 9 (4%) | +86 points, holds | +82 points, holds |
+| all | | 776 of 1080 (72%) | 17 of 1080 (2%) | 14 of 1080 (1%) | | |
+
+**The rules of section 5.**
+
+- The check: the test at 0 minutes has 0 whole routines in each of the 45 lessons. Each room passes "under 50%".
+- "Told is ahead of shown" holds in 5 of 5 rooms. The rule needs 4.
+- "Told is ahead of trained during the lesson" holds in 5 of 5 rooms. The rule needs 4.
+- The smallest distance is 42 points (room 912, told above shown). The rule needs 30.
+
+**The three lessons of the robot that is told**, whole routines of 72:
+
+| room | first set | second set | third set | largest distance between two lessons |
+|---|---|---|---|---|
+| 910 | 52 | 51 | 62 | 15 points |
+| 911 | 71 | 69 | 70 | 3 points |
+| 912 | 36 | 29 | 29 | 10 points |
+| 913 | 43 | 42 | 35 | 11 points |
+| 914 | 67 | 63 | 57 | 14 points |
+
+Section 5 gives 13 points as the largest distance between two lessons in the design rooms. Two held-out rooms are
+above it (15 and 14 points). The smallest distance to another arm is 42 points, so the spread does not change a
+rule.
+
+**The time to the first good test.** The robot that is told has its first test of 50% or more after these minutes
+of human time:
+
+| room | first set | second set | third set |
+|---|---|---|---|
+| 910 | 10.6 | 8.2 | 5.1 |
+| 911 | 7.2 | 6.9 | 8.0 |
+| 912 | 5.6 | 11.1 | 20.9 |
+| 913 | 5.2 | 5.1 | 11.0 |
+| 914 | 5.2 | 5.0 | 5.3 |
+
+No other arm has a test of 50% in one of its 30 lessons. The best single test of another arm is 3 of 12 (shown:
+room 913 in the first set, room 912 in the second set, room 911 in the third set; trained during the lesson: room
+914 in the second set).
+
+**The weak rooms.** The robot that is told finishes under half of its attempts in room 912 (94 of 216) and a little
+over half in room 913 (120 of 216). In room 912 one test of the second set has 0 of 12 at 33 minutes. The paper
+shows each room and does not give the mean alone.
+
+**Right touches, third set.** In the last test the shown robot has 19 to 41% right touches and the robot that
+trains during the lesson has 12 to 58%. Each learns a part of the routine and finishes almost no whole routine. The
+robot that is told has 65 to 100%.
+
+**Stops.** The launcher stops a lesson when the available main memory is under 9 GB, and starts it again from its
+start. It cannot read a result. The first set has one stop (7.1). The second set has five stops: `live` in room 912
+one time, `notes` in room 913 one time, `show` in room 913 one time, and `live` in room 913 two times. The third
+set has no stop. Each stopped record is in the folder `stopped` on the first machine and is in no count.
+
+**Limits.** A program plays the person. The words go through a table of real hearing errors. The robot gets its
+true pose. One room is one routine. The shown robot and the robot that trains during the lesson train only during
+the lesson. Each robot starts from one practised brain.

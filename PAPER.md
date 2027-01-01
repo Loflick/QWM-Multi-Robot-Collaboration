@@ -1,6 +1,6 @@
 # The paper: state, plan, and progress
 
-State of 2026-12-31, 15:05. This page is the one place for the state of the paper. Each author reads it first.
+State of 2027-01-01, 00:50. This page is the one place for the state of the paper. Each author reads it first.
 Each result changes it, and section 8 has the date of each change. The numbers and the methods are in the folder
 `humanoid/`; `humanoid/MAP.md` says where each one is.
 
@@ -40,29 +40,33 @@ A number is a result of the paper only if it comes from the held-out rooms 910 t
 the design: we made each choice of the method there. A number from them shows why we expect a result. It is not a
 result.
 
-### 3.1 Claims 1 and 2: two of three lessons are done
+### 3.1 Claims 1 and 2: both hold in the held-out rooms
 
-Whole routines alone, two lessons (144 attempts for each robot and room). Source:
-`python humanoid/held_out_lessons.py humanoid/results/held_out/lessons_a humanoid/results/held_out/lessons_b`.
+This is the result by the full rule. Whole routines alone, three lessons (216 attempts for each robot and room).
+Source: `python humanoid/held_out_lessons.py humanoid/results/held_out/lessons_a
+humanoid/results/held_out/lessons_b humanoid/results/held_out/lessons_c`. The page is `humanoid/HELD_OUT.md` 7.2.
 
 | Room | Told | Shown | Trained during the lesson | Told above shown | Told above trained |
 |---|---|---|---|---|---|
-| 910 | 103 (72%) | 1 (1%) | 0 (0%) | +71 points | +72 points |
-| 911 | 140 (97%) | 0 (0%) | 2 (1%) | +97 points | +96 points |
-| 912 | 65 (45%) | 3 (2%) | 1 (1%) | +43 points | +44 points |
-| 913 | 85 (59%) | 7 (5%) | 0 (0%) | +54 points | +59 points |
-| 914 | 130 (90%) | 1 (1%) | 5 (3%) | +90 points | +87 points |
+| 910 | 165 of 216 (76%) | 2 of 216 (1%) | 0 of 216 (0%) | +75 points, holds | +76 points, holds |
+| 911 | 210 of 216 (97%) | 3 of 216 (1%) | 4 of 216 (2%) | +96 points, holds | +95 points, holds |
+| 912 | 94 of 216 (44%) | 3 of 216 (1%) | 1 of 216 (0%) | +42 points, holds | +43 points, holds |
+| 913 | 120 of 216 (56%) | 8 of 216 (4%) | 0 of 216 (0%) | +52 points, holds | +56 points, holds |
+| 914 | 187 of 216 (87%) | 1 of 216 (0%) | 9 of 216 (4%) | +86 points, holds | +82 points, holds |
+| All | 776 of 1080 (72%) | 17 of 1080 (2%) | 14 of 1080 (1%) | | |
 
-- Each rule holds in 5 of 5 rooms. This is an early reading: a result needs three lessons. The third set runs now.
-- In the first set the told robot has its first test of 50% or more after 5.2 to 10.6 minutes of the person. No other
-  robot has a test of 50% (`HELD_OUT.md` 7.1).
-- The test at 0 minutes has 0 whole routines in each of the 30 lessons: each robot needs the lesson.
-- The best single test of a robot that is not told is 3 of 12.
-- The spread is real: rooms 912 and 913 are far under rooms 911 and 914. The paper must show each room.
+- Claim 1 holds in 5 of 5 rooms, and claim 2 holds in 5 of 5 rooms. Each rule needs 4. The smallest distance in a
+  room is 42 points, and the rule needs 30.
+- The test at 0 minutes has 0 whole routines in each of the 45 lessons: each robot needs the lesson.
+- The told robot has its first test of 50% or more after 5.0 to 20.9 minutes of the person, in each of its 15
+  lessons. No other robot has a test of 50% in one of its 30 lessons. Its best single test is 3 of 12.
+- The spread is real. The told robot is under half in room 912 (94 of 216) and near half in room 913. Two lessons
+  of one room differ by 15 points at most. The paper must show each room.
+- The limits of section 4 stand beside this result: points 1 to 6.
 
 ### 3.2 Claims 3 and 4: no result yet
 
-- Held-out rooms: the runs start after the last lesson and need about two days (section 7).
+- Held-out rooms: the runs started on 2027-01-01 at 00:35 and need about two to three days (section 7).
 - Rooms of the design, as the reason to expect a result:
   - Room 902: the recipe gives 28, 15, and 25 of 36 alone on three repeats where plain training gives 0, 0, and 1
     (`WEIGHTS.md` 6.36). Of 12 runs of the recipe, 5 are good and 5 are weak (`WEIGHTS.md` 6.60).
@@ -109,13 +113,13 @@ Each of these had a test, and the test did not carry it. The record has the reas
 
 ## 7. Progress
 
-| Work | Where | State on 2026-12-31, 15:05 | Expected |
+| Work | Where | State on 2027-01-01, 00:50 | Expected |
 |---|---|---|---|
 | Lessons, first set (15 lessons) | first machine | Done 2026-12-30. Records in `humanoid/results/held_out/lessons_a` | |
 | Lessons, second set | first machine | Done 2026-12-31. Records in `humanoid/results/held_out/lessons_b` | |
-| Lessons, third set | first machine | 6 of 15 lessons done | 2027-01-01, about 03:00 |
-| Result of claims 1 and 2 by the full rule | `HELD_OUT.md` section 7 | Waits for the third set | 2027-01-01 |
-| Part 1: one student for each room | first machine | In the queue behind the lessons | about 7 hours |
+| Lessons, third set | first machine | Done 2027-01-01, 00:34. Records in `humanoid/results/held_out/lessons_c` | |
+| Result of claims 1 and 2 by the full rule | `HELD_OUT.md` 7.2 | Done. Each claim holds in 5 of 5 rooms | |
+| Part 1: one student for each room | first machine | Runs since 2027-01-01, 00:35 | about 7 hours |
 | Part 2: the five trades (claim 4) | first machine | In the queue | about 1.5 hours |
 | Part 3: repeats, plain training, report starts (claim 3) | first machine | In the queue | 2027-01-03 to 2027-01-04 |
 | Second machine | | It fails the check of equal numbers in room 902 (`HELD_OUT.md` 3.1). It runs nothing for the paper | |
@@ -131,7 +135,7 @@ Each of these had a test, and the test did not carry it. The record has the reas
 | Work of other people | `NOVELTY.md`, `WEIGHTS.md` sections 7.1 to 7.7 | Logan | Can start, with the check of each paper |
 | The task and the robot | `ROUTINE.md` sections 1 and 5, `STACK.md` section 1, `routine.py`, `brain.py` | Logan | Can start |
 | Three ways to teach | `LESSONS.md` sections 2 to 4, `lessons.py` | Logan | Can start |
-| Experiment 1: who performs sooner | `HELD_OUT.md` sections 2, 4 (part 0), 5, and 7 | Logan writes; Munish gives the last numbers | The table has two of three lessons |
+| Experiment 1: who performs sooner | `HELD_OUT.md` sections 2, 4 (part 0), 5, and 7.2 | Logan | Can start. The numbers are final (section 3.1) |
 | Experiment 2: from the note to the weights | `WEIGHTS.md` 6.20 (the recipe), `HELD_OUT.md` parts 1 and 3 | Wait | After 2027-01-04 |
 | Experiment 3: what the first layers carry | `HELD_OUT.md` part 2 | Wait | After 2027-01-04 |
 | Limits | `FINDINGS.md` section 4, `HELD_OUT.md` section 5, this page section 4 | Logan | Can start |
@@ -151,3 +155,5 @@ and stays as it is.
 
 - 2026-12-31, 15:05: first version. The weight runs move to the first machine. The records of two lesson sets are in
   the repository.
+- 2027-01-01, 00:50: the third lesson set is done. Claims 1 and 2 hold by the full rule, each in 5 of 5 held-out
+  rooms (section 3.1). The records of the third set are in the repository. Part 1 of the weight runs is running.
