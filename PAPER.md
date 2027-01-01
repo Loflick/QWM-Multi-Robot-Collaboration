@@ -1,6 +1,6 @@
 # The paper: state, plan, and progress
 
-State of 2027-01-01, 00:50. This page is the one place for the state of the paper. Each author reads it first.
+State of 2027-01-01, 00:37. This page is the one place for the state of the paper. Each author reads it first.
 Each result changes it, and section 8 has the date of each change. The numbers and the methods are in the folder
 `humanoid/`; `humanoid/MAP.md` says where each one is.
 
@@ -113,7 +113,7 @@ Each of these had a test, and the test did not carry it. The record has the reas
 
 ## 7. Progress
 
-| Work | Where | State on 2027-01-01, 00:50 | Expected |
+| Work | Where | State on 2027-01-01, 00:37 | Expected |
 |---|---|---|---|
 | Lessons, first set (15 lessons) | first machine | Done 2026-12-30. Records in `humanoid/results/held_out/lessons_a` | |
 | Lessons, second set | first machine | Done 2026-12-31. Records in `humanoid/results/held_out/lessons_b` | |
@@ -155,5 +155,5 @@ and stays as it is.
 
 - 2026-12-31, 15:05: first version. The weight runs move to the first machine. The records of two lesson sets are in
   the repository.
-- 2027-01-01, 00:50: the third lesson set is done. Claims 1 and 2 hold by the full rule, each in 5 of 5 held-out
+- 2027-01-01, 00:37: the third lesson set is done. Claims 1 and 2 hold by the full rule, each in 5 of 5 held-out
   rooms (section 3.1). The records of the third set are in the repository. Part 1 of the weight runs is running.
