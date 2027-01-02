@@ -44,7 +44,7 @@ def noted(text: str, notes: list[list]) -> str:
 
 
 def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], starts: list[int], guide: tuple | None = None,
-             share: float = 1.0, rng=None, program: bool = False) -> list[dict]:
+             share: float = 1.0, rng=None, program: bool = False, forgive: bool = False) -> list[dict]:
     """The robot tries alone, one attempt for each start. A moment is (picture as JPEG, text, state, output of the brain).
 
     `guide` is (teacher, its notes) for a robot that drives with other notes or with none: each moment then has, as a
@@ -57,13 +57,17 @@ def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], st
     `share`, else the teacher of the guide, or the exact program when there is no guide. At 0.7 a piece of the teacher
     lasts about 10 s and a piece of the brain 22 s. A brain that stops at a step then gets past it, and each attempt has
     moments of the later steps. The touches of such an attempt are not the touches of the brain alone. An attempt has
-    in `ours`, for each moment, if the brain drove."""
+    in `ours`, for each moment, if the brain drove.
+
+    With `forgive` a press that does not count does not end the attempt: the robot stays at its step, and the attempt
+    can give moments of the later steps. It still ends after a fall or a long time with no touch. The touches of such
+    an attempt are not the touches of a test."""
     if share < 1 and (rng is None or not (guide or program)):
         raise ValueError(f"a share of {share} for the brain needs a guide or the exact program for the rest, and a generator")
     todo, running, kept, done = list(starts), [None] * robots.n, [[] for _ in range(robots.n)], []
     # The first driver of each robot is a draw too. Before 2026-12-23 the brain drove each first piece, also at share 0.
     ours, who = (rng.random(robots.n) < share if share < 1 else np.ones(robots.n, dtype=bool)), [[] for _ in range(robots.n)]
-    new = lambda start: (None, dict(seed=seed, steps=steps, start=start, person="none", notes=[list(n) for n in notes]))
+    new = lambda start: (None, dict(seed=seed, steps=steps, start=start, person="none", notes=[list(n) for n in notes], forgive=forgive))
 
     def take(i: int):
         running[i], kept[i], who[i] = (todo.pop(0) if todo else None), [], []
@@ -76,7 +80,7 @@ def rehearse(robots: Robots, brain, seed: int, steps: int, notes: list[list], st
             if running[i] is None:
                 continue
             if answer[1]:                # the attempt ended in the last move
-                done.append(dict(start=running[i], reason=answer[1], touches=answer[2], moments=kept[i], ours=who[i]))
+                done.append(dict(start=running[i], reason=answer[1], touches=answer[2], moments=kept[i], ours=who[i], presses=answer[6]))
                 jobs[i] = take(i)
             else:
                 busy.append(i)

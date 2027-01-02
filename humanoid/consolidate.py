@@ -30,7 +30,8 @@ import numpy as np
 
 from lessons import label, quiet
 from practice import Robots, check, collect, slopes, summary
-from weights import FIT, alone_many, detail, pictures, rehearse, run, split
+from routine import World
+from weights import FIT, alone_many, detail, pictures, rehearse, run, split, step_of
 
 WEIGHTS = ("all", "low", "one", "head")
 CUT = 6.0                                # a yes or no output of the teacher beyond this size counts as this size
@@ -158,6 +159,22 @@ def distance(out, goal):
     return loss(out, goal[:, :10]) + soft * (near - hard)
 
 
+def chances(pool: list[tuple], order: list[str], times: float) -> np.ndarray:
+    """The chance of each sample in a draw from the pool, for --spot. The samples with the hand up at a step of the
+    routine are drawn `times` as often as the other samples, on the mean. Each board of the routine gets the same share
+    of these draws: a board that the routine visits once has as many draws of its spot as a board that it visits three
+    times. A sample of the way home keeps the chance of the other samples, also with the hand up."""
+    hand = np.array([m[3][1] > 0.5 for m in pool])
+    steps = [step_of(m[1]) for m in pool]
+    board = np.array([order[s] if s < len(order) else "" for s in steps])   # the way home has no board
+    hand &= board != ""
+    names, weight = sorted(set(board[hand])), np.ones(len(pool))
+    for name in names:
+        part = hand & (board == name)
+        weight[part] = times * hand.sum() / (len(names) * part.sum())
+    return weight / weight.sum()
+
+
 def open_loss(brain, samples: list[tuple]) -> float:
     """The mean loss of the training on some samples, with no change of the weights."""
     import torch
@@ -224,6 +241,10 @@ def main() -> None:
                    "text of the student in this room, also in the tests alone")
     p.add_argument("--own", action="store_true", help="with --share below 1: only the moments that the student drove go "
                    "into the pool")
+    p.add_argument("--forgive", action="store_true", help="--policy student: in an attempt for the pool a press that does "
+                   "not count does not end the attempt, so an attempt can give moments of the later steps")
+    p.add_argument("--spot", type=float, default=1.0, help="a sample with the hand up is drawn so many times as often as "
+                   "another sample, with the same share for each board of the routine; 1 draws each sample alike")
     p.add_argument("--no-start", action="store_true", help="skip the two tests of the unchanged brain at the start")
     p.add_argument("--soft", action="store_true", help="each yes or no learns the output of the teacher, not its label")
     p.add_argument("--save", action="store_true", help="keep the changed weights")
@@ -258,6 +279,11 @@ def main() -> None:
     if any(word in a.key for word in ("Step", "Heard:", "Note:")):
         raise SystemExit(f"--key is {a.key!r}; it must not have 'Step', 'Heard:', or 'Note:', which the texts use. Nothing ran.")
     key = a.key.strip() + " " if a.key.strip() else ""
+    if a.forgive and (a.policy != "student" or a.choose):
+        raise SystemExit("--forgive needs --policy student, and it does not go with --choose: the touches of a forgiven "
+                         "attempt are not the touches of a test")
+    if not 1 <= a.spot <= 20:
+        raise SystemExit(f"--spot is {a.spot}; it must be from 1 to 20")
     if not 0 <= a.replay < 1:
         raise SystemExit(f"--replay is {a.replay}; it must be from 0 to less than 1")
     if min(a.batch, a.steps, a.every, a.rounds) < 1:
@@ -327,6 +353,7 @@ def main() -> None:
                with_notes=alone_many(robots, teacher, seed, steps, notes, a.tests, a.starts) if a.tests and not a.no_start else None,
                speech=None if a.no_start else summary(check(robots, teacher, 36, False, first=a.scenes), False)))
     done, drove, spent, labelled = 0, 0, 0.0, 0.0
+    order = World(a.sonic, seed, steps).order if a.spot > 1 else []
     last, picked, scores = a.out / f"{a.name}.last.pt", a.out / f"{a.name}.chosen.pt", []
 
     def keep(path: Path) -> None:
@@ -346,7 +373,8 @@ def main() -> None:
             # With the program the robots have the notes, the student still gets the quiet text, and the last part of a
             # moment is the command of the program.
             tries = rehearse(robots, student, seed, steps, notes if program else quiet_notes,
-                             list(range(1000 * number, 1000 * number + a.more)), (teacher, notes), a.share, rng, program=program)
+                             list(range(1000 * number, 1000 * number + a.more)), (teacher, notes), a.share, rng, program=program,
+                             forgive=a.forgive)
             labelled += time.time() - began
             pool += [sample(m, told if program else goal) for t in tries
                      for m, mine in list(zip(t["moments"], t["ours"]))[::a.every] if mine or not a.own]
@@ -355,15 +383,19 @@ def main() -> None:
                 score(tries)
             ours, wish = (torch.from_numpy(np.stack([m[k] for t in tries for m in t["moments"]])) for k in (3, 4))
             driven = dict(touches=[t["touches"] for t in tries], **detail(ours, wish))
+            if a.forgive:                # the presses that did not count, and the ends that are not whole routines
+                driven.update(forgiven=[sum(not x[-1] for x in t["presses"]) for t in tries], ends=[t["reason"][:14] for t in tries])
             if program:                  # the student against the goal that it learns
                 driven["program"] = detail(ours, torch.from_numpy(np.stack([firm(m[-1]) for t in tries for m in t["moments"]])))
+        chance = chances(pool, order, a.spot) if a.spot > 1 else None   # the pool is new in each round
         brain.train()
         began, losses = time.time(), []
         for _ in range(a.steps):
             for group in optimizer.param_groups:
                 group["lr"] = a.rate * group["times"] * pace(done, a.rounds * a.steps, a.fall)
             ours = a.batch - int(a.replay * a.batch)
-            batch = [pool[i] for i in rng.integers(len(pool), size=ours)] + [old[i] for i in rng.integers(len(old), size=a.batch - ours)] * bool(old)
+            drawn = rng.integers(len(pool), size=ours) if chance is None else rng.choice(len(pool), size=ours, p=chance)
+            batch = [pool[i] for i in drawn] + [old[i] for i in rng.integers(len(old), size=a.batch - ours)] * bool(old)
             value, size = slopes(brain, sorted(batch, key=lambda x: len(x[1])), distance if a.soft else None)
             if not np.isfinite([value, size]).all():
                 raise FloatingPointError(f"training step {done}: loss {value}, gradient {size}. The run stops; its record is in {a.out}.")
@@ -400,7 +432,8 @@ def main() -> None:
     if a.choose:
         # The last round has no next round: 12 more attempts score it. They add nothing to the pool.
         score(rehearse(robots, student, seed, steps, notes if program else quiet_notes,
-                       list(range(1000 * a.rounds, 1000 * a.rounds + a.more)), (teacher, notes), a.share, rng, program=program))
+                       list(range(1000 * a.rounds, 1000 * a.rounds + a.more)), (teacher, notes), a.share, rng, program=program,
+                       forgive=a.forgive))
         last.unlink(missing_ok=True)     # the chosen file and the file of the last round stay
         best = pick(scores)
         choice = dict(kind="chosen", round=best, steps=(best + 1) * a.steps, touches=scores)

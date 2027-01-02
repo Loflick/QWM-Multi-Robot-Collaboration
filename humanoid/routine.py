@@ -26,9 +26,10 @@ LEAVE = 0.8                              # metres: at this distance the last boa
 class World:
     """The scene and the rules. `update` follows the physics; `done` and `failed` are the state of the attempt."""
 
-    def __init__(self, sonic_folder: Path, seed: int, steps: int, touch: float = TOUCH):
-        """`touch` is for a diagnosis only: another allowed error than `TOUCH`. A result uses `TOUCH`."""
-        self.seed, self.touch, rng = seed, touch, np.random.default_rng(seed)
+    def __init__(self, sonic_folder: Path, seed: int, steps: int, touch: float = TOUCH, forgive: bool = False):
+        """`touch` is for a diagnosis only: another allowed error than `TOUCH`. A result uses `TOUCH`.
+        `forgive` is for an attempt of the practice only: a press that does not count does not end the attempt."""
+        self.seed, self.touch, self.forgive, rng = seed, touch, forgive, np.random.default_rng(seed)
         spec = mujoco.MjSpec.from_file(str(sonic_folder / SCENE))
         spec.visual.global_.offwidth, spec.visual.global_.offheight = 640, 480
         spec.worldbody.add_geom(name="mat", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[MAT, 0.002, 0], rgba=[0.8, 0.8, 0.8, 1],
@@ -63,6 +64,7 @@ class World:
 
     def restart(self) -> None:
         self.at, self.failed, self.last = 0, "", ""
+        self.held: set[str] = set()      # the boards with a forgiven press, each until it comes back
         # Each judged press: step, board, cm to the left and up of the middle of the board, cm beside the spot, and 1
         # for a press that counts. The text of `failed` has only the press that ends the attempt.
         self.presses: list[list] = []
@@ -92,16 +94,21 @@ class World:
         """Read the boards after each control step."""
         if self.last and np.linalg.norm(self.centre[self.last][:2] - d.qpos[:2]) > LEAVE:
             self.last = ""
-        for i in np.flatnonzero(d.qpos[self.travel] > PRESSED):
-            color = self.names[i]
+        pressed = [self.names[i] for i in np.flatnonzero(d.qpos[self.travel] > PRESSED)]
+        self.held &= set(pressed)
+        for color in pressed:
             if color == self.last or self.failed:
                 continue
             place = self.on_board(color, palm)[:2]
             miss = np.linalg.norm(place - self.spot[color])
             good = self.at < len(self.order) and color == self.order[self.at] and miss < self.touch
+            if not good and color in self.held:
+                continue                 # this press has its entry; the hand can still come to the spot
             self.presses.append([self.at + 1, color, *(round(100 * float(x), 1) for x in (*place, miss)), int(good)])
             if good:
                 self.at, self.last = self.at + 1, color
+            elif self.forgive:
+                self.held.add(color)
             else:
                 # The place comes first: a record keeps 40 characters of this text. With the place (cm to the left and
                 # up of the middle of the board) a reader can tell the spot of this room from the spot of another room.

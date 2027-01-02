@@ -87,9 +87,10 @@ class Attempt:
 
     def __init__(self, sonic: Sonic, folder: Path, seed: int, steps: int = 12, whims: float = 0.0, notes: bool | list = False,
                  start: int | None = None, person: str = "eager", view: str = "around", shift: float = SHIFT,
-                 blind: bool = False, touch: float = TOUCH):
+                 blind: bool = False, touch: float = TOUCH, forgive: bool = False):
         """`shift`, `blind`, and `touch` are for tests only: how far a start can be from the middle, a state with no place
-        and no heading in the room, and the allowed error of a touch. `notes`: True makes a note for each step; a list gives them, and an empty note is a step that the robot does
+        and no heading in the room, and the allowed error of a touch. `forgive` is for the practice only: a press that
+        does not count does not end the attempt (`routine.World`). `notes`: True makes a note for each step; a list gives them, and an empty note is a step that the robot does
         not know. `start`: a number gives the robot a random heading and a place on the mat. `person`: "eager" speaks at
         once, as in the practice; "patient" speaks when the robot needs it; "none" is no person; "shows" says nothing
         and takes the control when the robot needs it, until the next touch; "shows roughly" does this with errors."""
@@ -98,7 +99,7 @@ class Attempt:
         if view not in VIEW:
             raise ValueError(f"no view of the kind {view!r}")
         self.rng = np.random.default_rng([seed, 1] if start is None else [seed, 1, start])
-        self.w = World(folder, seed, steps, touch)
+        self.w = World(folder, seed, steps, touch, forgive)
         yaw, place = (0.0, (0.0, 0.0)) if start is None else first_place(self.rng, shift)
         self.blind = blind
         self.robot, self.legs = Robot(copy.copy(sonic), self.w.m, yaw, place), Legs()
@@ -207,7 +208,7 @@ def worker(pipe, folder: Path, number: int, robots: int, view: str, test: dict) 
 
     In: one job for each robot, (output of the brain or None, new attempt or None), or None for a robot that rests.
     Out: (look, reason, touches, words of a step that ended, seconds of the attempt, the person has the control,
-    the presses of `World`), or None.
+    the presses of `World` when the attempt ended), or None.
     """
     sonic, attempts = Sonic(folder / "models", gpu=True, threads=1), [None] * robots
     with ThreadPoolExecutor(robots) as pool:
@@ -218,7 +219,8 @@ def worker(pipe, folder: Path, number: int, robots: int, view: str, test: dict) 
                         attempts[i].eyes.close()
                     attempts[i] = Attempt(sonic, folder, view=view, **test, **job[1])
             list(pool.map(lambda i: attempts[i].move(jobs[i][0]) if jobs[i] and not jobs[i][1] else None, range(robots)))
-            pipe.send([(a.look(), a.reason, len(a.touched), a.talk, a.robot.d.time, a.shown, a.w.presses) if job else None
+            pipe.send([(a.look(), a.reason, len(a.touched), a.talk, a.robot.d.time, a.shown, a.w.presses if a.reason else None)
+                       if job else None
                        for a, job in zip(attempts, jobs)])
 
 
