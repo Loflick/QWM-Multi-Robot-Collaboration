@@ -331,7 +331,8 @@ def alone_many(robots: Robots, brain, seed: int, steps: int, notes: list[list], 
     a = SimpleNamespace(seed=seed, steps=steps, alone=min(12, robots.n))
     rows = [alone(robots, brain, a, notes, first + 100 * k) for k in range(tests)]
     return dict(done=sum(r["done"] for r in rows), of=sum(r["of"] for r in rows),
-                touches=[t for r in rows for t in r["touches"]], reasons=[x for r in rows for x in r["reasons"]])
+                touches=[t for r in rows for t in r["touches"]], reasons=[x for r in rows for x in r["reasons"]],
+                presses=[p for r in rows for p in r["presses"]])
 
 
 def refit(a, brain, robots: Robots, notes: list[list], pool: tuple, setting: tuple, other: tuple, opens, keeps, speech,

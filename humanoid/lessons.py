@@ -142,7 +142,7 @@ def teach(robots: Robots, brain, a, number: int, notes: list[list], learner: Lea
     `missed` has, for each step, the wrong touches alone since the last right end of the step."""
     rest = [None] * (robots.n - 1)
     new = dict(seed=a.seed, steps=a.steps, start=number, person=ARMS[a.arm], notes=[list(n) for n in notes])
-    look, reason, touches, talk, seconds, shown = robots([(None, new), *rest])[0]
+    look, reason, touches, talk, seconds, shown, _ = robots([(None, new), *rest])[0]
     moments, taught, words, showing = [], [], 0, 0  # the moments of the present step, as `Learner.keep` needs them
     while True:
         if talk is not None:             # a step ended right: a touch, or the robot is home
@@ -162,7 +162,7 @@ def teach(robots: Robots, brain, a, number: int, notes: list[list], learner: Lea
         out = think(brain, [look[:3]])[0]
         moments.append((*look[:3], out, shown, look[3]))
         showing += shown
-        look, reason, touches, talk, seconds, shown = robots([(out, None), *rest])[0]
+        look, reason, touches, talk, seconds, shown, _ = robots([(out, None), *rest])[0]
     alone = moments and moments[-1][1].endswith("Heard: nothing.") and not moments[-1][4]
     forgot = bool(reason.startswith("touched") and alone and strike(missed, touches, a.misses))
     if forgot:                           # the person could not help in time. The robot must not do this again
@@ -189,7 +189,8 @@ def alone(robots: Robots, brain, a, notes: list[list], first: int) -> dict:
         answers = robots(jobs)
         results.update({i: answers[i] for i in busy if answers[i][1]})
     return dict(kind="alone", done=sum(r[1] == "done" for r in results.values()), of=a.alone,
-                touches=[results[i][2] for i in sorted(results)], reasons=[results[i][1][:40] for i in sorted(results)])
+                touches=[results[i][2] for i in sorted(results)], reasons=[results[i][1][:40] for i in sorted(results)],
+                presses=[results[i][6] for i in sorted(results)])
 
 
 def main() -> None:

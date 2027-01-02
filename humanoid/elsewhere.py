@@ -8,7 +8,11 @@ The student learns the routine of one room with the quiet input. This check asks
 Without --weights the check tests the unchanged brain. That run is the reference. The check changes no weight.
 
 Two options change the test and not the brain (`WEIGHTS.md` 6.25): --blind gives a state with no place and no heading
-in the room (V8), and --shift sets how far a start can be from the middle of the mat (V10).
+in the room (V8), and --shift sets how far a start can be from the middle of the mat (V10). A third option, --touch,
+changes the allowed error of a touch. It is for a diagnosis only (`WEIGHTS.md` 6.64): a result uses the 6 cm of the task.
+
+Each test has `presses`: for each attempt, each judged press as step, board, cm to the left and up of the middle of the
+board, cm beside the spot, and 1 for a press that counts.
 
 Usage: elsewhere.py --sonic <folder> --model <folder> --load <weights of the unchanged brain> [--weights <weights of the student>]
                     --rooms 901 902 ... --out <result file, JSON lines>
@@ -20,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from practice import SHIFT, Robots, exact_notes
-from routine import World
+from routine import TOUCH, World
 from weights import SPARE, alone_many, available
 
 MEMORY = 12                              # GiB of GPU memory for the brain
@@ -33,6 +37,8 @@ def problems(a) -> list[str]:
     bad += [f"no file {x}" for x in (a.load, a.weights) if x is not None and not x.is_file()]
     bad += [f"{name} is {value}; it must be 1 or more" for name, value in (("--steps", a.steps), ("--tests", a.tests),
             ("--starts", a.starts), ("--workers", a.workers), ("--robots", a.robots)) if value < 1]
+    if not 0.01 <= a.touch <= 0.16:
+        bad.append(f"--touch is {a.touch}; it must be 0.01 to 0.16 m")
     if not 0 <= a.shift <= 1:
         bad.append(f"--shift is {a.shift}; it must be 0 to 1 m")
     if a.workers * a.robots < ATTEMPTS:
@@ -66,6 +72,7 @@ def main() -> None:
     p.add_argument("--robots", type=int, default=6, help="for each worker")
     p.add_argument("--shift", type=float, default=SHIFT, help="metres: the farthest start from the middle of the mat, on each axis")
     p.add_argument("--blind", action="store_true", help="the state has no place and no heading in the room")
+    p.add_argument("--touch", type=float, default=TOUCH, help="metres: the allowed error of a touch; for a diagnosis only")
     a = p.parse_args()
     bad = problems(a)
     if bad:
@@ -85,7 +92,7 @@ def main() -> None:
         if found.unexpected_keys or not all(k.startswith("body.visual") for k in found.missing_keys):
             raise SystemExit(f"{a.weights} does not fit the brain: {found.unexpected_keys[:3]} {found.missing_keys[:3]}. Nothing ran.")
     brain.eval().requires_grad_(False)
-    robots = Robots(a.sonic, a.workers, a.robots, test=dict(shift=a.shift, blind=a.blind))
+    robots = Robots(a.sonic, a.workers, a.robots, test=dict(shift=a.shift, blind=a.blind, touch=a.touch))
     quiet_notes = [[] for _ in range(a.steps + 1)]
     try:
         with open(a.out, "x") as file:

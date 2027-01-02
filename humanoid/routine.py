@@ -26,8 +26,9 @@ LEAVE = 0.8                              # metres: at this distance the last boa
 class World:
     """The scene and the rules. `update` follows the physics; `done` and `failed` are the state of the attempt."""
 
-    def __init__(self, sonic_folder: Path, seed: int, steps: int):
-        self.seed, rng = seed, np.random.default_rng(seed)
+    def __init__(self, sonic_folder: Path, seed: int, steps: int, touch: float = TOUCH):
+        """`touch` is for a diagnosis only: another allowed error than `TOUCH`. A result uses `TOUCH`."""
+        self.seed, self.touch, rng = seed, touch, np.random.default_rng(seed)
         spec = mujoco.MjSpec.from_file(str(sonic_folder / SCENE))
         spec.visual.global_.offwidth, spec.visual.global_.offheight = 640, 480
         spec.worldbody.add_geom(name="mat", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[MAT, 0.002, 0], rgba=[0.8, 0.8, 0.8, 1],
@@ -62,6 +63,9 @@ class World:
 
     def restart(self) -> None:
         self.at, self.failed, self.last = 0, "", ""
+        # Each judged press: step, board, cm to the left and up of the middle of the board, cm beside the spot, and 1
+        # for a press that counts. The text of `failed` has only the press that ends the attempt.
+        self.presses: list[list] = []
 
     @staticmethod
     def _add_post(spec: mujoco.MjSpec, color: str, angle: float, far: float, height: float) -> None:
@@ -94,7 +98,9 @@ class World:
                 continue
             place = self.on_board(color, palm)[:2]
             miss = np.linalg.norm(place - self.spot[color])
-            if self.at < len(self.order) and color == self.order[self.at] and miss < TOUCH:
+            good = self.at < len(self.order) and color == self.order[self.at] and miss < self.touch
+            self.presses.append([self.at + 1, color, *(round(100 * float(x), 1) for x in (*place, miss)), int(good)])
+            if good:
                 self.at, self.last = self.at + 1, color
             else:
                 # The place comes first: a record keeps 40 characters of this text. With the place (cm to the left and
