@@ -222,3 +222,10 @@ the giver, and the rule holds in 5 of 5 trades. So the sentence "the first board
 result of the held-out rooms, for the first step. With the note in its input each receiver presses its own first
 board: the note wins over the first block. The first students of part 1 are weak in three of five rooms (3, 12, 0,
 13, and 22 of 36 alone); part 3 decides the sentence on the recipe.
+
+**Result of the recipe in the held-out rooms (`HELD_OUT.md` 7.5, 2027-01-02).** The kept run of the recipe is 9 to
+24 of 36 above the kept run of plain training, and the rule holds in 5 of 5 rooms. Plain training has 6 or fewer of
+36 in each of its 15 runs. So "the recipe moves more of the told routine into the weights than plain training" is a
+result of the held-out rooms. The recipe is not reliable: the clear yes of rule 6.5 holds in room 914 only, four
+of 15 runs have 3 or fewer, and the kept run is under half in four rooms. The paper can say "more than plain
+training". It cannot say "the recipe puts the routine into the weights" without the numbers of each run.

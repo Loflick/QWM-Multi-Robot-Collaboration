@@ -3000,6 +3000,15 @@ own first board in 36 of 36. No receiver finishes a whole routine alone after th
 914). Room 913 is out after its rehearsal, and reserve room 915 takes its place. These numbers are no result of
 part 3.
 
+### 6.63 The recipe beats plain training in each held-out room, with no clear yes in four of five (2027-01-02, 12:44)
+
+`HELD_OUT.md` 7.5 has the result and its limits. Five held-out rooms, three runs of each method. On the starts
+2,000,000 the recipe has 3, 12, 1 (room 910), 12, 13, 17 (911), 0, 15, 0 (912), 13, 15, 10 (915), and 22, 22, 24
+(914) of 36 alone. Plain training has 6 or fewer in each of its 15 runs. The kept run of the recipe is 9 to 24
+above the kept run of plain training on the starts 3,000,000, so the rule "faster than plain training" holds in 5
+of 5 rooms. The clear yes of rule 6.5 (18 or more in each of three runs) holds in room 914 only. The recipe is
+uneven from run to run, as in room 902 (6.60), and the kept run is under half in four rooms.
+
 ## 7. Work of other people
 
 Three surveys by agents on 2026-12-22. The agents read the abstract pages and some full texts. A small model made the extracts,

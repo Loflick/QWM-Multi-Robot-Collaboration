@@ -432,3 +432,70 @@ in its code before the first student existed.
 so the trade is between trained copies of one model. Each room has one student at this time. The trade of layers
 between such copies is a known method; the result is the measurement.
 
+### 7.5 Part 3, the recipe against plain training: the result (2027-01-02, 12:44)
+
+This is the result by the words of section 5. Part 3 runs from 08:46 on 2027-01-01 to 12:42 on 2027-01-02, with
+no stop. Each room has three runs of the recipe and three runs of plain training. The rooms are 910, 911, 912,
+914, and reserve room 915 in the place of room 913 (7.3).
+
+`python humanoid/held_out_recipe.py humanoid/results/held_out/weights` makes the table. The program is new: it
+came into the repository after the run, and it applies the three rules of section 5 by the letter. The records
+are in `results/held_out/weights`.
+
+Whole routines alone of 36, with no note in the input:
+
+| room | recipe, three runs (starts 2,000,000) | clear yes (rule 6.5) | recipe, kept run on starts 3,000,000 | plain, three runs (starts 2,000,000) | plain, kept run on starts 3,000,000 | recipe above plain | rule |
+|---|---|---|---|---|---|---|---|
+| 910 | 3, 12, 1 | no | run 1: 17 | 3, 2, 0 | run 0: 2 | +15 | beats |
+| 911 | 12, 13, 17 | no | run 2: 13 | 1, 0, 0 | run 0: 1 | +12 | beats |
+| 912 | 0, 15, 0 | no | run 1: 11 | 0, 2, 0 | run 1: 2 | +9 | beats |
+| 915 | 13, 15, 10 | no | run 1: 17 | 2, 6, 2 | run 1: 4 | +13 | beats |
+| 914 | 22, 22, 24 | yes | run 2: 26 | 0, 1, 0 | run 1: 2 | +24 | beats |
+
+**The rules of section 5.**
+
+- Rule 6.5, by the letter: a clear yes needs 18 or more of 36 in each of the three runs of the recipe. It holds in
+  1 of 5 rooms (room 914). The recipe has no clear yes in rooms 910, 911, 912, and 915.
+- The selection step: the kept run has the most whole routines on the starts 2,000,000. No room has two runs with
+  one best number.
+- "Faster than plain training in held-out rooms" holds: the kept run of the recipe is more than 5 above the kept
+  run of plain training in 5 of 5 rooms (the rule needs 4). The smallest distance is 9 (room 912).
+
+**The level.** The kept run of the recipe finishes 11 to 26 of 36 alone on the report starts. It is under half in
+four rooms (17, 13, 11, and 17 of 36). Of the 15 runs of the recipe, 3 have 18 or more on the starts 2,000,000 (each
+of them in room 914), and 4 have 3 or fewer. Each of the 15 runs of plain training has 6 or fewer.
+
+**Each run on the report starts**, whole routines alone of 36:
+
+| room | recipe, runs 0, 1, 2 | plain, runs 0, 1, 2 |
+|---|---|---|
+| 910 | 6, 17, 0 | 2, 0, 0 |
+| 911 | 8, 10, 13 | 1, 0, 0 |
+| 912 | 4, 11, 0 | 0, 2, 0 |
+| 915 | 19, 17, 7 | 3, 4, 1 |
+| 914 | 21, 23, 26 | 0, 2, 0 |
+
+**The use of the note after the training**, whole routines of 36 with the note, on the report starts. In the
+rehearsal the brain with the note and with no training has 22, 22, 12, 20, and 22 of 24 (rooms 910, 911, 912, 915,
+914).
+
+| room | recipe, runs 0, 1, 2 | plain, runs 0, 1, 2 |
+|---|---|---|
+| 910 | 10, 28, 9 | 12, 24, 29 |
+| 911 | 0, 1, 0 | 10, 0, 0 |
+| 912 | 7, 2, 1 | 12, 14, 22 |
+| 915 | 25, 25, 21 | 11, 5, 17 |
+| 914 | 36, 23, 27 | 19, 23, 12 |
+
+In room 911 each run of the recipe has 0 or 1 of 36 with the note. The loss of the note differs by room and by
+run.
+
+**A note on rule 6.5.** `WEIGHTS.md` 6.20 reads rule 6.5 with three parts, and its first part is relative: the
+student alone has at least half of the whole routines of the brain with the note in that room. Section 5 of this
+page, written before the runs, has the flat number 18. The result above uses section 5 by the letter.
+
+**Limits.** The recipe and plain training do not use equal data: the recipe adds attempts of the student and
+goals of a program that reads the true state of the simulator. Both methods lose a part of the use of the note.
+One test of one brain has a noise of about 4 of 36. The selection step keeps one run of three. Room 915 stands in
+the place of room 913. Each student starts from one practised brain.
+

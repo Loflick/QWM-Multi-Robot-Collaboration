@@ -1,6 +1,6 @@
 # The paper: state, plan, and progress
 
-State of 2027-01-01, 09:36. This page is the one place for the state of the paper. Each author reads it first.
+State of 2027-01-02, 12:44. This page is the one place for the state of the paper. Each author reads it first.
 Each result changes it, and section 8 has the date of each change. The numbers and the methods are in the folder
 `humanoid/`; `humanoid/MAP.md` says where each one is.
 
@@ -83,14 +83,28 @@ humanoid/results/held_out/weights`. The page is `humanoid/HELD_OUT.md` 7.4.
 - Room 913 went out after its rehearsal (11 of 24; the limit is 12), and reserve room 915 took its place. So two
   trades share one giver, room 914. `HELD_OUT.md` 7.4 has the exact change.
 
-### 3.3 Claim 3: no result yet, and a weak start
+### 3.3 Claim 3: it holds by its rule, and the recipe is not reliable
 
-- The rule reads three runs of the recipe and three runs of plain training for each room. Part 3 runs now.
-- The first student of each room finishes 3, 12, 0, 13, and 22 of 36 alone (rooms 910, 911, 912, 915, 914;
-  `HELD_OUT.md` 7.3). One of five is at 18 or more. This is one run of three, and it is no result.
-- Rooms of the design, as the reason to expect a result: in room 902 the recipe gives 28, 15, and 25 of 36 alone on
-  three repeats where plain training gives 0, 0, and 1 (`WEIGHTS.md` 6.36). Of 12 runs of the recipe, 5 are good
-  and 5 are weak (`WEIGHTS.md` 6.60).
+This is the result by the full rule. Source: `python humanoid/held_out_recipe.py
+humanoid/results/held_out/weights`. The page is `humanoid/HELD_OUT.md` 7.5. Whole routines alone of 36, with no
+note:
+
+| Room | Recipe, three runs | Recipe, kept run on the report starts | Plain, three runs | Plain, kept run on the report starts | Recipe above plain |
+|---|---|---|---|---|---|
+| 910 | 3, 12, 1 | 17 | 3, 2, 0 | 2 | +15 |
+| 911 | 12, 13, 17 | 13 | 1, 0, 0 | 1 | +12 |
+| 912 | 0, 15, 0 | 11 | 0, 2, 0 | 2 | +9 |
+| 915 | 13, 15, 10 | 17 | 2, 6, 2 | 4 | +13 |
+| 914 | 22, 22, 24 | 26 | 0, 1, 0 | 2 | +24 |
+
+- The claim holds in 5 of 5 rooms: the kept run of the recipe is more than 5 above the kept run of plain training.
+  The rule needs 4.
+- The recipe is not reliable. The clear yes of rule 6.5 (18 or more in each of three runs) holds in room 914 only.
+  The kept run is under half in four rooms. Four of 15 runs have 3 or fewer.
+- So the paper can say "the recipe moves more of the told routine into the weights than plain training". It cannot
+  say "the recipe puts the routine into the weights" without the numbers of each run.
+- After the training the use of the note differs by room: in room 911 each run of the recipe has 0 or 1 of 36 with
+  the note.
 
 ## 4. Weak points, in the order of their weight
 
@@ -106,7 +120,7 @@ write what answers it.
 | 5 | The robot gets its true pose in the room. The words "Step N" and "Touched" in its input come from the judge | `FINDINGS.md` section 4 | A limit that the paper states |
 | 6 | One room is one routine. Five rooms, three lessons, one robot model, one brain, simulation only | `HELD_OUT.md` section 2 | A limit that the paper states |
 | 7 | Claim 3: the recipe and plain training do not use equal data. The recipe adds attempts of the student, and its goals come from a program that reads the true state of the simulator | `NARRATIVE.md` section 7, point 1 | A limit. Its effect is the known effect of training on the states of the learner; the paper does not claim it as new |
-| 8 | Claim 3: one set of options gives good and weak runs. The recipe needs a selection step (train three, keep the best on one set of starts, report on another set) | `WEIGHTS.md` 6.27 and 6.60, `HELD_OUT.md` section 5 | The selection step is a fixed part of the rule of part 3 |
+| 8 | Claim 3: one set of options gives good and weak runs. The recipe needs a selection step (train three, keep the best on one set of starts, report on another set) | `WEIGHTS.md` 6.27 and 6.60, `HELD_OUT.md` section 5 and 7.5 | The selection step is a fixed part of the rule of part 3. In the held-out rooms the clear yes holds in 1 of 5 rooms, and the kept run is under half in four |
 | 9 | Claim 3: a trained robot loses the use of the note. No result shows a robot that keeps old routines in its weights and learns a new one by speech | `NARRATIVE.md` sections 3 and 8 | Not claimed |
 | 10 | Claim 4: the test reads the first step only. The trade of layers between trained copies of one model is a known method | `WEIGHTS.md` 6.55, 7.6, and 7.7, `HELD_OUT.md` 7.4 | The paper claims the measurement, not the method. The receivers finish no whole routine after the trade, and two trades share one giver |
 | 11 | Novelty: speech for the teaching of robots has much earlier work | `NOVELTY.md`, `WEIGHTS.md` section 7 | Each cited paper needs a check against its full text |
@@ -132,7 +146,7 @@ Each of these had a test, and the test did not carry it. The record has the reas
 
 ## 7. Progress
 
-| Work | Where | State on 2027-01-01, 09:36 | Expected |
+| Work | Where | State on 2027-01-02, 12:44 | Expected |
 |---|---|---|---|
 | Lessons, first set (15 lessons) | first machine | Done 2026-12-30. Records in `humanoid/results/held_out/lessons_a` | |
 | Lessons, second set | first machine | Done 2026-12-31. Records in `humanoid/results/held_out/lessons_b` | |
@@ -140,7 +154,7 @@ Each of these had a test, and the test did not carry it. The record has the reas
 | Result of claims 1 and 2 by the full rule | `HELD_OUT.md` 7.2 | Done. Each claim holds in 5 of 5 rooms | |
 | Part 1: one student for each room | first machine | Done 2027-01-01, 07:55. Room 913 is out; reserve room 915 is in (`HELD_OUT.md` 7.3) | |
 | Part 2: the five trades (claim 4) | first machine | Done 2027-01-01, 08:46. The claim holds in 5 of 5 trades (`HELD_OUT.md` 7.4) | |
-| Part 3: repeats, plain training, report starts (claim 3) | first machine | Runs since 2027-01-01, 08:46 | 2027-01-02 to 2027-01-03 |
+| Part 3: repeats, plain training, report starts (claim 3) | first machine | Done 2027-01-02, 12:42. The claim holds in 5 of 5 rooms; the clear yes holds in 1 of 5 (`HELD_OUT.md` 7.5) | |
 | Second machine | | It fails the check of equal numbers in room 902 (`HELD_OUT.md` 3.1). It runs nothing for the paper | |
 | Draft of method and setup | Logan | Not started | |
 | Critique of the narrative (section 4) | Logan | Not started | |
@@ -155,7 +169,7 @@ Each of these had a test, and the test did not carry it. The record has the reas
 | The task and the robot | `ROUTINE.md` sections 1 and 5, `STACK.md` section 1, `routine.py`, `brain.py` | Logan | Can start |
 | Three ways to teach | `LESSONS.md` sections 2 to 4, `lessons.py` | Logan | Can start |
 | Experiment 1: who performs sooner | `HELD_OUT.md` sections 2, 4 (part 0), 5, and 7.2 | Logan | Can start. The numbers are final (section 3.1) |
-| Experiment 2: from the note to the weights | `WEIGHTS.md` 6.20 (the recipe), `HELD_OUT.md` parts 1 and 3 | Wait | After 2027-01-04 |
+| Experiment 2: from the note to the weights | `WEIGHTS.md` 6.20 (the recipe), `HELD_OUT.md` section 4 (parts 1 and 3), section 5, 7.3, and 7.5 | Logan | Can start with the numbers of section 3.3. The authors decide how much this part claims |
 | Experiment 3: what the first layers carry | `HELD_OUT.md` section 4 (part 2), section 5, and 7.4 | Logan | Can start. The numbers are final (section 3.2) |
 | Limits | `FINDINGS.md` section 4, `HELD_OUT.md` section 5, this page section 4 | Logan | Can start |
 
@@ -179,3 +193,5 @@ and stays as it is.
 - 2027-01-01, 09:36: parts 1 and 2 are done. Claim 4 holds by the full rule in 5 of 5 trades (section 3.2). Room 913
   is out of the weight parts and reserve room 915 is in. The first students are weak in three of five rooms
   (section 3.3). Part 3 runs.
+- 2027-01-02, 12:44: part 3 is done, and each run of `HELD_OUT.md` is done. Claim 3 holds by its rule in 5 of 5 rooms
+  (section 3.3). The recipe is not reliable: the clear yes of rule 6.5 holds in room 914 only.
